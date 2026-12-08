@@ -54,6 +54,15 @@ Para apuntar: **hacia el rival + Fuerte** es un golpe alto que busca la cabeza, 
 
 Moratón en la mejilla, después el ojo hinchado y cerrado, brecha en la ceja y labio partido. En estado crítico, la nariz rota y torcida chorrea sangre y la cara se hincha. Los golpes fuertes en la cabeza hacen saltar dientes, que luego se ven faltar al apretar la mandíbula, y la sangre va cubriendo la parte baja de la cara.
 
+## Reacciones físicas
+Cada impacto mueve el cuerpo de verdad: un golpe en la cabeza la echa hacia atrás, uno en el torso dobla al luchador, uno en la pierna le hace flexionar la rodilla y los brazos salen despedidos. Los bloqueos sacuden la guardia y los choques de armas hacen retroceder ambas armas. Al caer de un derribo el cuerpo rueda con física real (ragdoll) por el suelo y después se levanta poco a poco.
+
+## Aguante
+La barra fina bajo la vida es el aguante. Atacar (más si cargas), correr, saltar y bloquear golpes lo gastan; se recupera cuando no atacas (más despacio bloqueando y con el torso dañado).
+- Por debajo del 30 % estás cansado: caminas y atacas más lento, bajas la guardia y recibes más daño al bloquear. Se nota en la postura encorvada, el sudor y la respiración.
+- Sin aguante no puedes correr ni saltar, y bloquear un golpe fuerte te deja aturdido (**¡Sin fuerzas!**).
+- La IA también se cansa y retrocede para recuperarse.
+
 ## Mutilación en pleno combate
 
 Si un brazo o una pierna ya tienen el hueso roto, un tajo fuerte con espada, katana o hacha lo corta: el golpe cargado a medias o más, el tercer golpe del combo, la embestida o el contraataque. Un tajo fuerte en la cabeza o el tronco también se lleva el brazo roto que cuelga. El miembro sale volando y el rival sigue peleando sin él, pero se desangra poco a poco:
