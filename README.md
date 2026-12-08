@@ -114,6 +114,8 @@ Las estocadas de la lanza, el tercer golpe y la embestida de la espada y la embe
 | Combo aéreo | W tras el lanzador, luego F F F | ↑ tras el lanzador, luego K K K | Cada golpe aéreo lo mantiene arriba (hasta 4) |
 | Contraataque | A + G (alejándote) | ← + L | Postura breve: si te atacan de frente, respondes con un golpe imparable que rompe huesos |
 | Agarre | F + G a la vez | K + L a la vez | De cerca y aunque bloquee: lo lanzas por encima y lo estampas (puede romper costillas) |
+| Lanzar el arma | F + G a la vez (lejos) | K + L a la vez (lejos) | El arma vuela girando (la lanza, recta). Los filos y la lanza pueden quedarse clavados en el cuerpo hasta que se la arranca. Se puede bloquear, parar o desviar con otro golpe |
+| Recoger arma | Mantén S encima | Mantén ↓ encima | Recupera tu arma o la del rival |
 | Remate en el suelo | S + G junto al caído | ↓ + L junto al caído | Golpea al rival tumbado y lo hace rebotar |
 | Furia | H | J | Con la barra llena: embestida que, si conecta, lanza el remate cinematográfico de tu arma (ver abajo). Se puede bloquear, parar o esquivar, y si falla quedas vendido |
 
