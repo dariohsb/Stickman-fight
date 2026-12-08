@@ -59,6 +59,20 @@ Durante la Furia:
 - **Sangre:** cada golpe rompe huesos con rayos X, chorros de sangre y trozos de carne, y el atacante va quedando salpicado de sangre.
 - **Remate final:** agrieta la pantalla. Si el rival no tiene vida suficiente, queda K.O. (las armas de filo pueden decapitar).
 
+## Ejecución: cuando la Furia gana el combate
+
+Si la Furia deja K.O. al rival en la ronda que decide el combate, no cae sin más. Aparece **¡Remátalo!**, el rival queda tambaleándose y el arma lo despieza. Los miembros cortados salen volando como restos con física propia: rebotan, se desangran y quedan en el suelo. Del muñón sigue saliendo sangre.
+
+| Arma | Ejecución |
+|---|---|
+| Espada | Corta el brazo, luego la pierna (cae de rodillas) y lo decapita |
+| Katana | Cinco cortes marcados en brazos, piernas y cuello; envaina y todo se desprende a la vez |
+| Hacha | Brazo, pierna contraria y un hachazo que se lleva la cabeza |
+| Martillo | Pulveriza la pierna, revienta el brazo y aplasta la cabeza |
+| Bate con clavos | Arranca un brazo, arranca una pierna y un jonrón con la cabeza |
+| Lanza | Ensarta y arranca el brazo, barre la pierna y lanza la cabeza con una embestida |
+| Sin arma | Arranca el brazo a mano, rompe la pierna de una patada y revienta la cabeza |
+
 ## Claves de juego
 
 - Bloquear corta el combo del rival y lo deja más tiempo vulnerable: es tu turno de contraatacar.
