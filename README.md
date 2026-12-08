@@ -21,6 +21,16 @@ Juego de pelea 1 contra 1 de stickmen con armas cuerpo a cuerpo, en un solo arch
 | Ataque aéreo | F en el aire | K en el aire | |
 | Caída en picado | G en el aire | L en el aire | Onda expansiva al caer |
 | Parada | S justo antes del golpe | ↓ justo antes | Desvía y aturde al rival |
-| Furia | H | J | Con la barra llena: combo imparable que rompe huesos |
+| Furia | H | J | Con la barra llena: embestida que, si conecta, lanza una secuencia a cámara lenta con rayos X que rompe 3 huesos. Se puede bloquear, parar o esquivar, y si falla quedas vendido |
+
+## Claves de juego
+
+- Bloquear corta el combo del rival y lo deja más tiempo vulnerable: es tu turno de contraatacar.
+- Un golpe fuerte fallado tiene más recuperación y se puede castigar.
+- Tras un golpe que conecta puedes cancelar con dash.
+- Los lanzamientos y la zancadilla derriban; al levantarte eres invulnerable un instante.
+- Los ataques imbloqueables se avisan con un anillo rojo y un "!".
+- Toque corto de salto = salto bajo.
+- El daño de un combo disminuye con cada golpe.
 
 Moverse: A/D o ←/→ · Saltar: W o ↑ · Bloquear: S o ↓ · Pausa: Esc.
