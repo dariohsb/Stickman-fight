@@ -30,6 +30,30 @@ Las caras reaccionan: fruncen el ceño al atacar, abren la boca de dolor al reci
 - Los huesos rotos asoman por la piel, astillados y sangrando.
 - Los golpes en la cabeza dejan el ojo morado, una brecha en la ceja y sangre por la nariz y la boca. Con las costillas rotas o poca vida, escupe sangre al recibir.
 
+## Daño por zonas
+
+Cabeza, tronco, cada brazo y cada pierna se desgastan con cada golpe que reciben, no solo con los que rompen huesos. Cada zona pasa por fases visibles:
+
+| Fase | Cómo se ve | Efecto |
+|---|---|---|
+| Tocado | Moratón | — |
+| Dañado | Morado oscuro y la piel empieza a abrirse | La zona empieza a fallar |
+| Crítico | Carne abierta y la zona late en rojo | **¡Zona débil!**: los golpes ahí hacen un 30 % más de daño y rompen mucho antes |
+| Roto | Hueso asomando | Efectos de hueso roto |
+
+Qué falla antes de romperse:
+
+- **Brazo del arma:** ataca más lento y con menos daño, le tiembla el arma y la guardia cede (recibe más daño y aturdimiento al bloquear).
+- **Pierna:** cojea, se mueve y esquiva más despacio y los barridos lo tumban más tiempo.
+- **Cabeza:** se tambalea, queda más tiempo aturdido con cada golpe y, si es un jugador humano, se le nubla la vista: los bordes se oscurecen al ritmo del pulso y tras los golpes ve doble.
+- **Tronco:** se encorva, jadea y carga la Furia más despacio.
+
+Para apuntar: **hacia el rival + Fuerte** es un golpe alto que busca la cabeza, y **abajo + ataque** busca las piernas. La silueta junto a la barra de vida colorea cada zona (verde, amarillo, naranja, rojo parpadeante) y marca las críticas. La CPU también va a por tus zonas débiles.
+
+### La cara se destroza
+
+Moratón en la mejilla, después el ojo hinchado y cerrado, brecha en la ceja y labio partido. En estado crítico, la nariz rota y torcida chorrea sangre y la cara se hincha. Los golpes fuertes en la cabeza hacen saltar dientes, que luego se ven faltar al apretar la mandíbula, y la sangre va cubriendo la parte baja de la cara.
+
 ## Mutilación en pleno combate
 
 Si un brazo o una pierna ya tienen el hueso roto, un tajo fuerte con espada, katana o hacha lo corta: el golpe cargado a medias o más, el tercer golpe del combo, la embestida o el contraataque. Un tajo fuerte en la cabeza o el tronco también se lleva el brazo roto que cuelga. El miembro sale volando y el rival sigue peleando sin él, pero se desangra poco a poco:
@@ -54,6 +78,7 @@ Las estocadas de la lanza, el tercer golpe y la embestida de la espada y la embe
 |---|---|---|---|
 | Combo | F F F | K K K | 3 golpes; el tercero puede romper huesos |
 | Golpe fuerte | Mantén G | Mantén L | Cuanto más cargas, más rompe |
+| Golpe alto | D + mantén G (hacia el rival) | → + mantén L | Golpe fuerte dirigido a la cabeza |
 | Barrido bajo | S + G | ↓ + L | A las piernas; no se bloquea |
 | Patada baja | S + F | ↓ + K | Zancadilla; no se bloquea |
 | Dash | A A · D D | ← ← · → → | Hacia atrás esquiva golpes |
