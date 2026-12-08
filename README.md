@@ -63,6 +63,19 @@ La barra fina bajo la vida es el aguante. Atacar (más si cargas), correr, salta
 - Sin aguante no puedes correr ni saltar, y bloquear un golpe fuerte te deja aturdido (**¡Sin fuerzas!**).
 - La IA también se cansa y retrocede para recuperarse.
 
+## Parar, replicar y desarmar
+Bloquea justo cuando llega el golpe para **parar** (¡Parada!): el rival queda aturdido y gasta aguante, tú recuperas aguante y tu siguiente ataque (**¡Réplica!**) sale más rápido y pega un 30 % más.
+- Parar un golpe fuerte o cargado puede **desarmar** al rival (¡Desarmado!): el arma sale volando.
+- Un golpe fuerte en el brazo que sujeta el arma también puede hacerla soltar.
+- Sin arma se pelea a patadas. Mantén **abajo** sobre un arma del suelo para recogerla, aunque sea la del rival. La IA también va a por ella.
+
+## Armas que se desgastan
+Cada choque, bloqueo y golpe contra hueso mella el arma: aparecen muescas en el filo y grietas en las armas contundentes, y el nombre del HUD indica si está *mellada*. Un filo mellado corta menos.
+- Con el desgaste al máximo, la espada, la katana, la lanza y el bate se **parten**: el trozo cae al suelo y el arma queda más corta y floja. El hacha y el martillo solo se mellan.
+
+## Sangre en el suelo
+La sangre que cae durante el combate forma charcos que crecen. Al pisarlos los pies se manchan y dejan **pisadas rojas**. Correr, aterrizar o recibir un golpe fuerte sobre un charco grande puede hacerte **resbalar** (¡Resbala!) y caer de espaldas.
+
 ## Mutilación en pleno combate
 
 Si un brazo o una pierna ya tienen el hueso roto, un tajo fuerte con espada, katana o hacha lo corta: el golpe cargado a medias o más, el tercer golpe del combo, la embestida o el contraataque. Un tajo fuerte en la cabeza o el tronco también se lleva el brazo roto que cuelga. El miembro sale volando y el rival sigue peleando sin él, pero se desangra poco a poco:
