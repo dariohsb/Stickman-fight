@@ -43,15 +43,21 @@ Animación: los golpes siguen su trayectoria tras impactar y rebotan si los bloq
 
 | Arma | Furia | Secuencia |
 |---|---|---|
-| Espada | Estocada infernal | Le atraviesa el pecho, retuerce la hoja, la arranca, le parte la mandíbula y remata |
-| Katana | Mil cortes | Cuatro tajos teletransportándose alrededor del rival; al envainar, todos los cortes estallan a la vez |
-| Hacha | Leñador | Se la clava en el hombro, la arranca, se la clava en el cráneo y lo aparta de una patada |
-| Martillo | Trituradora | Rodilla, mandíbula y lo aplasta contra el suelo |
-| Bate con clavos | Jonrón | Le clava los clavos, desgarra al sacarlos y lo manda volando de un batazo |
-| Lanza | Empalador | Lo empala, lo levanta en el aire, lo estampa contra el suelo y le arranca la lanza |
-| Sin arma | Paliza bruta | Rodillazo, patada a la pierna y patadón a la cabeza |
+| Espada | Estocada infernal | Le atraviesa el pecho, retuerce la hoja dentro, la arranca, tres tajos seguidos y remate a la cabeza que lo lanza |
+| Katana | Mil cortes | Seis tajos teletransportándose alrededor del rival; envaina de espaldas y todos los cortes estallan a la vez |
+| Hacha | Leñador | Se la clava en el hombro, la arranca, le corta la pierna, se la hunde en el cráneo, la empuja hasta dentro y lo aparta de una patada |
+| Martillo | Trituradora | Rodilla, mandíbula y costillas; lo aplasta contra el suelo, lo vuelve a machacar y se apoya el martillo en el hombro |
+| Bate con clavos | Jonrón | Le clava los clavos, los retuerce, desgarra al sacarlos, mandíbula, pierna y batazo que lo manda volando |
+| Lanza | Empalador | Lo empala, lo levanta y lo sacude en el aire mientras se desangra, lo estampa, se la arranca, se la vuelve a clavar en el suelo y la planta en vertical |
+| Sin arma | Paliza bruta | Dos rodillazos, patada a la pierna, patada a la cara y patadón final |
 
-La cámara se acerca y se inclina, aparecen franjas de cine con el nombre del remate y el daño acumulado, y cada impacto rompe huesos con rayos X, chorros de sangre y trozos de carne. Si el rival no tiene vida suficiente, el último golpe lo deja K.O. (las armas de filo pueden decapitar).
+Durante la Furia:
+- **Entrada:** el atacante lanza un grito de guerra, arde con un aura roja y avanza dejando estelas.
+- **Cámara:** se acerca durante cada amago, se inclina y pasa a cámara lenta en los golpes clave.
+- **Golpes gordos:** un fotograma de impacto en negro y rojo con las siluetas en blanco.
+- **Rótulos:** franjas de cine con el nombre del remate, el daño acumulado y un rótulo por golpe.
+- **Sangre:** cada golpe rompe huesos con rayos X, chorros de sangre y trozos de carne, y el atacante va quedando salpicado de sangre.
+- **Remate final:** agrieta la pantalla. Si el rival no tiene vida suficiente, queda K.O. (las armas de filo pueden decapitar).
 
 ## Claves de juego
 
