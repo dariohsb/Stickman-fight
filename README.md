@@ -24,6 +24,21 @@ Juego de pelea 1 contra 1 de stickmen con armas cuerpo a cuerpo, en un solo arch
 | Parada | S justo antes del golpe | ↓ justo antes | Desvía y aturde al rival |
 | Furia | H | J | Con la barra llena: embestida que, si conecta, lanza el remate cinematográfico de tu arma (ver abajo). Se puede bloquear, parar o esquivar, y si falla quedas vendido |
 
+## Cada arma pelea a su manera
+
+Cada arma tiene sus propias animaciones de ataque (la katana encadena un desenvaine, un tajo descendente y un corte ascendente; el hacha y el martillo rematan con golpes verticales que se hunden en el suelo; la espada y la lanza cierran el combo con una estocada) y un rasgo propio:
+
+| Arma | Rasgo |
+|---|---|
+| Espada | El tercer golpe es una estocada que atraviesa; bloquea con más aplomo (menos daño y retroceso) |
+| Katana | Ventana de parada más amplia |
+| Hacha | Los golpes fuertes dejan al rival sangrando unos segundos |
+| Martillo | Cargado al máximo hace temblar el suelo aunque falle |
+| Bate con clavos | Los golpes fuertes lanzan mucho más lejos |
+| Lanza | Estocada final de largo alcance y golpes ligeros que alejan al rival |
+
+Animación: los golpes siguen su trayectoria tras impactar y rebotan si los bloquean. El rival reacciona según dónde le das (cabeza hacia atrás, se dobla por el torso, se le dobla la rodilla), flota agitado si sale despedido y se levanta apoyando la rodilla. Además, se flexiona al aterrizar, deja estelas de color según el arma y cada impacto lanza una estrella de choque que empuja y acerca la cámara.
+
 ## Furia: un remate por arma
 
 | Arma | Furia | Secuencia |
