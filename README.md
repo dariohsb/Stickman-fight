@@ -76,6 +76,14 @@ Cada choque, bloqueo y golpe contra hueso mella el arma: aparecen muescas en el 
 ## Sangre en el suelo
 La sangre que cae durante el combate forma charcos que crecen. Al pisarlos los pies se manchan y dejan **pisadas rojas**. Correr, aterrizar o recibir un golpe fuerte sobre un charco grande puede hacerte **resbalar** (¡Resbala!) y caer de espaldas.
 
+## Menús y accesibilidad
+- Pantalla de selección enfrentada (Jugador 1 VS rival) con retrato, arma, rasgos y estadísticas.
+- Opciones como controles segmentados: modo, dificultad, arena, sangre, **sonido** y **efectos** (*Suaves* reduce temblores de cámara, destellos y vibración; se activa solo si el sistema pide menos movimiento).
+- Guía "Cómo se juega" ordenada por temas, con la tabla de movimientos, y menú de pausa con reiniciar, guía y ajustes.
+- Todo se maneja con teclado: el foco empieza en el botón principal, se queda dentro de cada ventana, las flechas cambian de opción y Esc cierra la guía.
+- Lector de pantalla: botones con nombre, estadísticas como medidores, avisos de cada cambio de luchador o arma, de las rondas, los K.O. y el ganador.
+- Se puede ampliar la página con zoom y los botones táctiles miden al menos 44 px.
+
 ## Mutilación en pleno combate
 
 Si un brazo o una pierna ya tienen el hueso roto, un tajo fuerte con espada, katana o hacha lo corta: el golpe cargado a medias o más, el tercer golpe del combo, la embestida o el contraataque. Un tajo fuerte en la cabeza o el tronco también se lleva el brazo roto que cuelga. El miembro sale volando y el rival sigue peleando sin él, pero se desangra poco a poco:
