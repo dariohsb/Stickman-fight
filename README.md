@@ -76,6 +76,22 @@ Cada choque, bloqueo y golpe contra hueso mella el arma: aparecen muescas en el 
 ## Sangre en el suelo
 La sangre que cae durante el combate forma charcos que crecen. Al pisarlos los pies se manchan y dejan **pisadas rojas**. Correr, aterrizar o recibir un golpe fuerte sobre un charco grande puede hacerte **resbalar** (¡Resbala!) y caer de espaldas.
 
+## Torneo
+Elige **Torneo** en el menú: cuatro combates seguidos contra los otros luchadores, con armas al azar, en cada arena (Luna, Ocaso, Tormenta) y con dificultad creciente. El último es en la Mazmorra contra **la Sombra**, un reflejo oscuro de tu luchador con 190 de vida, Furia más rápida y la CPU en Difícil.
+- Antes de cada combate, una pantalla VS muestra al rival, su arma, la arena y tu progreso.
+- Si caes, puedes reintentar ese combate. Se guarda tu mejor marca y las veces que has sido campeón.
+
+## Rasgos de cada luchador
+| Luchador | Rasgo |
+|---|---|
+| Kenji | Veloz: ataca un 8 % más rápido y recupera antes el dash |
+| Valka | Incansable: gasta un 20 % menos de aguante y lo recupera un 25 % más rápido |
+| Tigre | Ágil: corre un 10 % más y salta más alto |
+| Brakk | Coloso: 160 de vida y recibe un 7 % menos de daño, pero es un 6 % más lento |
+
+## La CPU aprende
+En Normal y Difícil, la CPU recuerda tus últimos ataques. Si repites siempre el mismo tipo de golpe, se anticipa: reacciona antes, se cubre de antemano, para más y usa más el contraataque. Cuando te para un golpe que ha aprendido, aparece **Te ha leído**. Varía tus ataques para sorprenderla.
+
 ## Escenario vivo
 - **Objetos que se rompen:** cada arena tiene cajas, barriles o ánforas. Se hacen pedazos si un luchador sale despedido o rueda contra ellos (le cuesta 5 de vida), con un golpe fuerte o con un arma lanzada. Las tablas y los trozos de barro quedan en el suelo, y los barriles y ánforas derraman agua o vino.
 - **Ropa y pelo con física:** las cintas y el cinturón de Kenji, la trenza de Valka, los cordones de la máscara de Tigre y el taparrabos de Brakk se mueven con el cuerpo, con el viento y en la caída.
