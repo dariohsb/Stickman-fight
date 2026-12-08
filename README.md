@@ -1,20 +1,26 @@
 # Huesos Rotos
 
-Juego de pelea 1 contra 1 de stickmen con armas cuerpo a cuerpo, en un solo archivo HTML (canvas + Web Audio, sin dependencias).
+Juego de pelea 1 contra 1 de stickmen con armas cuerpo a cuerpo, en un solo archivo HTML (canvas + Web Audio, sin dependencias). Abre `index.html` en el navegador.
 
-Abre `index.html` en el navegador.
+- **Armas:** espada, katana, hacha, martillo, bate con clavos y lanza.
+- **Huesos rotos:** los golpes fuertes rompen el hueso que tocan, con crujido, cámara lenta y rayos X. El miembro queda doblado y cambia cómo pelea el luchador.
+- **Sangre (Normal / Extrema):** chorros que laten, heridas en el cuerpo, niebla de sangre, salpicaduras en pantalla, charcos y amputaciones o decapitaciones en el K.O. con armas de filo.
+- **Arenas:** Luna, Ocaso y Tormenta (lluvia, rayos y suelo mojado con reflejos).
+- **Modos:** contra la CPU (3 dificultades) o 2 jugadores en el mismo teclado. Al mejor de 3 rondas.
 
-- **Armas:** espada, katana, hacha, martillo, bate con clavos y lanza, cada una con alcance, daño, velocidad y poder rompehuesos.
-- **Huesos rotos:** los golpes fuertes cargados dañan el hueso que tocan (cráneo, costillas, brazos, piernas). Al romperse: crujido, cámara lenta, vista de rayos X, astillas y sangre. El miembro queda doblado y cambia cómo pelea el luchador.
-- **Modos:** 1 jugador contra la CPU (3 dificultades) o 2 jugadores en el mismo teclado. Al mejor de 3 rondas.
+## Movimientos
 
-| | Jugador 1 | Jugador 2 |
-|---|---|---|
-| Mover | A / D | ← / → |
-| Saltar | W | ↑ |
-| Bloquear | S | ↓ |
-| Golpe ligero | F | K |
-| Golpe fuerte (mantén para cargar) | G | L |
-| Barrido bajo | S + G | ↓ + L |
+| Movimiento | Jugador 1 | Jugador 2 | Efecto |
+|---|---|---|---|
+| Combo | F F F | K K K | 3 golpes; el tercero puede romper huesos |
+| Golpe fuerte | Mantén G | Mantén L | Cuanto más cargas, más rompe |
+| Barrido bajo | S + G | ↓ + L | A las piernas; no se bloquea |
+| Patada baja | S + F | ↓ + K | Zancadilla; no se bloquea |
+| Dash | A A · D D | ← ← · → → | Hacia atrás esquiva golpes |
+| Embestida | F o G durante el dash | K o L durante el dash | Estocada a toda velocidad |
+| Ataque aéreo | F en el aire | K en el aire | |
+| Caída en picado | G en el aire | L en el aire | Onda expansiva al caer |
+| Parada | S justo antes del golpe | ↓ justo antes | Desvía y aturde al rival |
+| Furia | H | J | Con la barra llena: combo imparable que rompe huesos |
 
-Esc: pausa.
+Moverse: A/D o ←/→ · Saltar: W o ↑ · Bloquear: S o ↓ · Pausa: Esc.
