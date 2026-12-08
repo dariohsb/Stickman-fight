@@ -6,7 +6,8 @@ Juego de pelea 1 contra 1 de stickmen con armas cuerpo a cuerpo, en un solo arch
 - **Huesos rotos:** los golpes fuertes rompen el hueso que tocan, con crujido, cámara lenta y rayos X. El miembro queda doblado y cambia cómo pelea el luchador.
 - **Sangre (Normal / Extrema):** chorros que laten, heridas en el cuerpo, niebla de sangre, salpicaduras en pantalla, charcos y amputaciones o decapitaciones en el K.O. con armas de filo.
 - **Arenas:** Luna, Ocaso y Tormenta (lluvia, rayos y suelo mojado con reflejos).
-- **Modos:** contra la CPU (3 dificultades) o 2 jugadores en el mismo teclado. Al mejor de 3 rondas.
+- **Modos:** contra la CPU (3 dificultades) o 2 jugadores en el mismo teclado. Al mejor de 3 rondas, con 140 de vida por luchador.
+- **Móvil:** cruceta deslizable, botones grandes (Ligero, Fuerte, Dash, Furia), vibración en los impactos, pantalla completa y modo vertical con los controles bajo la arena.
 
 ## Movimientos
 
@@ -21,7 +22,21 @@ Juego de pelea 1 contra 1 de stickmen con armas cuerpo a cuerpo, en un solo arch
 | Ataque aéreo | F en el aire | K en el aire | |
 | Caída en picado | G en el aire | L en el aire | Onda expansiva al caer |
 | Parada | S justo antes del golpe | ↓ justo antes | Desvía y aturde al rival |
-| Furia | H | J | Con la barra llena: embestida que, si conecta, lanza una secuencia a cámara lenta con rayos X que rompe 3 huesos. Se puede bloquear, parar o esquivar, y si falla quedas vendido |
+| Furia | H | J | Con la barra llena: embestida que, si conecta, lanza el remate cinematográfico de tu arma (ver abajo). Se puede bloquear, parar o esquivar, y si falla quedas vendido |
+
+## Furia: un remate por arma
+
+| Arma | Furia | Secuencia |
+|---|---|---|
+| Espada | Estocada infernal | Le atraviesa el pecho, retuerce la hoja, la arranca, le parte la mandíbula y remata |
+| Katana | Mil cortes | Cuatro tajos teletransportándose alrededor del rival; al envainar, todos los cortes estallan a la vez |
+| Hacha | Leñador | Se la clava en el hombro, la arranca, se la clava en el cráneo y lo aparta de una patada |
+| Martillo | Trituradora | Rodilla, mandíbula y lo aplasta contra el suelo |
+| Bate con clavos | Jonrón | Le clava los clavos, desgarra al sacarlos y lo manda volando de un batazo |
+| Lanza | Empalador | Lo empala, lo levanta en el aire, lo estampa contra el suelo y le arranca la lanza |
+| Sin arma | Paliza bruta | Rodillazo, patada a la pierna y patadón a la cabeza |
+
+La cámara se acerca y se inclina, aparecen franjas de cine con el nombre del remate y el daño acumulado, y cada impacto rompe huesos con rayos X, chorros de sangre y trozos de carne. Si el rival no tiene vida suficiente, el último golpe lo deja K.O. (las armas de filo pueden decapitar).
 
 ## Claves de juego
 
