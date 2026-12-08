@@ -22,7 +22,16 @@ Juego de pelea 1 contra 1 de stickmen con armas cuerpo a cuerpo, en un solo arch
 | Ataque aéreo | F en el aire | K en el aire | |
 | Caída en picado | G en el aire | L en el aire | Onda expansiva al caer |
 | Parada | S justo antes del golpe | ↓ justo antes | Desvía y aturde al rival |
+| Patada frontal | D + F (hacia el rival) | → + K | Rompe la guardia y lo empuja |
+| Tajo en retirada | A + F (alejándote) | ← + K | Golpea mientras retrocedes |
+| Lanzador | F y luego G | K y luego L | Si el primer golpe entra, lo lanza por los aires |
+| Combo aéreo | W tras el lanzador, luego F F F | ↑ tras el lanzador, luego K K K | Cada golpe aéreo lo mantiene arriba (hasta 4) |
+| Contraataque | A + G (alejándote) | ← + L | Postura breve: si te atacan de frente, respondes con un golpe imparable que rompe huesos |
+| Agarre | F + G a la vez | K + L a la vez | De cerca y aunque bloquee: lo lanzas por encima y lo estampas (puede romper costillas) |
+| Remate en el suelo | S + G junto al caído | ↓ + L junto al caído | Golpea al rival tumbado y lo hace rebotar |
 | Furia | H | J | Con la barra llena: embestida que, si conecta, lanza el remate cinematográfico de tu arma (ver abajo). Se puede bloquear, parar o esquivar, y si falla quedas vendido |
+
+Si un rival que sale despedido choca contra el borde de la arena, rebota envuelto en chispas de las antorchas y se le puede volver a golpear. El contador de combo muestra los golpes y el daño acumulado; los tajos con filo dejan un corte luminoso en el aire.
 
 ## Cada arma pelea a su manera
 
