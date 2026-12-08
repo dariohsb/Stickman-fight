@@ -76,6 +76,12 @@ Cada choque, bloqueo y golpe contra hueso mella el arma: aparecen muescas en el 
 ## Sangre en el suelo
 La sangre que cae durante el combate forma charcos que crecen. Al pisarlos los pies se manchan y dejan **pisadas rojas**. Correr, aterrizar o recibir un golpe fuerte sobre un charco grande puede hacerte **resbalar** (¡Resbala!) y caer de espaldas.
 
+## Escenario vivo
+- **Objetos que se rompen:** cada arena tiene cajas, barriles o ánforas. Se hacen pedazos si un luchador sale despedido o rueda contra ellos (le cuesta 5 de vida), con un golpe fuerte o con un arma lanzada. Las tablas y los trozos de barro quedan en el suelo, y los barriles y ánforas derraman agua o vino.
+- **Ropa y pelo con física:** las cintas y el cinturón de Kenji, la trenza de Valka, los cordones de la máscara de Tigre y el taparrabos de Brakk se mueven con el cuerpo, con el viento y en la caída.
+- **Luz dinámica:** cada arena tiene su nivel de oscuridad. Las antorchas y braseros iluminan su zona y proyectan las sombras de los luchadores, que se alargan y cambian de lado al moverse. Los choques de armas, las paradas, los huesos rotos y la Furia iluminan la escena un instante, y los relámpagos lo aclaran todo.
+- **Sonido por material:** el filo en la carne, el golpe contra el hueso, la madera del bate, el metal contra el metal, la madera y el barro al romperse, el líquido derramado y los pasos sobre tierra, piedra, charcos o sangre suenan distinto.
+
 ## Menús y accesibilidad
 - Pantalla de selección enfrentada (Jugador 1 VS rival) con retrato, arma, rasgos y estadísticas.
 - Opciones como controles segmentados: modo, dificultad, arena, sangre, **sonido** y **efectos** (*Suaves* reduce temblores de cámara, destellos y vibración; se activa solo si el sistema pide menos movimiento).
