@@ -30,6 +30,20 @@ Las caras reaccionan: fruncen el ceño al atacar, abren la boca de dolor al reci
 - Los huesos rotos asoman por la piel, astillados y sangrando.
 - Los golpes en la cabeza dejan el ojo morado, una brecha en la ceja y sangre por la nariz y la boca. Con las costillas rotas o poca vida, escupe sangre al recibir.
 
+## Mutilación en pleno combate
+
+Si un brazo o una pierna ya tienen el hueso roto, un tajo fuerte con espada, katana o hacha lo corta: el golpe cargado a medias o más, el tercer golpe del combo, la embestida o el contraataque. Un tajo fuerte en la cabeza o el tronco también se lleva el brazo roto que cuelga. El miembro sale volando y el rival sigue peleando sin él, pero se desangra poco a poco:
+
+- **Sin el brazo del arma** pasa el arma a la otra mano. Sin ningún brazo sano la suelta y pelea a patadas.
+- **Sin una pierna** cojea sobre la otra a media velocidad.
+- **Sin las dos piernas** pelea a ras de suelo, sobre los muñones, muy despacio y sin poder saltar ni esquivar.
+
+Cada corte, estocada, hueso roto o choque contra los pinchos arranca un grito de dolor sintetizado.
+
+## Arena letal: la Mazmorra
+
+Cuarta arena, con antorchas en los muros, cadenas y paredes de pinchos a ambos lados. Si el rival sale despedido o recibe un empujón contra una pared, se clava en los pinchos: le hacen 15 de daño, lo dejan sangrando y salpican la pared. Si le quedan 24 de vida o menos, muere ensartado: el cuerpo queda colgando de los pinchos mientras la sangre chorrea por el muro (**¡Clavado en los pinchos!**). La patada frontal (hacia el rival + Ligero) es la mejor forma de mandarlo allí, y la CPU también lo intenta.
+
 ## Estocadas que atraviesan
 
 Las estocadas de la lanza, el tercer golpe y la embestida de la espada y la embestida de la katana atraviesan al rival si le dan en el tronco o en el muslo. La punta sale por la espalda chorreando sangre y el rival queda ensartado un instante, a cámara lenta. Al sacar el arma brota un chorro a ambos lados y queda un agujero en el cuerpo. Las Furias que clavan el arma (espada, lanza, katana) también muestran la punta saliendo por detrás.
