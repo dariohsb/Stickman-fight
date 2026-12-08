@@ -1,6 +1,6 @@
 # Huesos Rotos
 
-Juego de pelea 1 contra 1 de stickmen con armas cuerpo a cuerpo, en un solo archivo HTML (canvas + Web Audio, sin dependencias). Abre `index.html` en el navegador.
+Juego de pelea 1 contra 1 con cuatro luchadores y armas cuerpo a cuerpo, en un solo archivo HTML (canvas + Web Audio, sin dependencias). Abre `index.html` en el navegador.
 
 - **Armas:** espada, katana, hacha, martillo, bate con clavos y lanza.
 - **Huesos rotos:** los golpes fuertes rompen el hueso que tocan, con crujido, cámara lenta y rayos X. El miembro queda doblado y cambia cómo pelea el luchador.
@@ -8,6 +8,31 @@ Juego de pelea 1 contra 1 de stickmen con armas cuerpo a cuerpo, en un solo arch
 - **Arenas:** Luna, Ocaso y Tormenta (lluvia, rayos y suelo mojado con reflejos).
 - **Modos:** contra la CPU (3 dificultades) o 2 jugadores en el mismo teclado. Al mejor de 3 rondas, con 140 de vida por luchador.
 - **Móvil:** cruceta deslizable, botones grandes (Ligero, Fuerte, Dash, Furia), vibración en los impactos, pantalla completa y modo vertical con los controles bajo la arena.
+
+## Luchadores
+
+Elige luchador y arma por separado en el menú. Cada uno tiene cuerpo, cara y ropa propios. El Jugador 1 viste de rojo y el Jugador 2 de azul.
+
+| Luchador | Aspecto |
+|---|---|
+| Kenji | Ronin con kimono de combate, coleta y cinta en la frente |
+| Valka | Guerrera del norte con trenza rubia, cuello de piel y brazales de cuero |
+| Tigre | Luchador enmascarado, sin camiseta y con mallas |
+| Brakk | Bárbaro calvo con barba, correa de cuero y pinturas de guerra |
+
+Las caras reaccionan: fruncen el ceño al atacar, abren la boca de dolor al recibir y quedan con los ojos en X al caer.
+
+## Heridas que se quedan
+
+- Los tajos abren cortes que siguen sangrando hilillos hacia abajo, y la ropa se rasga y deja ver la piel.
+- Los golpes contundentes dejan moratones.
+- La sangre va empapando la ropa y la piel de la zona golpeada.
+- Los huesos rotos asoman por la piel, astillados y sangrando.
+- Los golpes en la cabeza dejan el ojo morado, una brecha en la ceja y sangre por la nariz y la boca. Con las costillas rotas o poca vida, escupe sangre al recibir.
+
+## Estocadas que atraviesan
+
+Las estocadas de la lanza, el tercer golpe y la embestida de la espada y la embestida de la katana atraviesan al rival si le dan en el tronco o en el muslo. La punta sale por la espalda chorreando sangre y el rival queda ensartado un instante, a cámara lenta. Al sacar el arma brota un chorro a ambos lados y queda un agujero en el cuerpo. Las Furias que clavan el arma (espada, lanza, katana) también muestran la punta saliendo por detrás.
 
 ## Movimientos
 
