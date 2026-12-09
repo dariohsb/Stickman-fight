@@ -161,6 +161,8 @@ Cuando un golpe gana el combate, antes de la pantalla de resultados vuelve a ver
 - **Ajuste:** se puede apagar en **Repetición** (Sí/No), en el menú principal y en la pausa.
 - **Rendimiento:** se graba solo el escenario, sin marcador ni rótulos de K.O., a 30 imágenes por segundo y en baja resolución (unos 4 segundos en memoria), así que no afecta al ritmo de juego.
 
+- **Guardar en vídeo:** al acabar el combate, el botón *Guardar la repetición en vídeo* graba la repetición en un vídeo de 1280×720. Empieza con una cabecera, sigue con la cámara lenta y termina con el nombre del ganador. Tarda lo mismo que dura el vídeo (unos 8 segundos), con una barra de progreso. Al terminar se descarga (`huesos-rotos-repeticion.webm`, o `.mp4` en Safari) y se muestra debajo para verlo. Si el navegador bloquea la descarga, se puede guardar con clic derecho sobre el vídeo; en el móvil también se puede compartir.
+
 ## Menús y accesibilidad
 - Pantalla de selección enfrentada (Jugador 1 VS rival) con retrato, arma, rasgos y estadísticas.
 - Opciones como controles segmentados: modo, dificultad, arena, sangre, **sonido**, **efectos** y **repetición** (*Suaves* reduce temblores de cámara, destellos y vibración; se activa solo si el sistema pide menos movimiento).

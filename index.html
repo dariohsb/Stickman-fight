@@ -151,6 +151,7 @@ body.touch .keysonly{display:none}
 .fn{color:var(--gold);font-weight:600}
 .tr{color:#9fe3ff}
 .kdlg{width:min(94cqw,640px)}
+.rpout{margin:.4em 0;text-align:center}.rpout video{width:min(100%,480px);border-radius:.6em;border:2px solid rgba(255,255,255,.2);background:#000;display:block;margin:.4em auto}.rpout .prog2{height:.5em;border-radius:1em;background:rgba(255,255,255,.12);overflow:hidden;width:min(100%,360px);margin:.4em auto}.rpout .prog2 i{display:block;height:100%;background:var(--gold);width:0}.rpout a{color:var(--gold);font-weight:800}
 .suit{display:inline-block;margin-top:.3em;min-height:30px;padding:.1em .7em;font-size:.8em;border-radius:1em;border-color:rgba(255,255,255,.3);background:rgba(0,0,0,.3)}.suit i{font-style:normal;display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:.35em;vertical-align:-.05em;border:1px solid rgba(255,255,255,.5)}
 .recs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:.5em}.recs div{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:.6em;padding:.4em .7em}.recs b{display:block;font:400 1.4em Bungee,Impact,sans-serif;color:var(--gold)}.recs span{color:#c4cbdc;font-size:.85em}
 .achl{list-style:none;padding:0;margin:.3em 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:.4em}.achl li{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:.5em;align-items:center;padding:.4em .6em;border-radius:.6em;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:#8f97ab}.achl li.on{border-color:rgba(255,210,63,.55);background:rgba(255,210,63,.08);color:var(--ink)}.achl li>i{font-style:normal;font-size:1.5em;text-align:center}.achl b{display:block;color:inherit}.achl small{display:block;font-size:.82em;color:#c4cbdc}.achl .bar{height:.35em;border-radius:1em;background:rgba(255,255,255,.12);margin-top:.25em;overflow:hidden}.achl .bar i{display:block;height:100%;background:var(--gold)}.ktab td{color:var(--ink)!important;padding:.25em .5em;vertical-align:middle}.ktab button{min-width:6.5em;min-height:38px;padding:.2em .7em}.ktab button.wait{border-color:var(--gold);background:rgba(255,210,63,.18);animation:pulse .6s ease-in-out infinite alternate}
@@ -219,7 +220,7 @@ body.touch .keysonly{display:none}
         <h3>Furia y arenas</h3>
         <p>Con la barra de Furia llena, un remate propio de cada arma: cada golpe se carga, se clava con latigazo y rompe huesos. Si gana el combate, llega la Ejecución: un remate propio de cada arma, distinto de la Furia (Juicio final, Kaishaku, El verdugo, Pulpa, A la luna, Empalado vivo y Cuello roto). En la Mazmorra, lanzar al rival contra las paredes lo ensarta en los pinchos.</p>
         <h3>Torneo y luchadores</h3>
-        <p>Al ganar el combate verás la repetición del golpe final a cámara lenta; pulsa cualquier tecla o toca para saltarla, o apágala en Repetición.</p>
+        <p>Al ganar el combate verás la repetición del golpe final a cámara lenta; pulsa cualquier tecla o toca para saltarla, o apágala en Repetición. Al final puedes guardarla en vídeo.</p>
         <p>En el modo Torneo encadenas cuatro combates, cada uno más duro, hasta la Sombra: tu reflejo oscuro, con más vida y Furia rápida. Cada luchador tiene su rasgo: Kenji es veloz, Valka incansable, Tigre ágil y Brakk un coloso. La CPU aprende: si repites siempre el mismo ataque, lo verá venir (en Normal tarda más en leerte). Decide una vez por golpe si lo bloquea, así que los ataques variados entran.</p>
         <h3>Entrenamiento</h3>
         <p>Practica contra un muñeco que está quieto, bloquea, contraataca o pelea. La vida se recupera sola, verás el daño de cada golpe y tu mejor combo, y siete retos de combo se superan al hacerlos. <span class="keysonly"><kbd>R</kbd> reinicia, <kbd>T</kbd> llena la Furia y <kbd>N</kbd> cambia de reto.</span><span class="touchonly">En la pausa puedes llenar la Furia o cambiar de reto.</span></p>
@@ -245,7 +246,7 @@ body.touch .keysonly{display:none}
     <div class="opt"><span id="plbr">Repetición</span><div class="seg rpl" role="radiogroup" aria-labelledby="plbr"><button role="radio" data-r="1">Sí</button><button role="radio" data-r="0">No</button></div></div>
   </div>
 </div></div>
-<div class="ov" id="over" role="dialog" aria-modal="true" aria-labelledby="wtxt" hidden><div class="card dlg"><h2 id="wtxt">¡Gana el Jugador 1!</h2><div class="res" id="res"></div><div class="row"><button id="again" class="go">Revancha</button><button id="tomenu">Cambiar luchadores</button></div></div></div>
+<div class="ov" id="over" role="dialog" aria-modal="true" aria-labelledby="wtxt" hidden><div class="card dlg"><h2 id="wtxt">¡Gana el Jugador 1!</h2><div class="res" id="res"></div><div class="row"><button id="again" class="go">Revancha</button><button id="tomenu">Cambiar luchadores</button></div><div class="row" id="rpsave" hidden><button id="rpbtn" class="ghost">🎬 Guardar la repetición en vídeo</button></div><div id="rpout" class="rpout" hidden></div><div hidden></div></div></div>
 <div class="ov" id="vs" role="dialog" aria-modal="true" aria-labelledby="vstl" hidden><div class="card dlg vsc"><p class="vstep" id="vstep"></p><h2 id="vstl">Combate</h2>
   <div class="vsrow"><figure><canvas id="vsa" width="240" height="300" aria-hidden="true"></canvas><figcaption id="vsan"></figcaption></figure><div class="vs" aria-hidden="true">VS</div><figure><canvas id="vsb" width="240" height="300" aria-hidden="true"></canvas><figcaption id="vsbn"></figcaption></figure></div>
   <ol class="prog" id="prog" aria-label="Progreso del torneo"></ol>
@@ -1817,7 +1818,7 @@ function clearWorld(){parts.length=decals.length=pops.length=props.length=0;G.xr
 function startDemo(){clearWorld();F[0].su=F[1].su=0;const a=Math.floor(Math.random()*6),b=(a+1+Math.floor(Math.random()*5))%6,c=Math.floor(Math.random()*4);F[0].reset(WORLD/2-220,1,WEAPONS[a],c);F[1].reset(WORLD/2+220,-1,WEAPONS[b],(c+1+Math.floor(Math.random()*3))%4);G.demoKO=0;G.banner=null}
 /* ---------- K.O. replay: the canvas is recorded into a small ring of frames; the deciding blow is replayed in slow motion ---------- */
 const RPS=30,RPRE=2.4,RPOST=1.5,RMAX=Math.ceil((RPRE+RPOST)*RPS)+2,REC={want:false,pool:[],head:0,cnt:0,acc:0,mark:false,after:0,frozen:false};
-function recReset(){REC.head=REC.cnt=REC.after=0;REC.acc=0;REC.mark=REC.frozen=false;G.rpDone=false}
+function recReset(){G.lastRp=null;REC.head=REC.cnt=REC.after=0;REC.acc=0;REC.mark=REC.frozen=false;G.rpDone=false}
 function recMark(){if(!REC.mark&&!REC.frozen){REC.mark=true;REC.after=0}}
 /* recWant decides before render(); render() grabs the world (with its effects, before HUD and banners) */
 function recWant(rdt){
@@ -1831,10 +1832,10 @@ const canReplay=()=>G.rpl&&!G.rpDone&&REC.mark&&REC.cnt-REC.after>=RPS*.5;
 function startReplay(){
   const L=[];for(let i=REC.cnt;i>0;i--)L.push(REC.pool[(REC.head-i+RMAX)%RMAX]);
   const mk=L.length-REC.after,a=Math.max(0,mk-Math.round(RPRE*RPS));REC.frozen=true;
-  G.rp={L:L.slice(a),mk:mk-a,f:0,t:0,hit:false};G.state='replay';G.banner=null;
+  G.rp={L:L.slice(a),mk:mk-a,f:0,t:0,hit:false};G.lastRp={L:G.rp.L,mk:G.rp.mk};G.state='replay';G.banner=null;
   tn(.45,'sawtooth',1600,180,.06);nz(.5,'bandpass',3000,400,.25,0,3);say('Repetición del golpe final. Pulsa cualquier tecla para saltarla.');
 }
-const rpSpeed=f=>{const m=G.rp.mk;return f<m-.55*RPS?1:f<m+.55*RPS?.25:.7};
+const rpSpeed=(f,mk)=>{const m=mk??G.rp.mk;return f<m-.55*RPS?1:f<m+.55*RPS?.25:.7};
 function stepReplay(rdt){const P=G.rp;P.t+=rdt;P.f+=rdt*RPS*rpSpeed(P.f);
   if(!P.hit&&P.f>=P.mk){P.hit=true;SFX.slam();tn(.9,'sine',70,30,.8);buzz(60)}
   if(P.f>=P.L.length-1)endReplay()}
@@ -1858,9 +1859,37 @@ function drawReplay(){
   if(Math.floor(G.rt*2.2)%2===0){ctx.fillStyle='#ff2a2a';ctx.beginPath();ctx.arc(48,b/2,9,0,7);ctx.fill()}
   txt('REPETICIÓN',66,b/2,26*fs,'#fff','left');
   const sp=rpSpeed(P.f);txt('×'+String(sp).replace('.',','),W-40,b/2,24*fs,sp<.5?'#ff5a4a':'#ffd23f','right');
-  txt(TOUCH?'Toca para saltar':'Pulsa cualquier tecla para saltar',W/2,H-b/2,20*fs,'#ccc');
+  txt(G.rpX?'HUESOS ROTOS':TOUCH?'Toca para saltar':'Pulsa cualquier tecla para saltar',W/2,H-b/2,20*fs,G.rpX?'#ff4b3e':'#ccc');
   if(zk>.5&&!(P.L[P.mk]&&P.L[P.mk].cine)){ctx.save();ctx.globalAlpha=(zk-.5)*2;txt('GOLPE FINAL',W/2,H-b-46,40*fs,'#ff3b2f');ctx.restore()}
 }
+/* ---------- save the K.O. replay as a video: the recorded frames are replayed into an offscreen canvas and captured with MediaRecorder ---------- */
+const canRecVid=()=>!!(window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream);
+function vidType(){for(const t of['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4;codecs=avc1','video/mp4'])try{if(MediaRecorder.isTypeSupported(t))return t}catch(e){}return''}
+function saveReplay(){const R=G.lastRp,out=$('rpout'),btn=$('rpbtn');if(!R||!canRecVid()||G.rpBusy)return;G.rpBusy=true;btn.disabled=true;
+  const c2=document.createElement('canvas');c2.width=1280;c2.height=720;const x2=c2.getContext('2d'),type=vidType();
+  let rec;try{rec=new MediaRecorder(c2.captureStream(30),type?{mimeType:type,videoBitsPerSecond:6e6}:{})}catch(e){out.hidden=false;out.textContent='Este navegador no puede grabar vídeo.';G.rpBusy=false;btn.disabled=false;return}
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  out.hidden=false;out.innerHTML='<p>Grabando el vídeo… <span id="rpp">0</span> %</p><div class="prog2"><i id="rpbar"></i></div>';say('Grabando el vídeo de la repetición.');
+  const P={L:R.L,mk:R.mk,f:0,t:0,hit:true},win=$('wtxt').textContent,dur=(()=>{let f=0,t=0;while(f<P.L.length-1&&t<30){f+=1/30*RPS*rpSpeed(f,P.mk);t+=1/30}return t})();
+  let ph='intro',pt=0;
+  const draw=()=>{const o=ctx,ok=K,gp=G.rp;ctx=x2;K=c2.width/W;G.rp=P;G.rpX=true;try{
+      if(ph==='intro'){x2.setTransform(K,0,0,K,0,0);x2.fillStyle='#05070d';x2.fillRect(0,0,W,H);const k=Math.min(1,pt/.3);x2.globalAlpha=k;txt('HUESOS ROTOS',W/2,H/2-40,110,'#f4f1e6');txt('Repetición del golpe final',W/2,H/2+50,34,'#ffd23f');x2.globalAlpha=1}
+      else if(ph==='play')drawReplay();
+      else{drawReplay();x2.setTransform(K,0,0,K,0,0);const k=Math.min(1,pt/.4);x2.fillStyle=`rgba(5,7,13,${.72*k})`;x2.fillRect(0,0,W,H);x2.globalAlpha=k;txt(win,W/2,H/2-20,72,'#ff4b3e');txt('HUESOS ROTOS',W/2,H/2+60,30,'#f4f1e6');x2.globalAlpha=1}
+    }finally{ctx=o;K=ok;G.rp=gp;G.rpX=false}};
+  let total=0;const tot=.9+dur+1.6;
+  rec.onstop=()=>{const blob=new Blob(chunks,{type:(type||'video/webm').split(';')[0]}),ext=blob.type.includes('mp4')?'mp4':'webm',url=URL.createObjectURL(blob),name=`huesos-rotos-repeticion.${ext}`;
+    out.innerHTML='';const v=document.createElement('video');v.src=url;v.controls=true;v.loop=true;v.muted=true;v.playsInline=true;v.setAttribute('aria-label','Vídeo de la repetición');
+    const a=document.createElement('a');a.href=url;a.download=name;a.textContent='Descargar vídeo';const p=document.createElement('p');p.className='tip';p.append(a,' · Si no se descarga, haz clic derecho (o mantén pulsado) sobre el vídeo y elige «Guardar vídeo».');
+    out.append(v,p);
+    if(TOUCH&&navigator.canShare){try{const fl=new File([blob],name,{type:blob.type});if(navigator.canShare({files:[fl]})){const sb=document.createElement('button');sb.textContent='Compartir';sb.addEventListener('click',()=>navigator.share({files:[fl],title:'Huesos Rotos'}).catch(()=>{}));p.append(' ',sb)}}catch(e){}}
+    try{a.click()}catch(e){}v.play().catch(()=>{});G.rpBusy=false;btn.disabled=false;btn.textContent='🎬 Grabar otra vez';say('Vídeo listo.')};
+  rec.start(250);draw();
+  const iv=setInterval(()=>{const dt=1/30;pt+=dt;total+=dt;
+    if(ph==='intro'&&pt>=.9){ph='play';pt=0}
+    else if(ph==='play'){P.f+=dt*RPS*rpSpeed(P.f,P.mk);if(P.f>=P.L.length-1){P.f=P.L.length-1;ph='end';pt=0}}
+    else if(ph==='end'&&pt>=1.6){clearInterval(iv);draw();setTimeout(()=>rec.stop(),120);return}
+    draw();const q=Math.min(99,Math.round(100*total/tot)),e1=$('rpp'),e2=$('rpbar');if(e1)e1.textContent=q;if(e2)e2.style.width=q+'%'},1000/30)}
 /* ---------- records and achievements (saved in the browser) ---------- */
 const XW=['espada','katana','hacha','martillo','bate','lanza','pie'];
 const ACHS=[
@@ -1953,6 +1982,7 @@ function endRound(){
     for(const i of[0,1]){const d=document.createElement('div');d.style.setProperty('--c',F[i].col);if(i===w)d.className='win';const b=document.createElement('b');b.textContent=pname(i)+(i===w?' · gana':'');const r=document.createElement('span');r.textContent=`${CHARS[G.chr[i]].name} · ${WEAPONS[G.sel[i]].name}`;const t=document.createElement('span');t.textContent=`${G.wins[i]} ${G.wins[i]===1?'ronda':'rondas'} · ${G.breaks[i]} ${G.breaks[i]===1?'hueso roto':'huesos rotos'}`;d.append(b,r,t);res.append(d)}
     if(G.tour)tourEnd(w);
     else{$('again').textContent='Revancha';$('tomenu').textContent='Cambiar luchadores'}
+    $('rpsave').hidden=!(G.lastRp&&canRecVid());$('rpout').hidden=true;$('rpout').textContent='';$('rpbtn').textContent='🎬 Guardar la repetición en vídeo';
     if(G.newAch&&G.newAch.length){const d=document.createElement('div');d.style.setProperty('--c','#ffd23f');d.style.gridColumn='1/-1';d.append(Object.assign(document.createElement('b'),{textContent:'🏆 '+(G.newAch.length>1?'Logros nuevos':'Logro nuevo')}),Object.assign(document.createElement('span'),{textContent:G.newAch.join(' · ')}));$('res').append(d)}
     say($('wtxt').textContent);
     show('over');
@@ -2530,6 +2560,7 @@ $('tomenu').addEventListener('click',()=>{endTour();G.state='menu';show('menu');
 $('vsgo').addEventListener('click',()=>{initAudio();show(null);startMatch()});
 $('vsquit').addEventListener('click',()=>{endTour();G.state='menu';show('menu');startDemo()});
 $('resume').addEventListener('click',togglePause);
+$('rpbtn').addEventListener('click',saveReplay);
 $('tfury').addEventListener('click',()=>{F[0].rage=100;togglePause()});
 $('tnext').addEventListener('click',()=>{trainNext();togglePause()});
 $('quit').addEventListener('click',()=>{G.paused=false;endTour();G.state='menu';show('menu');startDemo()});
