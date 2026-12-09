@@ -74,7 +74,7 @@ Cada choque, bloqueo y golpe contra hueso mella el arma: aparecen muescas en el 
 - Con el desgaste al máximo, la espada, la katana, la lanza y el bate se **parten**: el trozo cae al suelo y el arma queda más corta y floja. El hacha y el martillo solo se mellan.
 
 ## Sangre en el suelo
-La sangre que cae durante el combate forma charcos que crecen. Al pisarlos los pies se manchan y dejan **pisadas rojas**. Correr, aterrizar o recibir un golpe fuerte sobre un charco grande puede hacerte **resbalar** (¡Resbala!) y caer de espaldas.
+La sangre que cae durante el combate forma charcos que crecen. Al pisarlos los pies se manchan y dejan **pisadas rojas**. Correr, aterrizar o recibir un golpe fuerte sobre un charco grande puede hacerte **resbalar** (¡Resbala!) y caer de espaldas. Solo pasa en charcos bastante grandes y con poca probabilidad (un 20 % al correr, un 15 % al recibir un golpe fuerte y un 13 % al aterrizar).
 
 ## Torneo
 Elige **Torneo** en el menú: cuatro combates seguidos contra los otros luchadores, con armas al azar, en cada arena (Luna, Ocaso, Tormenta) y con dificultad creciente. El último es en la Mazmorra contra **la Sombra**, un reflejo oscuro de tu luchador con 190 de vida, Furia más rápida y la CPU en Difícil.
@@ -114,7 +114,7 @@ Cuando un golpe gana el combate, antes de la pantalla de resultados vuelve a ver
 ## Menús y accesibilidad
 - Pantalla de selección enfrentada (Jugador 1 VS rival) con retrato, arma, rasgos y estadísticas.
 - Opciones como controles segmentados: modo, dificultad, arena, sangre, **sonido**, **efectos** y **repetición** (*Suaves* reduce temblores de cámara, destellos y vibración; se activa solo si el sistema pide menos movimiento).
-- Guía "Cómo se juega" ordenada por temas, con la tabla de movimientos, y menú de pausa con reiniciar, guía y ajustes.
+- Guía "Cómo se juega" ordenada por temas, con la tabla de movimientos, y menú de pausa con reiniciar, guía y ajustes. El combate se pausa solo si cambias de pestaña o minimizas la ventana.
 - Todo se maneja con teclado: el foco empieza en el botón principal, se queda dentro de cada ventana, las flechas cambian de opción y Esc cierra la guía.
 - Lector de pantalla: botones con nombre, estadísticas como medidores, avisos de cada cambio de luchador o arma, de las rondas, los K.O. y el ganador.
 - Se puede ampliar la página con zoom y los botones táctiles miden al menos 44 px.

@@ -369,11 +369,11 @@ const MV={
   up:{wind:.09,str:.11,rec:.36,pow:.7,bone:12,lunge:130,hs:.09,kb:60,heavy:true,launch:true},
   push:{wind:.08,str:.12,rec:.26,pow:.4,bone:3,lunge:560,kick:true,gbreak:true,hs:.06,kb:560},
   back:{wind:.07,str:.1,rec:.22,pow:.5,bone:5,lunge:-320,hs:.05,kb:170},
-  ctr:{wind:.5,str:.05,rec:.34,pow:0,bone:0,lunge:0,ctr:true},
+  ctr:{wind:.5,str:.05,rec:.34,pow:0,bone:0,lunge:0,ctr:true,hs:0,kb:0},
   ctrhit:{wind:.03,str:.1,rec:.3,pow:1.25,bone:70,lunge:280,breaks:true,unblock:true,hs:.14,kb:540,heavy:true},
   otg:{wind:.1,str:.1,rec:.34,pow:.8,bone:40,lunge:200,breaks:true,otg:true,unblock:true,hs:.1,kb:60,heavy:true},
-  grab:{wind:.07,str:.12,rec:.42,pow:0,bone:0,lunge:120,grab:true},
-  tiro:{wind:.2,str:.11,rec:.36,pow:0,bone:0,lunge:90,throwW:true}
+  grab:{wind:.07,str:.12,rec:.42,pow:0,bone:0,lunge:120,grab:true,hs:0,kb:0},
+  tiro:{wind:.2,str:.11,rec:.36,pow:0,bone:0,lunge:90,throwW:true,hs:0,kb:0}
 };
 const BONE_OF={head:'skull',torso:'ribs',uF:'armF',fF:'armF',uB:'armB',fB:'armB',tF:'legF',sF:'legF',tB:'legB',sB:'legB'};
 const BREAK_NAME={head:'Cráneo fracturado',torso:'Costillas rotas',uF:'Húmero roto',uB:'Húmero roto',fF:'Cúbito roto',fB:'Cúbito roto',tF:'Fémur roto',tB:'Fémur roto',sF:'Tibia rota',sB:'Tibia rota'};
@@ -511,7 +511,7 @@ class Fighter{
     if(this.held>0&&!this.rag){this.held-=dt;this.vx=this.vy=0;const tp=this.target(),k=1-Math.exp(-22*dt);for(let i=0;i<11;i++)this.pose[i]+=(tp[i]-this.pose[i])*k;this.J=joints(this);if(this.held<=0&&G.imp&&G.imp.o===this)pullOut();return}
     if(this.rag){stepRag(this.rag,dt);return}
     const I=this.inp,E=this.ed;this.cd-=dt;this.dashCd-=dt;this.inv-=dt;this.comboT-=dt;
-    if(this.hurtT>0){this.hurtT-=dt;if(this.hurtT<=0&&this.state==='hurt'&&(this.ground||!this.launched))this.state='idle'}
+    if(this.hurtT>0)this.hurtT-=dt;if(this.hurtT<=0&&this.state==='hurt'&&(this.ground||!this.launched)&&!this.held)this.state='idle';
     if(this.stunT>0){this.stunT-=dt;if(this.stunT<=0&&this.state==='stun')this.state='idle'}
     if(this.downT>0){this.downT-=dt;if(this.downT<=0&&this.state==='down')this.state='idle'}
     if(this.bstun>0)this.bstun-=dt;
@@ -558,7 +558,7 @@ class Fighter{
     if(!this.ground){this.vy+=GRAV*dt;if(!this.ai&&!I.up&&!this.hiJ&&this.vy<-300&&!this.launched&&!this.atk&&this.state!=='hurt')this.vy=-300}
     this.x+=this.vx*dt;this.feetY+=this.vy*dt;
     if(this.feetY>=GROUND){
-      if(!this.ground){this.ground=true;this.airUsed=false;this.hiJ=false;this.wb=false;this.jug=0;this.landT=.16;if(this.atk&&this.atk.m.plunge)this.land(o);else if(this.launched&&(this.state==='hurt'||this.state==='stun')){this.state='down';this.downT=1.05;this.hurtT=this.stunT=0;this.inv=1.3;this.launched=false;if(true){this.tum={R:makeRag(this,{x:this.vx*.8,y:-90},this.J.hip,null),t:0};this.po.fill(0);this.pv.fill(0)}this.vx*=.4;dust(this.x,GROUND,16);SFX.land();shake(5);if(this.thrown)slamDown(this)}else if(this.vy>350){dust(this.x,GROUND,8);SFX.land();if(poolAt(this)>22&&!this.atk&&Math.random()<.2)slip(this,this.vx>0?1:-1)}}
+      if(!this.ground){this.ground=true;this.airUsed=false;this.hiJ=false;this.wb=false;this.jug=0;this.landT=.16;if(this.atk&&this.atk.m.plunge)this.land(o);else if(this.launched&&(this.state==='hurt'||this.state==='stun')){this.state='down';this.downT=1.05;this.hurtT=this.stunT=0;this.inv=1.3;this.launched=false;if(true){this.tum={R:makeRag(this,{x:this.vx*.8,y:-90},this.J.hip,null),t:0};this.po.fill(0);this.pv.fill(0)}this.vx*=.4;dust(this.x,GROUND,16);SFX.land();shake(5);if(this.thrown)slamDown(this)}else if(this.vy>350){dust(this.x,GROUND,8);SFX.land();if(poolAt(this)>26&&!this.atk&&Math.random()<.13)slip(this,this.vx>0?1:-1)}}
       this.feetY=GROUND;this.vy=0}
     {const E=EDGE(),sp=ARENAS[G.arena].spikes;this.x=clamp(this.x,E,WORLD-E);
     if(!this.wb&&(this.x<=E||this.x>=WORLD-E)&&((this.launched&&!this.ground&&Math.abs(this.vx)>340)||(sp&&this.state==='hurt'&&Math.abs(this.vx)>300)))wallHit(this)}
@@ -566,7 +566,7 @@ class Fighter{
     if(this.ripT>0)this.ripT-=dt*1.4;stepStuck(this,dt);if(this.pickT>0)this.pickT-=dt;
     if(!this.armed&&props.length&&this.state==='block'&&!this.atk)tryPickup(this);
     if(this.ground&&!this.rag){const pr=poolAt(this);if(pr>4){this.bfoot=1;if(this.state==='walk'&&Math.random()<dt*3)parts.push({t:'b',x:this.x+rand(-10,10),y:GROUND-2,vx:rand(-60,60),vy:-rand(40,120),life:.6,s:rand(1,2)})}
-      if(this.state==='dash'&&pr>22&&!this.slipC&&Math.random()<.3){this.slipC=1;slip(this,this.dashDir);return}
+      if(this.state==='dash'&&pr>26&&!this.slipC&&Math.random()<.2){this.slipC=1;slip(this,this.dashDir);return}
       if(this.state!=='dash')this.slipC=0;
       const ss=Math.sign(Math.sin(this.ph));if(this.state==='walk'&&ss!==this.stepS&&G.state!=='menu')SFX.step(poolAt(this)>4?'blood':ARENAS[G.arena].wet?'wet':ARENAS[G.arena].bricks?'stone':'dirt');if(this.state==='walk'&&ss!==this.stepS&&this.bfoot>.06){const ft=ss>0?this.J.fF:this.J.fB;if(ft&&!(poolAt(this)>4))decals.push({t:'fp',x:ft.x,y:GROUND+rand(2,6),a:.85*this.bfoot,f:this.face});this.bfoot*=.82}this.stepS=ss}
     for(let i=0;i<11;i++){const ac=-170*this.po[i]-13*this.pv[i];this.pv[i]+=ac*dt;this.po[i]=clamp(this.po[i]+this.pv[i]*dt,-.9,.9)}
@@ -711,7 +711,7 @@ function applyHit(a,o,seg,pt){
   if((bd>0||wear>0)&&!bone.broken){bone.hp-=bd+wear;if(bone.hp<=0){if(m.breaks)breakBone(o,bn,bseg,pt,dir,a);else bone.hp=1}}
   if(!blocked&&o.hp>0&&cutR&&!kick&&w.blade&&w.id!=='lanza'&&heavy&&(!m.charge||c>=.55)&&!o.special&&!G.imp)limbCut(a,o,cutR,pt,dir);
   if(o.hp<=0)ko(o,a,pt,dir,pow,seg);
-  else if(!blocked&&heavy&&!o.rag&&!o.special&&o.ground&&!o.launched&&o.state==='hurt'&&!G.imp&&poolAt(o)>22&&Math.random()<.22)slip(o,dir);
+  else if(!blocked&&heavy&&!o.rag&&!o.special&&o.ground&&!o.launched&&o.state==='hurt'&&!G.imp&&poolAt(o)>26&&Math.random()<.15)slip(o,dir);
 }
 const LIMBR={uF:'uF',fF:'uF',uB:'uB',fB:'uB',tF:'tF',sF:'tF',tB:'tB',sB:'tB'};
 function limbCut(a,o,root,pt,dir){
@@ -1659,6 +1659,7 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{for(let p=0;p<2;p++){const a=KM[p][e.code];if(a)held[G.mode===1?0:p][a]=false}});
 addEventListener('blur',()=>{for(const h of held)for(const k in h)h[k]=false});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!G.paused&&(G.state==='fight'||G.state==='intro'||G.state==='ko'))togglePause()});
 /* touch: a sliding pad (directions + block) and an action cluster */
 {const pad=document.getElementById('pad'),knob=document.getElementById('knob');let pid=null;
   const set=(nx,ny)=>{const h=held[0],e=edge[0],D={left:nx<-.4,right:nx>.4,up:ny<-.6,down:ny>.55};for(const k in D){if(D[k]&&!h[k])e[k]=BUF;h[k]=D[k]}knob.style.translate=`${nx*75}% ${ny*75}%`};
@@ -2150,7 +2151,7 @@ function frame(now){
   if(G.state==='replay'){if(!G.paused)stepReplay(rdt);if(G.state==='replay'){render();requestAnimationFrame(frame);return}}
   if(!G.paused&&G.state!=='over'){
     let ts=1;if(G.slow){G.slow.t-=rdt;ts=G.slow.t>.3?G.slow.s:lerp(1,G.slow.s,Math.max(0,G.slow.t/.3));if(G.slow.t<=0)G.slow=null}
-    if(G.hitstop>0){G.hitstop-=rdt;ts=0}else if(G.cine){const C=G.cine,k=C.slowT>0?.3:1;C.slowT=(C.slowT||0)-rdt;cineUpdate(rdt*k);stepParts(rdt*.6*k);C.lacc=Math.min(.1,(C.lacc||0)+rdt*k);while(C.lacc>=STEP){C.lacc-=STEP;for(const f of F)stepCloth(f,STEP);for(const p of props)stepRag(p.R,STEP);for(const l of G.limbs)stepRag(l,STEP)}}else{acc+=rdt*ts;let n=0;while(acc>=STEP&&n<12){step(STEP);acc-=STEP;n++}if(n>=12)acc=0}
+    if(!(G.hitstop>=0))G.hitstop=0;if(G.hitstop>0){G.hitstop-=rdt;ts=0}else if(G.cine){const C=G.cine,k=C.slowT>0?.3:1;C.slowT=(C.slowT||0)-rdt;cineUpdate(rdt*k);stepParts(rdt*.6*k);C.lacc=Math.min(.1,(C.lacc||0)+rdt*k);while(C.lacc>=STEP){C.lacc-=STEP;for(const f of F)stepCloth(f,STEP);for(const p of props)stepRag(p.R,STEP);for(const l of G.limbs)stepRag(l,STEP)}}else{acc+=rdt*ts;let n=0;while(acc>=STEP&&n<12){step(STEP);acc-=STEP;n++}if(n>=12)acc=0}
     if(G.xray){G.xray.t+=rdt;if(G.xray.t>G.xray.dur)G.xray=null}
     if(G.super){G.super.t-=rdt;if(G.super.t<=0)G.super=null}
     if(G.lines){G.lines.t+=rdt;if(G.lines.t>G.lines.d)G.lines=null}
