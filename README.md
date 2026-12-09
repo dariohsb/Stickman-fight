@@ -185,10 +185,16 @@ Durante la Furia:
 - **Rótulos:** franjas de cine con el nombre del remate, el daño acumulado y un rótulo por golpe.
 - **Sangre:** cada golpe rompe huesos con rayos X, chorros de sangre y trozos de carne, y el atacante va quedando salpicado de sangre.
 - **Remate final:** agrieta la pantalla. Si el rival no tiene vida suficiente, queda K.O. (las armas de filo pueden decapitar).
+- **Daño:** la Furia quita un 28 % menos de vida que antes (unos 35–45 puntos en total), pero rompe los mismos huesos, deja los mismos cortes y heridas y amputa igual.
+- **Carga del golpe:** en los golpes grandes el atacante tiembla de tensión, la cámara se cierra sobre él y un destello en el filo avisa justo antes de soltarlo. El remate final y los golpes clave se ven a cámara superlenta.
+- **Peso del impacto:** el atacante se lanza hacia delante al golpear y remata el gesto pasándose de largo. El rival recibe un latigazo: la cabeza se le va hacia atrás, el tronco se dobla y los brazos se le sacuden. Además lo empuja hacia atrás levantando polvo. La cámara da un tirón de zoom y de giro, y los golpes gordos tienen su fotograma de impacto.
+- **Dientes fuera:** los golpes contundentes a la cabeza escupen dientes y astillas de hueso.
 
 ## Ejecución: cuando la Furia gana el combate
 
 Si la Furia deja K.O. al rival en la ronda que decide el combate, no cae sin más. Aparece **¡Remátalo!**, el rival queda tambaleándose y el arma lo despieza. Los miembros cortados salen volando como restos con física propia: rebotan, se desangran y quedan en el suelo. Del muñón sigue saliendo sangre.
+
+Tras el último tajo, el verdugo alza el arma chorreando y aparece en rojo el sello **¡EJECUTADO!**, con temblor y rugido, mientras el cuerpo se tambalea antes de caer.
 
 | Arma | Ejecución |
 |---|---|
