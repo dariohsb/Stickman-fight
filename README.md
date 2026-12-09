@@ -203,19 +203,21 @@ Durante la Furia:
 
 ## Ejecución: cuando la Furia gana el combate
 
-Si la Furia deja K.O. al rival en la ronda que decide el combate, no cae sin más. Aparece **¡Remátalo!**, el rival queda tambaleándose y el arma lo despieza. Los miembros cortados salen volando como restos con física propia: rebotan, se desangran y quedan en el suelo. Del muñón sigue saliendo sangre.
+Si la Furia deja K.O. al rival en la ronda que decide el combate, empieza la **Ejecución**: un remate propio de cada arma, distinto de la Furia, con su propia puesta en escena.
+- **Escena:** todo se hunde en la oscuridad salvo un foco frío sobre los dos luchadores, con ceniza cayendo. Aparece **EJECUCIÓN** y el nombre del remate.
+- **Rendición:** el rival suelta el arma y cae de rodillas suplicando. El verdugo se acerca andando despacio, al ritmo de un latido.
+- **Realismo:** el verdugo agarra a la víctima con la mano libre, la víctima reacciona a cada golpe y los cuerpos sin cabeza tiemblan con espasmos antes de caer. Los muñones bombean sangre al ritmo de un corazón que se apaga.
+- **Final:** el verdugo hace su gesto, aparece en rojo el sello **¡EJECUTADO!** y el combate termina con la repetición del golpe final.
 
-Tras el último tajo, el verdugo alza el arma chorreando y aparece en rojo el sello **¡EJECUTADO!**, con temblor y rugido, mientras el cuerpo se tambalea antes de caer.
-
-| Arma | Ejecución |
-|---|---|
-| Espada | Corta el brazo, luego la pierna (cae de rodillas) y lo decapita |
-| Katana | Cinco cortes marcados en brazos, piernas y cuello; envaina y todo se desprende a la vez |
-| Hacha | Brazo, pierna contraria y un hachazo que se lleva la cabeza |
-| Martillo | Pulveriza la pierna, revienta el brazo y aplasta la cabeza |
-| Bate con clavos | Arranca un brazo, arranca una pierna y un jonrón con la cabeza |
-| Lanza | Ensarta y arranca el brazo, barre la pierna y lanza la cabeza con una embestida |
-| Sin arma | Arranca el brazo a mano, rompe la pierna de una patada y revienta la cabeza |
+| Arma | Ejecución | Qué pasa |
+|---|---|---|
+| Espada | Juicio final | Lo agarra del pelo, le clava la espada desde arriba por la clavícula hasta el corazón, la retuerce, la arranca con un géiser de sangre y lo decapita |
+| Katana | Kaishaku | El rival espera de rodillas, en silencio, con la hoja junto al cuello. Un destello lo cruza dos veces y el verdugo aparece al otro lado. Un segundo después, la cabeza resbala y el cuerpo se parte a la altura de las caderas. Limpia la hoja de un golpe seco y la envaina |
+| Hacha | El verdugo | Lo obliga a apoyar el cuello como en un tajo. Alza el hacha temblando, la cabeza cae al suelo con el hacha clavada en el piso y luego la arranca. El cuerpo sigue arrodillado, con espasmos |
+| Martillo | Pulpa | Con el rival tumbado, le pisa el vientre, le hunde el cráneo de un mazazo (rayos X) y lo revienta con el segundo, abriendo un cráter en el suelo |
+| Bate con clavos | A la luna | Le da dos golpecitos en la cabeza («¿Últimas palabras?») y con un golpe de abajo arriba manda la cabeza volando hacia el cielo, entre dientes |
+| Lanza | Empalado vivo | Lo ensarta por el vientre, lo levanta por encima de la cabeza y clava la lanza en el suelo: el cuerpo resbala por el asta y queda empalado en vertical, con la punta asomando junto al cuello y la sangre bajando por la madera |
+| Sin arma | Cuello roto | Lo coge del pelo con las dos manos, dos rodillazos en la cara (salen dientes), le parte el cuello (rayos X de las vértebras), lo suelta y le revienta la cabeza de un pisotón |
 
 ## Claves de juego
 
