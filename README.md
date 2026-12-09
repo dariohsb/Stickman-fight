@@ -5,7 +5,7 @@ Juego de pelea 1 contra 1 con cuatro luchadores y armas cuerpo a cuerpo, en un s
 - **Armas:** espada, katana, hacha, martillo, bate con clavos y lanza.
 - **Huesos rotos:** los golpes fuertes rompen el hueso que tocan, con crujido, cámara lenta y rayos X. El miembro queda doblado y cambia cómo pelea el luchador.
 - **Sangre (Normal / Extrema):** chorros que laten, heridas en el cuerpo, niebla de sangre, salpicaduras en pantalla, charcos y amputaciones o decapitaciones en el K.O. con armas de filo.
-- **Arenas:** Luna, Ocaso y Tormenta (lluvia, rayos y suelo mojado con reflejos).
+- **Arenas:** Luna, Ocaso, Tormenta (lluvia, rayos y suelo mojado con reflejos), Mazmorra (paredes con pinchos) y Fragua (rejillas que escupen fuego y hornos que queman).
 - **Modos:** contra la CPU (3 dificultades), 2 jugadores en el mismo teclado, Torneo o Entrenamiento. Al mejor de 3 rondas, con 140 de vida por luchador.
 - **Móvil:** cruceta deslizable, botones grandes (Ligero, Fuerte, Dash, Furia), vibración en los impactos, pantalla completa y modo vertical con los controles bajo la arena.
 
@@ -91,7 +91,7 @@ Elige **Entrenamiento** en el menú para practicar contra un muñeco, sin reloj 
 - **Controles:** desde el menú o la pausa, cambia cualquier tecla de los dos jugadores. Pulsa la acción y luego la tecla nueva (Esc cancela). Si la tecla ya estaba en uso, se la quita a la otra acción. Se guardan en el navegador, y la guía, la tabla de movimientos y los retos de entrenamiento muestran tus teclas. *Restaurar teclas* vuelve a las de siempre.
 
 ## Récords, logros y trajes
-El botón **Logros** del menú muestra tus récords (combates ganados, mejor combo, huesos rotos, ejecuciones por arma, Furias, decapitaciones, rondas perfectas y torneos) y 16 logros con su progreso. Cuentan los combates del Jugador 1, salvo en Entrenamiento (allí solo cuenta el logro de superar los retos). Al conseguir un logro aparece un aviso en pantalla y, al acabar el combate, sale en el resumen.
+El botón **Logros** del menú muestra tus récords (combates ganados, mejor combo, huesos rotos, ejecuciones por arma, Furias, decapitaciones, rondas perfectas y torneos) y 17 logros con su progreso. Cuentan los combates del Jugador 1, salvo en Entrenamiento (allí solo cuenta el logro de superar los retos). Al conseguir un logro aparece un aviso en pantalla y, al acabar el combate, sale en el resumen.
 
 | Logro | Cómo se consigue |
 |---|---|
@@ -105,6 +105,7 @@ El botón **Logros** del menú muestra tus récords (combates ganados, mejor com
 | Intocable | Gana una ronda sin recibir daño |
 | Muro | 5 paradas perfectas en un combate |
 | Pincho moruno | Clava al rival en los pinchos de la Mazmorra |
+| A la parrilla | Haz que el rival se coma un chorro de fuego en la Fragua |
 | Campeón | Gana el Torneo |
 | Alumno aplicado | Supera los 7 retos del Entrenamiento |
 
@@ -181,6 +182,13 @@ Cada corte, estocada, hueso roto o choque contra los pinchos arranca un grito de
 ## Arena letal: la Mazmorra
 
 Cuarta arena, con antorchas en los muros, cadenas y paredes de pinchos a ambos lados. Si el rival sale despedido o recibe un empujón contra una pared, se clava en los pinchos: le hacen 15 de daño, lo dejan sangrando y salpican la pared. Si le quedan 24 de vida o menos, muere ensartado: el cuerpo queda colgando de los pinchos mientras la sangre chorrea por el muro (**¡Clavado en los pinchos!**). La patada frontal (hacia el rival + Ligero) es la mejor forma de mandarlo allí, y la CPU también lo intenta.
+
+## Arena con peligros: la Fragua
+Una fundición en llamas, con hornos al fondo, cadenas y ascuas en el aire.
+- **Rejillas de fuego:** dos rejillas en el suelo se ponen al rojo y silban durante un segundo, y luego disparan una columna de fuego. Quien esté encima sale volando, recibe 11 de daño y se prende. Si estaba al borde, puede ser el K.O. (*¡Achicharrado!*). Las rejillas se turnan, y la CPU se aparta cuando ve el aviso (mejor cuanto más difícil).
+- **Hornos en las paredes:** si te estampan contra una pared, además del rebote te quemas.
+- **Arder:** mientras estás en llamas pierdes vida poco a poco (nunca por debajo de 1), gritas y el fuego te recorre el cuerpo.
+- Logro *A la parrilla*: haz que el rival se coma un chorro de fuego.
 
 ## Estocadas que atraviesan
 
