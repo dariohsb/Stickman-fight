@@ -98,6 +98,11 @@ Elige **Torneo** en el menú: cuatro combates seguidos contra los otros luchador
 | Tigre | Ágil: corre un 10 % más y salta más alto |
 | Brakk | Coloso: 160 de vida y recibe un 7 % menos de daño, pero es un 6 % más lento |
 
+## Ayudas en pantalla
+Con **Ayudas: Sí** (menú principal o pausa):
+- **Aviso de parada:** cuando el rival lanza un golpe que te va a alcanzar, aparece sobre tu cabeza un anillo que se cierra hasta el momento del impacto. Cuando se vuelve dorado y pone **¡Para!**, bloquea: será una parada perfecta. Si ya estabas bloqueando desde antes, pone **Pronto** (bloqueas, pero no paras). Los ataques que no se pueden bloquear salen en rojo con **¡Esquiva!** o **¡Salta!** (los bajos).
+- **La CPU te lee:** bajo la barra de la CPU, un medidor morado muestra cuánto ha aprendido de ti y qué ataque usas demasiado (*Te está leyendo* → *Te tiene calado*). Cambia de ataque para vaciarlo.
+
 ## La CPU aprende
 En Normal y Difícil, la CPU recuerda tus últimos ataques. Si repites siempre el mismo tipo de golpe, se anticipa: reacciona antes, se cubre de antemano, para más y usa más el contraataque. Cuando te para un golpe que ha aprendido, aparece **Te ha leído**. Varía tus ataques para sorprenderla. En Normal aprende la mitad de rápido que en Difícil.
 

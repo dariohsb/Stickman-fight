@@ -186,6 +186,7 @@ body.touch .keysonly{display:none}
     <div class="opt"><span id="lbg">Sangre</span><div class="seg" id="gores" role="radiogroup" aria-labelledby="lbg"><button role="radio" data-g="0">Normal</button><button role="radio" data-g="1">Extrema</button></div></div>
     <div class="opt"><span id="lbs">Sonido</span><div class="seg snd" role="radiogroup" aria-labelledby="lbs"><button role="radio" data-s="1">Sí</button><button role="radio" data-s="0">No</button></div></div>
     <div class="opt"><span id="lbf">Efectos</span><div class="seg sft" role="radiogroup" aria-labelledby="lbf" title="Suaves: menos temblor de cámara y destellos"><button role="radio" data-f="0">Intensos</button><button role="radio" data-f="1">Suaves</button></div></div>
+    <div class="opt"><span id="lbh">Ayudas</span><div class="seg aid" role="radiogroup" aria-labelledby="lbh" title="Aviso de cuándo parar y de cuándo la CPU te lee"><button role="radio" data-h="1">Sí</button><button role="radio" data-h="0">No</button></div></div>
     <div class="opt"><span id="lbr">Repetición</span><div class="seg rpl" role="radiogroup" aria-labelledby="lbr" title="Repite a cámara lenta el golpe que gana el combate"><button role="radio" data-r="1">Sí</button><button role="radio" data-r="0">No</button></div></div>
   </div>
   <div class="row"><button id="go" class="go">¡A pelear!</button><button id="hbtn" class="ghost" aria-haspopup="dialog">Cómo se juega</button><button id="fs" class="touchonly ghost">Pantalla completa</button></div>
@@ -201,6 +202,7 @@ body.touch .keysonly{display:none}
         <p class="touchonly">En el móvil: desliza la cruceta para moverte (arriba salta, abajo bloquea; abajo + Fuerte es el barrido). Mantén Fuerte para cargar. Dash esquiva hacia atrás o embiste si mantienes la dirección hacia el rival. Furia brilla cuando está lista.</p>
         <h3>Defensa</h3>
         <p>Bloquear corta el combo del rival y lo deja vendido. Bloquea justo cuando llega el golpe para <b>parar</b>: recuperas aguante y tu réplica pega más rápido y más fuerte. Parar un golpe fuerte puede <b>desarmar</b>. Los ataques con anillo rojo no se bloquean: salta o esquiva.</p>
+        <p>Con <b>Ayudas</b> activadas, un anillo sobre tu cabeza se cierra hasta el impacto: bloquea cuando se vuelva dorado (<b>¡Para!</b>). En rojo, el golpe no se bloquea: esquívalo. Bajo la barra de la CPU verás cuánto te ha leído.</p>
         <h3>Armas</h3>
         <p>Lejos del rival, ligero + fuerte <b>lanza el arma</b>: puede quedarse clavada. Sin arma peleas a patadas; mantén <b>abajo</b> sobre un arma del suelo para recogerla. Las armas se mellan con los choques y algunas se parten.</p>
       </section>
@@ -230,6 +232,7 @@ body.touch .keysonly{display:none}
   <div class="pset">
     <div class="opt"><span id="plbs">Sonido</span><div class="seg snd" role="radiogroup" aria-labelledby="plbs"><button role="radio" data-s="1">Sí</button><button role="radio" data-s="0">No</button></div></div>
     <div class="opt"><span id="plbf">Efectos</span><div class="seg sft" role="radiogroup" aria-labelledby="plbf"><button role="radio" data-f="0">Intensos</button><button role="radio" data-f="1">Suaves</button></div></div>
+    <div class="opt"><span id="plbh">Ayudas</span><div class="seg aid" role="radiogroup" aria-labelledby="plbh"><button role="radio" data-h="1">Sí</button><button role="radio" data-h="0">No</button></div></div>
     <div class="opt"><span id="plbr">Repetición</span><div class="seg rpl" role="radiogroup" aria-labelledby="plbr"><button role="radio" data-r="1">Sí</button><button role="radio" data-r="0">No</button></div></div>
   </div>
 </div></div>
@@ -2105,6 +2108,26 @@ function miniBody(x,y,f){
     l(0,ay,bx*s,by,col(bn,sg),w);if(st(bn)===3){ctx.globalAlpha=.35+.35*Math.sin(G.rt*9);l(0,ay,bx*s,by,'#ff3b3b',w+4);ctx.globalAlpha=1;l(0,ay,bx*s,by,col(bn,sg),w)}}
   ctx.fillStyle=C[st('skull')];ctx.beginPath();ctx.arc(x,y+8,7.5,0,7);ctx.fill();if(st('skull')===3){ctx.strokeStyle=`rgba(255,59,59,${.4+.4*Math.sin(G.rt*9)})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y+8,10,0,7);ctx.stroke()}
 }
+/* ---------- aids: a closing ring shows when to block for a parry; a meter shows how well the CPU reads you ---------- */
+const TN={l1:'el combo',l2:'el combo',l3:'el combo',heavy:'el golpe fuerte',hhigh:'el golpe alto',low:'el barrido',klow:'la patada baja',dash:'la embestida',air:'el aéreo',plunge:'el picado',push:'la patada frontal',back:'el tajo en retirada',up:'el lanzador',ctr:'el contraataque',grab:'el agarre',tiro:'lanzar el arma',otg:'el remate'};
+function readOf(){if(G.mode!==1||G.train||G.diff<1||G.hist.length<6)return null;let best=null;for(const t of new Set(G.hist)){const v=learn(t);if(v>0&&(!best||v>best.v))best={t,v}}return best}
+function hitIn(a){const at=a.atk;if(!at)return null;if(at.ph==='wind')return(at.wind-at.t)+at.str*.5;if(at.ph==='strike')return at.str*.5-at.t;return null}
+function drawCues(){if(!G.aid||G.state!=='fight'||G.cine||G.super||G.imp)return;
+  for(const i of G.mode===2?[0,1]:[0]){const d=F[i],a=F[1-i],at=a.atk;if(d.rag||a.rag||!at||at.m.ctr||at.m.grab||at.m.throwW||(at.m.fx&&!a.special))continue;
+    const reach=90+(a.armed?a.w.len*.9:55)+70;if(Math.abs(a.x-d.x)>reach||Math.sign(a.x-d.x)!==d.face&&d.state!=='block'&&Math.abs(a.x-d.x)>40)continue;
+    const th=hitIn(a);if(th==null||th<-.02||th>.55)continue;
+    const unb=at.m.unblock||at.m.low||a.special,win=d.armed&&d.w.id==='katana'?.25:.16,now=th<=win,early=d.state==='block'&&d.time-d.blockT0>=win;
+    const h=d.J.head,cx=h.x,cy=h.y-58,k=clamp(th/.55,0,1),r=13+44*k,z=1/Math.max(.7,cam.z);
+    ctx.save();ctx.lineWidth=3*z;ctx.globalAlpha=.55+.45*(1-k);
+    ctx.strokeStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.arc(cx,cy,13,0,7);ctx.stroke();
+    const col=unb?'#ff4b3e':now?'#ffd23f':'#e8f1ff';ctx.strokeStyle=col;ctx.lineWidth=(now?5:3)*z;ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.stroke();
+    if(now&&!unb&&!early){ctx.fillStyle='rgba(255,210,63,.85)';ctx.beginPath();ctx.arc(cx,cy,11,0,7);ctx.fill()}
+    ctx.restore();
+    const lab=unb?(at.m.low?'¡Salta!':'¡Esquiva!'):early?'Pronto':now?'¡Para!':null;if(lab)txt(lab,cx,cy-r-14,17*z,unb?'#ff6a5c':early?'#c4cbdc':'#ffd23f')}}
+function drawRead(x,y,bw,s){if(!G.aid)return;const r=readOf();if(!r||r.v<.15)return;const w=Math.min(150*s,bw*.34),v=Math.min(1,r.v/.8),hot=v>.55;
+  ctx.save();ctx.font=`600 ${11.5*s}px Rubik, sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle=hot?'#e0c8ff':'#b9a6d9';ctx.fillText(hot?'Te tiene calado':'Te está leyendo',x,y);
+  ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(x-1,y+8*s,w+2,6*s);ctx.fillStyle=hot?(Math.sin(G.rt*10)>0?'#c9a7ff':'#8a4dff'):'#8a6cc0';ctx.fillRect(x,y+9*s,w*v,4*s);
+  ctx.fillStyle='#d6dbe7';ctx.font=`600 ${10.5*s}px Rubik, sans-serif`;let t='Usas mucho '+TN[r.t];while(ctx.measureText(t).width>w+40*s&&t.length>6)t=t.slice(0,-1);ctx.fillText(t,x,y+22*s);ctx.restore()}
 function drawHUD(){
   const s=G.hs,tw=88*s,th=62*s,bw=Math.min(430,W/2-44-tw/2),bh=24*s,y=14+22*s;
   for(let i=0;i<2;i++){const f=F[i],x=i?W-30-bw:30,nm=(f.look?f.look.name+' · ':'')+(i===0?'J1':G.train?'Muñeco':G.mode===1?'CPU':'J2'),mx=f.maxHp||140;
@@ -2122,6 +2145,7 @@ function drawHUD(){
     if(full){ctx.save();ctx.globalAlpha=.7+.3*Math.sin(G.rt*8);txt('¡Furia!'+(TOUCH?'':i===0?' [H]':G.mode===1?'':' [J]'),rx+rw/2,ry+rh/2,13*s,'#ffd23f');ctx.restore()}
     if(!G.train)for(let k=0;k<2;k++){ctx.fillStyle=G.wins[i]>k?'#ffd23f':'rgba(255,255,255,.18)';ctx.beginPath();ctx.arc(i?x+bw-9*s-k*22*s:x+9*s+k*22*s,ry+rh+16*s,7*s,0,7);ctx.fill()}
     ctx.save();ctx.translate(i?x+28*s:x+bw-28*s,ry+rh+6*s);ctx.scale(s*1.05,s*1.05);miniBody(0,0,f);ctx.restore();
+    if(i===1&&G.state==='fight')drawRead(x+58*s,ry+rh/2,bw,s);
     if(f.combo>=2&&f.comboT>-.35){const pu=1+Math.max(0,f.comboT-.8)*1.3,al=clamp(f.comboT*2+.7,0,1);ctx.save();ctx.globalAlpha=al;ctx.translate(i?x+bw-4:x+4,ry+rh+52*s);ctx.rotate(i?.05:-.05);ctx.scale(pu,pu);txt(f.combo+' golpes',0,0,28*s,f.combo>=7?'#ff4b3e':f.combo>=4?'#ff8a3d':'#ffd23f',i?'right':'left');txt(Math.round(f.comboDmg)+' de daño',0,25*s,14*s,'#f4f1e6',i?'right':'left');ctx.restore()}
   }
   ctx.fillStyle='rgba(0,0,0,.6)';ctx.beginPath();ctx.roundRect(W/2-tw/2,12,tw,th,10*s);ctx.fill();
@@ -2152,7 +2176,7 @@ function render(){
   if(G.super||G.cine){scr();ctx.fillStyle=`rgba(0,0,0,${G.cine?.55*G.cine.bars:.7*Math.min(1,G.super.t/.15)})`;ctx.fillRect(-60,-60,W+120,H+120);if(G.cine&&G.cine.exec)execStage(G.cine);world()}
   const order=G.cine?(G.cine.imp?[G.cine.a,G.cine.o]:[G.cine.o,G.cine.a]):G.imp?[G.imp.a,G.imp.o]:F[0].atk?[F[1],F[0]]:[F[0],F[1]];for(const S of G.stakes||[])drawStake(S,0);for(const f of order){drawGhosts(f);drawFighter(f)}for(const S of G.stakes||[])drawStake(S,1);
   if(G.imp)drawImpale(G.imp);if(G.cine&&G.cine.imp)drawImpale(G.cine.imp);drawPinned();
-  drawCuts();drawParts();drawImpacts();drawSlashes();drawLight(A,world);drawXray();
+  drawCuts();drawParts();drawImpacts();drawSlashes();drawLight(A,world);drawXray();drawCues();
   if(G.iframe>0){scr();ctx.fillStyle='rgba(16,0,3,.94)';ctx.fillRect(-60,-60,W+120,H+120);world();for(const f of F){const fl=f.flash;f.flash=1;drawFighter(f,true);f.flash=fl}drawImpacts()}
   for(const p of pops){const k=p.t/p.d,sc=Math.min(1,p.t/.08)*(1+.4*Math.max(0,1-p.t/.12))*G.ps*(G.cine?1.35/cam.z:1);ctx.save();ctx.globalAlpha=k>.75?(1-k)/.25:1;ctx.translate(p.x,G.cine?p.y-p.t*30:Math.max(p.y-p.t*30,cam.y-(H/2-150)/cam.z));ctx.scale(sc,sc);txt(p.txt,0,0,p.s,p.c);ctx.restore()}
   ctx.setTransform(K,0,0,K,0,0);
@@ -2282,7 +2306,7 @@ function tourEnd(w){const T=G.T;T.bones+=G.breaks[0];const r=tourRec();
   const nx=T.ladder[Math.min(T.step,T.ladder.length-1)];card(T.done?'Récord':w===0?'Siguiente':'Rival',T.done?`Campeón ${r.champ} ${r.champ===1?'vez':'veces'}`:`${nx.boss?'Sombra':CHARS[nx.ci].name} · ${WEAPONS[nx.w].name}`,T.done?'Has vencido a tu propia sombra':`${ARN[nx.arena]} · ${nx.boss?'jefe final':DFN[nx.diff]}`,T.done?'#ffd23f':nx.boss?'#a070ff':'#3ec7ff');
   $('again').textContent=T.done?'Nuevo torneo':w===0?'Siguiente combate':'Reintentar';$('tomenu').textContent='Salir del torneo'}
 function endTour(){if(!G.tour)return;const k=G.T.keep;G.tour=false;G.sel[1]=k.sel1;G.chr[1]=k.chr1;G.T=null;setArena(k.arena);setDiff(k.diff);renderPick(1);renderLadder()}
-const save=()=>{if(G.tour)return;try{localStorage.setItem('huesos-rotos',JSON.stringify({sel:G.sel,chr:G.chr,mode:G.modeSel,diff:G.diff,arena:G.arena,gore:G.gore,mute:G.mute,soft:G.soft,rpl:G.rpl,dummy:G.dummy}))}catch(e){}};
+const save=()=>{if(G.tour)return;try{localStorage.setItem('huesos-rotos',JSON.stringify({sel:G.sel,chr:G.chr,mode:G.modeSel,diff:G.diff,arena:G.arena,gore:G.gore,mute:G.mute,soft:G.soft,rpl:G.rpl,dummy:G.dummy,aid:G.aid}))}catch(e){}};
 /* radio groups: roving focus, arrows move and select */
 const group=(sel,attr,key,cb)=>{const gs=[...document.querySelectorAll(sel)];const set=v=>{G[key]=v;for(const g of gs)for(const o of g.querySelectorAll('button')){const on=+o.dataset[attr]===v;o.setAttribute('aria-checked',on);o.tabIndex=on?0:-1;o.classList.toggle('on',on)}cb&&cb()};
   for(const g of gs){const bs=[...g.querySelectorAll('button')];bs.forEach((b,k)=>{b.addEventListener('click',()=>{set(+b.dataset[attr]);save()});
@@ -2296,11 +2320,12 @@ const setGore=group('#gores','g','gore');
 const setMute=group('.snd','s','snd',()=>{G.mute=!G.snd});
 const setSoft=group('.sft','f','soft',()=>{RM=RM0||!!G.soft});
 const setRpl=group('.rpl','r','rpl');
+const setAid=group('.aid','h','aid');
 const sayPick=(p,what)=>{const w=WEAPONS[G.sel[p]],c=CHARS[G.chr[p]];say(what==='c'?`${pname(p)}: ${c.name}. ${c.desc}`:`${pname(p)}: ${w.name}. ${w.desc}`)};
 for(const b of document.querySelectorAll('.carr'))b.addEventListener('click',()=>{const p=+b.dataset.p;G.chr[p]=(G.chr[p]+ +b.dataset.d+CHARS.length)%CHARS.length;renderChar(p);save();sayPick(p,'c')});
 for(const b of document.querySelectorAll('.arr'))b.addEventListener('click',()=>{const p=+b.dataset.p;G.sel[p]=(G.sel[p]+ +b.dataset.d+6)%6;renderPick(p);save();sayPick(p,'w')});
-setMode(1);setDummy(0);setDiff(1);setArena(0);setGore(1);setMute(1);setSoft(RM0?1:0);setRpl(1);
-try{const s=JSON.parse(localStorage.getItem('huesos-rotos')||'null');if(s){if(Array.isArray(s.sel))G.sel=s.sel.map(v=>clamp(v|0,0,5));if(Array.isArray(s.chr))G.chr=s.chr.map(v=>clamp(v|0,0,CHARS.length-1));setMode([2,3,4].includes(s.mode)?s.mode:1);if('dummy'in s)setDummy(clamp(s.dummy|0,0,3));setDiff(clamp(s.diff|0,0,2));setArena(clamp(s.arena|0,0,3));setGore(s.gore?1:0);if('mute'in s)setMute(s.mute?0:1);if('soft'in s)setSoft(s.soft?1:0);if('rpl'in s)setRpl(s.rpl?1:0)}}catch(e){}
+setMode(1);setDummy(0);setDiff(1);setArena(0);setGore(1);setMute(1);setSoft(RM0?1:0);setRpl(1);setAid(1);
+try{const s=JSON.parse(localStorage.getItem('huesos-rotos')||'null');if(s){if(Array.isArray(s.sel))G.sel=s.sel.map(v=>clamp(v|0,0,5));if(Array.isArray(s.chr))G.chr=s.chr.map(v=>clamp(v|0,0,CHARS.length-1));setMode([2,3,4].includes(s.mode)?s.mode:1);if('dummy'in s)setDummy(clamp(s.dummy|0,0,3));setDiff(clamp(s.diff|0,0,2));setArena(clamp(s.arena|0,0,3));setGore(s.gore?1:0);if('mute'in s)setMute(s.mute?0:1);if('soft'in s)setSoft(s.soft?1:0);if('rpl'in s)setRpl(s.rpl?1:0);if('aid'in s)setAid(s.aid?1:0)}}catch(e){}
 const fsOK=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
 const goFull=()=>{const el=document.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;if(!fsOK||!rq||document.fullscreenElement||document.webkitFullscreenElement)return;try{const p=rq.call(el,{navigationUI:'hide'});if(p&&p.then)p.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}catch(e){}};
 if(!fsOK)$('fs').remove();else $('fs').addEventListener('click',goFull);
