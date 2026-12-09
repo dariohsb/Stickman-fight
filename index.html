@@ -547,7 +547,7 @@ class Fighter{
         else if(E.heavy>0&&this.cd<=0){const t=!this.ground?(this.airUsed?null:'plunge'):fwd?'dash':I.down?(o.state==='down'&&!o.rag&&Math.abs(o.x-this.x)<this.reach()+70?'otg':'low'):bH?'ctr':fH?'hhigh':'heavy';if(t)this.startAtk(t);else E.heavy=0}
         else if(dashing){this.dashT-=dt;if(this.dashT<=0)this.state='idle'}
         else if(dd&&this.ground&&this.dashCd<=0&&sp>.3&&this.st>=10)this.dash(dd);
-        else if(I.down&&this.ground){if(this.state!=='block')this.blockT0=this.time-(this.ai&&Math.random()<[.9,.6,.25][G.state==='menu'?1:G.diff]*(1-.75*(this.ai.read||0))?.3:0);this.state='block'}
+        else if(I.down&&this.ground){if(this.state!=='block')this.blockT0=this.time-(this.ai&&Math.random()<[.9,.8,.55][G.state==='menu'?1:G.diff]*(1-.75*(this.ai.read||0))?.3:0);this.state='block'}
         else{mv=(I.right?1:0)-(I.left?1:0);this.state=mv&&this.ground?'walk':'idle';
           if(E.up>0&&this.ground&&sp>.3&&this.st>=6){E.up=0;this.spend(8);this.vy=-760*(this.ci===2?1.08:1)*(sp<1?.7:1);this.ground=false;SFX.jump()}}
       }
@@ -1591,11 +1591,11 @@ function stepParts(dt){
 function pop(txt,x,y,c,s,d=1.2){pops.push({txt,x,y,c,s,t:0,d})}
 
 /* ---------- AI ---------- */
-const learn=t=>{if(G.diff<1||G.hist.length<6)return 0;const n=G.hist.filter(x=>x===t||(MV[x]&&MV[t]&&!!MV[x].low===!!MV[t].low&&!!MV[x].charge===!!MV[t].charge&&x[0]===t[0])).length;return clamp((n/G.hist.length-.2)/.5,0,1)};
+const learn=t=>{if(G.diff<1||G.hist.length<6)return 0;const lk=G.diff===2?1:.5;const n=G.hist.filter(x=>x===t||(MV[x]&&MV[t]&&!!MV[x].low===!!MV[t].low&&!!MV[x].charge===!!MV[t].charge&&x[0]===t[0])).length;return lk*clamp((n/G.hist.length-.2)/.5,0,1)};
 function aiThink(f,o,dt){
   const I=f.inp,A=f.ai||(f.ai={t:0,hold:0,blockT:0,combo:0,plunge:false,cm:null,ob:0});
   const lv=G.state==='menu'?1:G.diff;
-  const D=[{react:.32,block:.25,aggr:.5,combo:.15,punish:.25},{react:.19,block:.5,aggr:.62,combo:.5,punish:.6},{react:.1,block:.78,aggr:.78,combo:.85,punish:.9}][lv];
+  const D=[{react:.32,block:.25,aggr:.5,combo:.15,punish:.25},{react:.25,block:.36,aggr:.58,combo:.4,punish:.45},{react:.16,block:.55,aggr:.72,combo:.7,punish:.72}][lv];
   A.t-=dt;
   if(f.atk&&f.atk.ph==='charge'){A.hold-=dt;I.heavy=A.hold>0;I.down=false;I.left=I.right=false;return}
   if(f.atk&&f.atk.ph==='rec'&&A.combo>0&&A.cm!==f.atk&&(f.atk.type==='l1'||f.atk.type==='l2')){A.cm=f.atk;if(f.atk.hit&&Math.random()<D.combo*.4){f.ed.heavy=.25;A.combo=0}else if(f.atk.hit||Math.random()<.3){f.ed.light=.25;A.combo--}else A.combo=0}
@@ -1606,7 +1606,7 @@ function aiThink(f,o,dt){
   if(A.blockT>0){A.blockT-=dt;I.down=A.blockT>0;I.left=I.right=false;return}
   if(A.t>0||o.rag)return;
   const fv=!o.ai&&G.hist.length>=6?learn(G.hist[G.hist.length-1]):0;
-  A.t=D.react*rand(.7,1.3)*(1-.5*fv);I.left=I.right=I.down=I.heavy=false;
+  A.t=D.react*rand(.7,1.3)*(1-.3*fv);I.left=I.right=I.down=I.heavy=false;
   A.ob=A.ob*.85+(o.state==='block'?.15:0);
   const d=Math.abs(o.x-f.x),dir=Math.sign(o.x-f.x)||1,fw=s=>s===1?'right':'left';
   const reach=90+(f.armed?f.w.len*.9:55),oreach=90+(o.armed?o.w.len*.9:55);
@@ -1617,10 +1617,11 @@ function aiThink(f,o,dt){
   if(!f.atk&&!busy&&f.rage>=100&&d<reach*1.3&&(opening||Math.random()<.3)){f.ed.sp=.2;return}
   if(!f.atk&&!busy&&opening&&d<reach*1.05&&Math.random()<D.punish){if(Math.random()<.6){f.ed.light=.2;A.combo=Math.random()<D.combo?2:1}else{f.ed.heavy=.2;I.heavy=true;A.hold=rand(.2,.4)}return}
   if(!busy&&!f.atk){const mm=(G.missiles||[]).find(m=>m.owner===o&&Math.sign(f.x-m.x)===Math.sign(m.vx)&&Math.abs(f.x-m.x)<420);if(mm){if(Math.random()<D.block+.15){A.blockT=.4;I.down=true;return}if(f.ground&&f.spd()>.3&&Math.random()<.5){f.ed.up=.15;return}}}
-  if(!f.atk&&f.state!=='hurt'&&f.state!=='stun'&&f.state!=='down'&&!o.atk&&o.state!=='down'&&d<oreach+50&&fv>.3&&Math.random()<.5*fv){A.read=fv;A.blockT=.32;I.down=true;return}
+  if(!f.atk&&f.state!=='hurt'&&f.state!=='stun'&&f.state!=='down'&&!o.atk&&o.state!=='down'&&d<oreach+50&&fv>.3&&Math.random()<.35*fv){A.read=fv;A.blockT=.32;I.down=true;return}
   const threat=o.atk&&o.atk.ph!=='rec'&&d<oreach+60;
   const rd=threat&&!o.ai?learn(o.atk.type):0;A.read=rd;
-  if(threat&&!f.atk&&!busy&&Math.random()<Math.min(.95,D.block+.4*rd)){
+  const fresh=lv===0||A.seen!==o.atk;if(threat)A.seen=o.atk;
+  if(threat&&fresh&&!f.atk&&!busy&&Math.random()<Math.min(.9,D.block+(lv===0?.4:.3)*rd)){
     if(o.atk.m.low){if(f.spd()>.3&&Math.random()<.7)f.ed.up=.15;else if(f.dashCd<=0)f.ed.dash=-dir;else I[fw(-dir)]=true;return}
     if(Math.random()<(.22+.35*rd)*D.block&&o.atk.ph==='wind'||o.atk.ph==='charge'&&Math.random()<.3*D.block){I[fw(-dir)]=true;f.ed.heavy=.2;return}
     A.blockT=o.atk.ph==='charge'?.6:.32;I.down=true;return}
