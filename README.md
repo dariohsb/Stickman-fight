@@ -98,9 +98,20 @@ En Normal y Difícil, la CPU recuerda tus últimos ataques. Si repites siempre e
 - **Luz dinámica:** cada arena tiene su nivel de oscuridad. Las antorchas y braseros iluminan su zona y proyectan las sombras de los luchadores, que se alargan y cambian de lado al moverse. Los choques de armas, las paradas, los huesos rotos y la Furia iluminan la escena un instante, y los relámpagos lo aclaran todo.
 - **Sonido por material:** el filo en la carne, el golpe contra el hueso, la madera del bate, el metal contra el metal, la madera y el barro al romperse, el líquido derramado y los pasos sobre tierra, piedra, charcos o sangre suenan distinto.
 
+## Repetición del golpe final
+
+Cuando un golpe gana el combate, antes de la pantalla de resultados vuelve a verse:
+- **Qué muestra:** los últimos 2,4 segundos antes del K.O. y el segundo y medio siguiente. Si el combate acaba con una Ejecución, la repetición se centra en el tajo final.
+- **Ritmo:** va a velocidad normal, frena a ×0,25 alrededor del impacto, con zoom y el rótulo **GOLPE FINAL**, y acaba a ×0,7.
+- **Aspecto de película:** color apagado y tono sepia, grano, rayas, viñeta, franjas negras y el indicador **● REPETICIÓN** con la velocidad.
+- **Sonido:** un rebobinado al empezar y un golpe sordo en el momento del impacto.
+- **Saltarla:** basta con pulsar cualquier tecla o tocar la pantalla.
+- **Ajuste:** se puede apagar en **Repetición** (Sí/No), en el menú principal y en la pausa.
+- **Rendimiento:** se graba solo el escenario, sin marcador ni rótulos de K.O., a 30 imágenes por segundo y en baja resolución (unos 4 segundos en memoria), así que no afecta al ritmo de juego.
+
 ## Menús y accesibilidad
 - Pantalla de selección enfrentada (Jugador 1 VS rival) con retrato, arma, rasgos y estadísticas.
-- Opciones como controles segmentados: modo, dificultad, arena, sangre, **sonido** y **efectos** (*Suaves* reduce temblores de cámara, destellos y vibración; se activa solo si el sistema pide menos movimiento).
+- Opciones como controles segmentados: modo, dificultad, arena, sangre, **sonido**, **efectos** y **repetición** (*Suaves* reduce temblores de cámara, destellos y vibración; se activa solo si el sistema pide menos movimiento).
 - Guía "Cómo se juega" ordenada por temas, con la tabla de movimientos, y menú de pausa con reiniciar, guía y ajustes.
 - Todo se maneja con teclado: el foco empieza en el botón principal, se queda dentro de cada ventana, las flechas cambian de opción y Esc cierra la guía.
 - Lector de pantalla: botones con nombre, estadísticas como medidores, avisos de cada cambio de luchador o arma, de las rondas, los K.O. y el ganador.
