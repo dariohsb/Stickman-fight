@@ -150,6 +150,7 @@ body.touch .keysonly{display:none}
 @media (max-width:560px){.hcols{grid-template-columns:minmax(0,1fr)}}
 .fn{color:var(--gold);font-weight:600}
 .tr{color:#9fe3ff}
+.kdlg{width:min(94cqw,640px)}.ktab td{color:var(--ink)!important;padding:.25em .5em;vertical-align:middle}.ktab button{min-width:6.5em;min-height:38px;padding:.2em .7em}.ktab button.wait{border-color:var(--gold);background:rgba(255,210,63,.18);animation:pulse .6s ease-in-out infinite alternate}
 </style>
 </head>
 <body>
@@ -189,16 +190,17 @@ body.touch .keysonly{display:none}
     <div class="opt"><span id="lbh">Ayudas</span><div class="seg aid" role="radiogroup" aria-labelledby="lbh" title="Aviso de cuándo parar y de cuándo la CPU te lee"><button role="radio" data-h="1">Sí</button><button role="radio" data-h="0">No</button></div></div>
     <div class="opt"><span id="lbr">Repetición</span><div class="seg rpl" role="radiogroup" aria-labelledby="lbr" title="Repite a cámara lenta el golpe que gana el combate"><button role="radio" data-r="1">Sí</button><button role="radio" data-r="0">No</button></div></div>
   </div>
-  <div class="row"><button id="go" class="go">¡A pelear!</button><button id="hbtn" class="ghost" aria-haspopup="dialog">Cómo se juega</button><button id="fs" class="touchonly ghost">Pantalla completa</button></div>
-  <p class="keys keysonly">Jugador 1: <kbd>A</kbd><kbd>D</kbd> <kbd>W</kbd> <kbd>S</kbd> · <kbd>F</kbd> ligero <kbd>G</kbd> fuerte <kbd>H</kbd> furia &nbsp;|&nbsp; Jugador 2: flechas · <kbd>K</kbd> <kbd>L</kbd> <kbd>J</kbd></p>
+  <div class="row"><button id="go" class="go">¡A pelear!</button><button id="hbtn" class="ghost" aria-haspopup="dialog">Cómo se juega</button><button id="kbtn" class="ghost" aria-haspopup="dialog">Controles</button><button id="fs" class="touchonly ghost">Pantalla completa</button></div>
+  <p class="keys keysonly" id="keyline"></p>
 </div></div>
 
 <div class="ov" id="help" role="dialog" aria-modal="true" aria-labelledby="htl" hidden><div class="help">
   <div class="hhead"><h2 id="htl">Cómo se juega</h2><button id="hclose">Cerrar</button></div>
     <div class="hcols">
       <section><h3>Controles</h3>
-        <p class="keysonly">Jugador 1: <kbd>A</kbd><kbd>D</kbd> mover, <kbd>W</kbd> saltar, <kbd>S</kbd> bloquear, <kbd>F</kbd> ligero, <kbd>G</kbd> fuerte, <kbd>H</kbd> furia.</p>
-        <p class="keysonly">Jugador 2: flechas, <kbd>K</kbd> ligero, <kbd>L</kbd> fuerte, <kbd>J</kbd> furia. <kbd>Esc</kbd> o <kbd>P</kbd> pausa.</p>
+        <p class="keysonly" id="hk1"></p>
+        <p class="keysonly" id="hk2"></p>
+        <p id="hpad">Con mando: stick o cruceta para moverte, <b>A</b> salta, <b>X</b> ligero, <b>Y</b> fuerte, <b>B</b> furia, <b>LB</b>/<b>LT</b> bloquear, <b>RB</b>/<b>RT</b> dash y <b>Start</b> pausa. Las teclas se cambian en <b>Controles</b>.</p>
         <p class="touchonly">En el móvil: desliza la cruceta para moverte (arriba salta, abajo bloquea; abajo + Fuerte es el barrido). Mantén Fuerte para cargar. Dash esquiva hacia atrás o embiste si mantienes la dirección hacia el rival. Furia brilla cuando está lista.</p>
         <h3>Defensa</h3>
         <p>Bloquear corta el combo del rival y lo deja vendido. Bloquea justo cuando llega el golpe para <b>parar</b>: recuperas aguante y tu réplica pega más rápido y más fuerte. Parar un golpe fuerte puede <b>desarmar</b>. Los ataques con anillo rojo no se bloquean: salta o esquiva.</p>
@@ -228,7 +230,7 @@ body.touch .keysonly{display:none}
 <div class="ov" id="pause" role="dialog" aria-modal="true" aria-labelledby="ptl" hidden><div class="card dlg"><h2 id="ptl">Pausa</h2>
   <div class="row"><button id="resume" class="go">Continuar</button></div>
   <div class="row" id="trow" hidden><button id="tfury">Llenar Furia</button><button id="tnext">Siguiente reto</button></div>
-  <div class="row"><button id="restart">Reiniciar combate</button><button id="phelp" aria-haspopup="dialog">Cómo se juega</button><button id="quit">Salir al menú</button></div>
+  <div class="row"><button id="restart">Reiniciar combate</button><button id="phelp" aria-haspopup="dialog">Cómo se juega</button><button id="pkeys" aria-haspopup="dialog" class="keysonly">Controles</button><button id="quit">Salir al menú</button></div>
   <div class="pset">
     <div class="opt"><span id="plbs">Sonido</span><div class="seg snd" role="radiogroup" aria-labelledby="plbs"><button role="radio" data-s="1">Sí</button><button role="radio" data-s="0">No</button></div></div>
     <div class="opt"><span id="plbf">Efectos</span><div class="seg sft" role="radiogroup" aria-labelledby="plbf"><button role="radio" data-f="0">Intensos</button><button role="radio" data-f="1">Suaves</button></div></div>
@@ -241,6 +243,11 @@ body.touch .keysonly{display:none}
   <div class="vsrow"><figure><canvas id="vsa" width="240" height="300" aria-hidden="true"></canvas><figcaption id="vsan"></figcaption></figure><div class="vs" aria-hidden="true">VS</div><figure><canvas id="vsb" width="240" height="300" aria-hidden="true"></canvas><figcaption id="vsbn"></figcaption></figure></div>
   <ol class="prog" id="prog" aria-label="Progreso del torneo"></ol>
   <div class="row"><button id="vsgo" class="go">¡Luchar!</button><button id="vsquit">Abandonar torneo</button></div></div></div>
+<div class="ov" id="keys" role="dialog" aria-modal="true" aria-labelledby="ktl" hidden><div class="card dlg kdlg"><h2 id="ktl">Controles</h2>
+  <p class="sub" id="khint">Elige una acción y pulsa la tecla nueva. <kbd>Esc</kbd> cancela.</p>
+  <div class="tw"><table class="ktab"><caption class="sr">Teclas de cada jugador</caption><thead><tr><th scope="col">Acción</th><th scope="col">Jugador 1</th><th scope="col">Jugador 2</th></tr></thead><tbody id="kbody"></tbody></table></div>
+  <p class="tip" id="padinfo"></p>
+  <div class="row"><button id="kreset">Restaurar teclas</button><button id="kclose" class="go">Listo</button></div></div></div>
 <p id="live" class="sr" aria-live="polite"></p>
 </div>
 
@@ -253,7 +260,7 @@ const RM0=matchMedia('(prefers-reduced-motion: reduce)').matches;let RM=RM0;
 let TOUCH=matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>0&&!matchMedia('(hover:hover)').matches);
 const setTouch=()=>{TOUCH=true;document.body.classList.add('touch')};if(TOUCH)setTouch();
 addEventListener('touchstart',setTouch,{once:true,passive:true});
-const buzz=ms=>{if(!RM&&TOUCH&&navigator.vibrate&&G.state!=='menu')try{navigator.vibrate(ms)}catch(e){}};
+const buzz=ms=>{if(RM||G.state==='menu')return;if(TOUCH&&navigator.vibrate)try{navigator.vibrate(ms)}catch(e){}if(typeof padRumble==='function'&&PAD.n)padRumble(ms)};
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
 const add=(a,b)=>({x:a.x+b.x,y:a.y+b.y}),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function distPS(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;let t=l?((p.x-a.x)*dx+(p.y-a.y)*dy)/l:0;t=clamp(t,0,1);return Math.hypot(p.x-a.x-dx*t,p.y-a.y-dy*t)}
@@ -1665,11 +1672,55 @@ function aiThink(f,o,dt){
 /* ---------- input ---------- */
 const KM=[{KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',KeyF:'light',KeyG:'heavy',KeyH:'sp'},{ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyK:'light',KeyL:'heavy',KeyJ:'sp',Numpad1:'light',Numpad2:'heavy',Numpad3:'sp',Period:'light',Slash:'heavy'}];
 const held=[{},{}],edge=[{},{}];
+/* ---------- remappable keys and gamepads ---------- */
+const KM0=KM.map(m=>({...m})),ACTS=[['left','Izquierda'],['right','Derecha'],['up','Saltar'],['down','Bloquear'],['light','Ligero'],['heavy','Fuerte'],['sp','Furia']];
+const KNAME={ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Space:'Espacio',ShiftLeft:'Mayús',ShiftRight:'Mayús dcha.',ControlLeft:'Ctrl',ControlRight:'Ctrl dcha.',AltLeft:'Alt',AltRight:'Alt dcha.',Enter:'Intro',Backspace:'Borrar',Period:'.',Comma:',',Slash:'-',Semicolon:'Ñ',Quote:'´',BracketLeft:'`',BracketRight:'+',Backslash:'Ç',Minus:"'",Equal:'¡',IntlBackslash:'<'};
+const keyName=c=>!c?'—':KNAME[c]||(c.startsWith('Key')?c.slice(3):c.startsWith('Digit')?c.slice(5):c.startsWith('Numpad')?'Num '+c.slice(6):c);
+const keyOf=(p,a)=>Object.keys(KM[p]).find(k=>KM[p][k]===a);
+const NOKEY=['Escape','KeyP','Tab','MetaLeft','MetaRight','ContextMenu'];
+function setKey(p,a,code){for(const m of KM)delete m[code];for(const k of Object.keys(KM[p]))if(KM[p][k]===a)delete KM[p][k];KM[p][code]=a;saveKeys()}
+function saveKeys(){try{localStorage.setItem('huesos-rotos-teclas',JSON.stringify(KM))}catch(e){}}
+function loadKeys(){try{const s=JSON.parse(localStorage.getItem('huesos-rotos-teclas')||'null');if(Array.isArray(s)&&s.length===2){const ok=new Set(ACTS.map(a=>a[0]));for(let p=0;p<2;p++){if(!s[p]||typeof s[p]!=='object')return;for(const k in s[p])if(!ok.has(s[p][k])||NOKEY.includes(k))return}for(let p=0;p<2;p++){for(const k of Object.keys(KM[p]))delete KM[p][k];Object.assign(KM[p],s[p])}}}catch(e){}}
+function resetKeys(){for(let p=0;p<2;p++){for(const k of Object.keys(KM[p]))delete KM[p][k];Object.assign(KM[p],KM0[p])}saveKeys()}
+const P1T={A:'left',D:'right',W:'up',S:'down',F:'light',G:'heavy',H:'sp'},P2T={'←':'left','→':'right','↑':'up','↓':'down',K:'light',L:'heavy',J:'sp'};
+const kx1=t=>t.replace(/(^|[^\wáéíóúñ])([ADWSFGH])(?![\wáéíóúñ])/g,(m,a,c)=>a+keyName(keyOf(0,P1T[c])));
+const kx2=t=>t.replace(/[←→↑↓]|(^|[^\wáéíóúñ])([KLJ])(?![\wáéíóúñ])/g,(m,a,c)=>c?a+keyName(keyOf(1,P2T[c])):keyName(keyOf(1,P2T[m])));
+const PAD={prev:[{},{}],nav:{},navT:0,menu:{},n:0};
+function padList(){try{return[...(navigator.getGamepads?navigator.getGamepads():[])].filter(p=>p&&p.connected!==false)}catch(e){return[]}}
+function padRumble(ms){const d=Array.isArray(ms)?ms.reduce((a,b,i)=>i%2?a:a+b,0):ms;for(const p of padList()){const v=p.vibrationActuator;if(v&&v.playEffect)try{v.playEffect('dual-rumble',{duration:Math.min(400,d),strongMagnitude:.75,weakMagnitude:.45}).catch(()=>{})}catch(e){}}}
+function padPoll(rdt){const gp=padList();if(gp.length!==PAD.n){PAD.n=gp.length;if(typeof refreshKeys==='function')refreshKeys()}if(!gp.length)return;
+  const B=(pad,i)=>!!(pad.buttons[i]&&(pad.buttons[i].pressed||pad.buttons[i].value>.5));
+  const open=OVS.find(o=>!document.getElementById(o).hidden);
+  if(G.state==='replay'&&!open){if(gp.some(p=>p.buttons.some(b=>b.pressed))&&!PAD.anyPrev)endReplay();PAD.anyPrev=gp.some(p=>p.buttons.some(b=>b.pressed));return}
+  PAD.anyPrev=gp.some(p=>p.buttons.some(b=>b.pressed));
+  if(open){const p=gp[0],ax=p.axes[0]||0,ay=p.axes[1]||0,st={u:B(p,12)||ay<-.6,d:B(p,13)||ay>.6,l:B(p,14)||ax<-.6,r:B(p,15)||ax>.6,a:B(p,0),b:B(p,1),s:B(p,9)},pv=PAD.menu;
+    for(const k in held[0])held[0][k]=false;
+    const dir=['u','d','l','r'].find(k=>st[k]);if(dir){if(!pv[dir]){PAD.navT=.38;padNav(open,dir)}else{PAD.navT-=rdt;if(PAD.navT<=0){PAD.navT=.11;padNav(open,dir)}}}
+    if(st.a&&!pv.a){const el=document.activeElement;if(el&&el.click&&$(open).contains(el))el.click();else{const f=$(firstFocus[open]);if(f)f.focus()}}
+    if(st.b&&!pv.b){if(open==='help')closeHelp();else if(open==='keys')closeKeys();else if(open==='pause')togglePause();else if(open==='vs')$('vsquit').click()}
+    if(st.s&&!pv.s){const f={menu:'go',pause:'resume',over:'again',vs:'vsgo',keys:'kclose',help:'hclose'}[open];if(f)$(f).click()}
+    PAD.menu=st;PAD.prev=null;return}
+  PAD.menu={a:true,b:true,s:true};const fresh=!PAD.prev;if(fresh)PAD.prev=[{},{}];
+  const map=G.mode===2?(gp.length>=2?[gp[0],gp[1]]:[null,gp[0]]):[gp[0],null];
+  for(let p=0;p<2;p++){const pad=map[p];if(!pad)continue;const ax=pad.axes[0]||0,ay=pad.axes[1]||0,tp=G.mode===2?p:0,pv=PAD.prev[p];
+    const st={left:B(pad,14)||ax<-.45,right:B(pad,15)||ax>.45,up:B(pad,0)||B(pad,12)||ay<-.72,down:B(pad,13)||B(pad,4)||B(pad,6)||ay>.6,light:B(pad,2),heavy:B(pad,3),sp:B(pad,1)};
+    if(fresh){Object.assign(pv,st);pv.dash=B(pad,5)||B(pad,7);pv.start=B(pad,9);continue}
+    for(const k in st){if(st[k]!==!!pv[k]){held[tp][k]=st[k];if(st[k])edge[tp][k]=BUF}pv[k]=st[k]}
+    const ds=B(pad,5)||B(pad,7);if(ds&&!pv.dash)edge[tp].dash=st.left?-1:st.right?1:-F[tp].face;pv.dash=ds;
+    const sb=B(pad,9);if(sb&&!pv.start&&(G.state==='fight'||G.state==='intro'||G.state==='ko'))togglePause();pv.start=sb}}
+function padNav(open,dir){const el=document.activeElement,box=$(open),inBox=el&&box.contains(el);
+  if(inBox&&(dir==='l'||dir==='r')&&el.closest('.seg')){el.dispatchEvent(new KeyboardEvent('keydown',{key:dir==='l'?'ArrowLeft':'ArrowRight',bubbles:true}));return}
+  if(inBox&&(dir==='l'||dir==='r')&&el.matches('.arr,.carr')){const sib=[...el.parentElement.querySelectorAll('button')];const j=sib.indexOf(el);const n=sib[clamp(j+(dir==='r'?1:-1),0,sib.length-1)];if(n){n.focus();return}}
+  const fs=focusables(box);if(!fs.length)return;const i=fs.indexOf(el),d=dir==='u'||dir==='l'?-1:1;fs[i<0?0:(i+d+fs.length)%fs.length].focus({preventScroll:false})}
+addEventListener('gamepadconnected',()=>{say('Mando conectado.');if(typeof refreshKeys==='function')refreshKeys()});
+addEventListener('gamepaddisconnected',()=>{say('Mando desconectado.');for(const h of held)for(const k in h)h[k]=false;PAD.prev=null;if(typeof refreshKeys==='function')refreshKeys()});
+loadKeys();
+
 addEventListener('keydown',e=>{if(G.state==='replay'&&!OVS.some(o=>!document.getElementById(o).hidden)){e.preventDefault();e.stopPropagation();if(!e.repeat)endReplay()}},true);
 addEventListener('pointerdown',e=>{if(G.state==='replay'&&!e.target.closest('.ov,#pbtn'))endReplay()});
 addEventListener('keydown',e=>{
   if(e.code==='Escape'||e.code==='KeyP'){if(G.state==='fight'||G.state==='intro'||G.state==='ko')togglePause();return}
-  if(G.train&&!G.paused&&(G.state==='fight'||G.state==='intro')&&!e.repeat){if(e.code==='KeyR'){startRound();return}if(e.code==='KeyT'){F[0].rage=100;return}if(e.code==='KeyN'){trainNext();return}}
+  if(G.train&&!G.paused&&(G.state==='fight'||G.state==='intro')&&!e.repeat&&!KM[0][e.code]&&!KM[1][e.code]){if(e.code==='KeyR'){startRound();return}if(e.code==='KeyT'){F[0].rage=100;return}if(e.code==='KeyN'){trainNext();return}}
   for(let p=0;p<2;p++){const a=KM[p][e.code];if(a){const tp=G.mode===1?0:p;held[tp][a]=true;if(!e.repeat)edge[tp][a]=BUF;if(G.state!=='menu')e.preventDefault()}}
 });
 addEventListener('keyup',e=>{for(let p=0;p<2;p++){const a=KM[p][e.code];if(a)held[G.mode===1?0:p][a]=false}});
@@ -1755,14 +1806,14 @@ function trainEv(a,e){if(!G.train||a.i!==0||!G.TR)return;const T=G.TR;
   if(e.hit||e.blk){T.last=e.dmg;T.lastB=!!e.blk;T.lastT=G.rt}
   if(e.hit){if(a.combo<=1)T.q=[];T.q.push(e.t);if(e.t==='klow')T.klowT=G.rt;if(a.combo>T.best||(a.combo===T.best&&a.comboDmg>T.bestD)){T.best=a.combo;T.bestD=a.comboDmg}}
   const c=TCH[T.ch];if(c&&!T.done[T.ch]&&c.ok(e,T.q,a)){T.done[T.ch]=true;T.flash=1;SFX.parry();pop('¡Reto superado!',a.J.head.x,a.J.head.y-30,'#7dff9a',34,1.4);say('Reto superado: '+c.n+'.');setTimeout(()=>{if(G.TR===T)trainNext()},1300)}}
-function trainNext(){const T=G.TR;if(!T)return;for(let i=1;i<=TCH.length;i++){const j=(T.ch+i)%TCH.length;if(!T.done[j]||T.done.every(Boolean)){T.ch=j;break}}T.flash=0;const c=TCH[T.ch];say(`Reto ${T.ch+1}: ${c.n}. ${TOUCH?c.kt:c.k}.`)}
+function trainNext(){const T=G.TR;if(!T)return;for(let i=1;i<=TCH.length;i++){const j=(T.ch+i)%TCH.length;if(!T.done[j]||T.done.every(Boolean)){T.ch=j;break}}T.flash=0;const c=TCH[T.ch];say(`Reto ${T.ch+1}: ${c.n}. ${TOUCH?c.kt:kx1(c.k)}.`)}
 function trainStep(dt){for(const f of F){if(f.rag)continue;if(f.__hp!=null&&f.hp<f.__hp-.01)f.regT=1.8;f.regT=(f.regT||0)-dt;if(f.regT<=0&&f.hp>0&&f.hp<f.maxHp){f.hp=Math.min(f.maxHp,f.hp+dt*70);f.ghost=Math.max(f.ghost,f.hp)}f.__hp=f.hp}
   if(G.TR&&G.TR.flash>0)G.TR.flash=Math.max(0,G.TR.flash-dt)}
 function drawTrain(){const T=G.TR;if(!T)return;const s=G.hs,c=TCH[T.ch],y0=12+62*s+10*s,w=Math.min(380*s,W*.3),h=84*s,x=W/2-w/2,all=T.done.every(Boolean);
   ctx.save();ctx.fillStyle='rgba(0,0,0,.62)';ctx.beginPath();ctx.roundRect(x,y0,w,h,10*s);ctx.fill();if(T.flash>0){ctx.strokeStyle=`rgba(125,255,154,${T.flash})`;ctx.lineWidth=3*s;ctx.stroke()}
     fitTxt(all?'¡Retos superados!':`Reto ${T.ch+1}/${TCH.length} · ${c.n}`,W/2,y0+15*s,16*s,T.done[T.ch]||all?'#7dff9a':'#ffd23f',w-20*s);
   ctx.font=`600 ${13*s}px Rubik, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#f4f1e6';
-  const kt=all?'Sigue practicando a tu aire':TOUCH?c.kt:c.k;{const mw=w-20*s;let t=kt;while(ctx.measureText(t).width>mw&&t.length>8)t=t.slice(0,-2);if(t!==kt)t=t.slice(0,-1)+'…';ctx.fillText(t,W/2,y0+35*s)}
+  const kt=all?'Sigue practicando a tu aire':TOUCH?c.kt:kx1(c.k);{const mw=w-20*s;let t=kt;while(ctx.measureText(t).width>mw&&t.length>8)t=t.slice(0,-2);if(t!==kt)t=t.slice(0,-1)+'…';ctx.fillText(t,W/2,y0+35*s)}
   for(let i=0;i<TCH.length;i++){ctx.fillStyle=T.done[i]?'#7dff9a':i===T.ch?'#ffd23f':'rgba(255,255,255,.22)';ctx.beginPath();ctx.arc(W/2+(i-(TCH.length-1)/2)*15*s,y0+53*s,4.5*s,0,7);ctx.fill()}
   ctx.font=`600 ${12*s}px Rubik, sans-serif`;ctx.fillStyle='#cfd6ea';
   const lt=G.rt-T.lastT<4?(T.lastB?`Bloqueado: ${Math.round(T.last*10)/10}`:`Último: ${Math.round(T.last)}`):'Último: –';
@@ -1774,7 +1825,7 @@ function startRound(){
   clearWorld();recReset();F[0].reset(WORLD/2-230,1,WEAPONS[G.sel[0]],G.chr[0]);F[1].reset(WORLD/2+230,-1,WEAPONS[G.sel[1]],G.chr[1]);
   if(G.tour&&G.T&&G.T.ladder[G.T.step].boss)makeBoss(F[1]);
   for(const e of edge)for(const k in e)e[k]=0;
-  G.timer=99;G.state='intro';G.introT=1.9;if(G.train){G.wins=[1,1];G.banner={txt:'Entrenamiento',t:0,d:1.05};SFX.bell();if(G.TR&&G.round===1&&!G.TR.said){G.TR.said=1;const c=TCH[G.TR.ch];say(`Entrenamiento. Reto 1: ${c.n}. ${TOUCH?c.kt:c.k}.`)}}else{G.banner={txt:'Ronda '+G.round,t:0,d:1.05};SFX.bell();say(`Ronda ${G.round}. ${pname(0)} ${G.wins[0]}, ${pname(1)} ${G.wins[1]}.`)}
+  G.timer=99;G.state='intro';G.introT=1.9;if(G.train){G.wins=[1,1];G.banner={txt:'Entrenamiento',t:0,d:1.05};SFX.bell();if(G.TR&&G.round===1&&!G.TR.said){G.TR.said=1;const c=TCH[G.TR.ch];say(`Entrenamiento. Reto 1: ${c.n}. ${TOUCH?c.kt:kx1(c.k)}.`)}}else{G.banner={txt:'Ronda '+G.round,t:0,d:1.05};SFX.bell();say(`Ronda ${G.round}. ${pname(0)} ${G.wins[0]}, ${pname(1)} ${G.wins[1]}.`)}
 }
 function timeUp(){
   G.state='ko';G.koT=3.2;const w=F[0].hp===F[1].hp?-1:F[0].hp>F[1].hp?0:1;
@@ -2142,7 +2193,7 @@ function drawHUD(){
     const rw=bw*.58,rh=9*s,ry=y+bh+9*s,rx=i?x+bw-rw:x,full=f.rage>=100,rr=rw*f.rage/100;
     ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(rx-2,ry-2,rw+4,rh+4);
     ctx.fillStyle=full?(Math.sin(G.rt*12)>0?'#fff3b0':'#ffd23f'):'#c98a12';ctx.fillRect(i?rx+rw-rr:rx,ry,rr,rh);
-    if(full){ctx.save();ctx.globalAlpha=.7+.3*Math.sin(G.rt*8);txt('¡Furia!'+(TOUCH?'':i===0?' [H]':G.mode===1?'':' [J]'),rx+rw/2,ry+rh/2,13*s,'#ffd23f');ctx.restore()}
+    if(full){ctx.save();ctx.globalAlpha=.7+.3*Math.sin(G.rt*8);txt('¡Furia!'+(TOUCH?'':PAD.n&&(i===0||G.mode===2)?' [B]':i===0?` [${keyName(keyOf(0,'sp'))}]`:G.mode===1?'':` [${keyName(keyOf(1,'sp'))}]`),rx+rw/2,ry+rh/2,13*s,'#ffd23f');ctx.restore()}
     if(!G.train)for(let k=0;k<2;k++){ctx.fillStyle=G.wins[i]>k?'#ffd23f':'rgba(255,255,255,.18)';ctx.beginPath();ctx.arc(i?x+bw-9*s-k*22*s:x+9*s+k*22*s,ry+rh+16*s,7*s,0,7);ctx.fill()}
     ctx.save();ctx.translate(i?x+28*s:x+bw-28*s,ry+rh+6*s);ctx.scale(s*1.05,s*1.05);miniBody(0,0,f);ctx.restore();
     if(i===1&&G.state==='fight')drawRead(x+58*s,ry+rh/2,bw,s);
@@ -2215,7 +2266,7 @@ function updCam(rdt){
 /* ---------- loop ---------- */
 let last=performance.now(),acc=0,spReady=false;const spBtn=document.querySelector('.acts [data-k=sp]');
 function frame(now){
-  const rdt=Math.min(.05,(now-last)/1000);last=now;G.rt+=rdt;
+  const rdt=Math.min(.05,(now-last)/1000);last=now;G.rt+=rdt;padPoll(rdt);
   if(G.state==='replay'){if(!G.paused)stepReplay(rdt);if(G.state==='replay'){render();requestAnimationFrame(frame);return}}
   if(!G.paused&&G.state!=='over'){
     let ts=1;if(G.slow){G.slow.t-=rdt;ts=G.slow.t>.3?G.slow.s:lerp(1,G.slow.s,Math.max(0,G.slow.t/.3));if(G.slow.t<=0)G.slow=null}
@@ -2246,22 +2297,43 @@ function frame(now){
 
 /* ---------- menus ---------- */
 const $=id=>document.getElementById(id);
-const OVS=['menu','pause','over','help','vs'];let lastFocus=null,helpFrom=null;
+const OVS=['menu','pause','over','help','vs','keys'];let lastFocus=null,helpFrom=null;
 const say=t=>{const l=$('live');l.textContent='';setTimeout(()=>{l.textContent=t},40)};
 const pname=i=>i===0?'Jugador 1':G.train?'Muñeco':G.tour&&F[1].look?F[1].look.name:G.mode===1?'CPU':'Jugador 2';
 const focusables=el=>[...el.querySelectorAll('button,[href],summary,[tabindex]:not([tabindex="-1"])')].filter(b=>!b.disabled&&b.offsetParent!==null&&b.tabIndex>=0&&getComputedStyle(b).visibility!=='hidden');
-const firstFocus={menu:'go',pause:'resume',over:'again',help:'hclose',vs:'vsgo'};
+const firstFocus={menu:'go',pause:'resume',over:'again',help:'hclose',vs:'vsgo',keys:'kclose'};
 const show=id=>{for(const o of OVS)$(o).hidden=o!==id;for(const k in held[0])held[0][k]=false;const play=!id;$('touch').classList.toggle('show',play);$('pbtn').classList.toggle('show',play);
   $('c').setAttribute('aria-hidden',id?'true':'false');if(id){const f=$(firstFocus[id]);if(f&&!TOUCH)setTimeout(()=>f.focus({preventScroll:true}),30)}else if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()};
 const openHelp=()=>{helpFrom=OVS.find(o=>!$(o).hidden)||null;lastFocus=document.activeElement;show('help');$('help').scrollTop=0;setTimeout(()=>$('hclose').focus(),30)};
 const closeHelp=()=>{show(helpFrom);if(lastFocus&&lastFocus.focus)setTimeout(()=>lastFocus.focus(),30)};
-addEventListener('keydown',e=>{const open=OVS.find(o=>!$(o).hidden);if(!open)return;
+addEventListener('keydown',e=>{if(KLS)return;const open=OVS.find(o=>!$(o).hidden);if(!open)return;
   if(e.key==='Escape'&&open==='help'){e.preventDefault();e.stopPropagation();closeHelp();return}
+  if(e.key==='Escape'&&open==='keys'){e.preventDefault();e.stopPropagation();closeKeys();return}
+  if(open==='keys'&&e.code==='KeyP'){e.stopPropagation();return}
   if(open==='help'&&e.code==='KeyP'){e.stopPropagation();return}
   if(e.key==='Tab'){const fs=focusables($(open));if(!fs.length)return;const a=fs[0],z=fs[fs.length-1];if(e.shiftKey&&(document.activeElement===a||!$(open).contains(document.activeElement))){e.preventDefault();z.focus()}else if(!e.shiftKey&&(document.activeElement===z||!$(open).contains(document.activeElement))){e.preventDefault();a.focus()}}},true);
 function togglePause(){G.paused=!G.paused;$('trow').hidden=!G.train;show(G.paused?'pause':null);say(G.paused?'Pausa':'Continúa el combate')}
 const MOVES=[['Combo','F F F','K K K','3 golpes; el tercero puede romper huesos'],['Golpe fuerte','Mantén G','Mantén L','Cuanto más cargas, más rompe'],['Golpe alto','D + mantén G (hacia el rival)','→ + mantén L','Fuerte dirigido a la cabeza'],['Barrido bajo','S + G','↓ + L','A las piernas; no se bloquea'],['Patada baja','S + F','↓ + K','Zancadilla; no se bloquea'],['Dash','A A · D D','← ← · → →','Hacia atrás esquiva golpes'],['Embestida','F o G en dash','K o L en dash','Estocada a toda velocidad'],['Aéreo','F en el aire','K en el aire','Tajo en pleno salto'],['En picado','G en el aire','L en el aire','Onda expansiva al caer'],['Parada','S justo antes','↓ justo antes','Desvía y aturde al rival'],['Patada frontal','D + F (hacia el rival)','→ + K (hacia el rival)','Rompe la guardia y empuja'],['Tajo en retirada','A + F (alejándote)','← + K (alejándote)','Golpea mientras retrocedes'],['Lanzador','F y luego G','K y luego L','Si el primer golpe entra, lo lanza por los aires'],['Combo aéreo','W tras el lanzador, luego F F F','↑ tras el lanzador, luego K K K','Lo mantiene en el aire a golpes'],['Contraataque','A + G (alejándote)','← + L (alejándote)','Postura: si te atacan de frente, respondes con un golpe que rompe huesos'],['Agarre','F + G a la vez','K + L a la vez','De cerca: lo lanzas por encima y lo estampas contra el suelo'],['Lanzar el arma','F + G a la vez (lejos)','K + L a la vez (lejos)','A distancia: el arma vuela girando; la lanza y los filos pueden quedarse clavados'],['Recoger arma','Mantén S encima','Mantén ↓ encima','Recupera tu arma o la del rival'],['Remate en el suelo','S + G junto al caído','↓ + L junto al caído','Golpea al rival tumbado y lo hace rebotar'],['Furia','H','J','Barra llena: si conecta, remate cinematográfico propio de cada arma que empala, desgarra y rompe huesos. Se puede bloquear o esquivar']];
-$('mvt').innerHTML=MOVES.map(r=>'<tr>'+r.map(c=>`<td>${c}</td>`).join('')+'</tr>').join('');
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const KBD=c=>`<kbd>${esc(keyName(c))}</kbd>`;
+function refreshKeys(){
+  $('mvt').innerHTML=MOVES.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(kx1(r[1]))+'</td><td>'+esc(kx2(r[2]))+'</td><td>'+esc(r[3])+'</td></tr>').join('');
+  const k=(p,a)=>KBD(keyOf(p,a));
+  $('keyline').innerHTML=`Jugador 1: ${k(0,'left')}${k(0,'right')} ${k(0,'up')} ${k(0,'down')} · ${k(0,'light')} ligero ${k(0,'heavy')} fuerte ${k(0,'sp')} furia &nbsp;|&nbsp; Jugador 2: ${k(1,'left')}${k(1,'right')} ${k(1,'up')} ${k(1,'down')} · ${k(1,'light')} ${k(1,'heavy')} ${k(1,'sp')}`+(PAD.n?` &nbsp;|&nbsp; 🎮 ${PAD.n} mando${PAD.n>1?'s':''}`:'');
+  $('hk1').innerHTML=`Jugador 1: ${k(0,'left')}${k(0,'right')} mover, ${k(0,'up')} saltar, ${k(0,'down')} bloquear, ${k(0,'light')} ligero, ${k(0,'heavy')} fuerte, ${k(0,'sp')} furia.`;
+  $('hk2').innerHTML=`Jugador 2: ${k(1,'left')}${k(1,'right')} mover, ${k(1,'up')} saltar, ${k(1,'down')} bloquear, ${k(1,'light')} ligero, ${k(1,'heavy')} fuerte, ${k(1,'sp')} furia. <kbd>Esc</kbd> o <kbd>P</kbd> pausa.`;
+  $('kbody').innerHTML=ACTS.map(([a,n])=>`<tr><td>${n}</td>`+[0,1].map(p=>`<td><button data-kp="${p}" data-ka="${a}" aria-label="${n}, jugador ${p+1}: ${esc(keyName(keyOf(p,a)))}. Pulsa para cambiar">${esc(keyName(keyOf(p,a)))}</button></td>`).join('')+'</tr>').join('');
+  $('padinfo').textContent=PAD.n?`Mando conectado (${PAD.n}). A salta, X ligero, Y fuerte, B furia, LB o LT bloquea, RB o RT dash, Start pausa. En 2 jugadores, con un solo mando juega el Jugador 2.`:'Conecta un mando y pulsa un botón: se usa solo. A salta, X ligero, Y fuerte, B furia, LB bloquea, RB dash.';
+  for(const b of $('kbody').querySelectorAll('button'))b.addEventListener('click',()=>listenKey(b))}
+let KLS=null,keysFrom=null;
+function listenKey(b){if(KLS)KLS.b.classList.remove('wait');KLS={b,p:+b.dataset.kp,a:b.dataset.ka};b.classList.add('wait');b.textContent='Pulsa…';$('khint').textContent='Pulsa la tecla nueva. Esc cancela.'}
+addEventListener('keydown',e=>{if(!KLS)return;e.preventDefault();e.stopImmediatePropagation();const{b,p,a}=KLS;KLS=null;b.classList.remove('wait');
+  if(e.code==='Escape'){$('khint').textContent='Cambio cancelado.';refreshKeys();$('kbody').querySelector(`[data-kp="${p}"][data-ka="${a}"]`).focus();return}
+  if(NOKEY.includes(e.code)){$('khint').textContent=`${keyName(e.code)} está reservada. Elige otra.`;refreshKeys();return}
+  setKey(p,a,e.code);$('khint').textContent=`${ACTS.find(x=>x[0]===a)[1]} del jugador ${p+1}: ${keyName(e.code)}.`;say($('khint').textContent);refreshKeys();const nb=$('kbody').querySelector(`[data-kp="${p}"][data-ka="${a}"]`);if(nb)nb.focus()},true);
+const openKeys=()=>{keysFrom=OVS.find(o=>!$(o).hidden)||null;lastFocus=document.activeElement;refreshKeys();$('khint').textContent='Elige una acción y pulsa la tecla nueva. Esc cancela.';show('keys');setTimeout(()=>$('kclose').focus(),30)};
+const closeKeys=()=>{if(KLS){KLS.b.classList.remove('wait');KLS=null}show(keysFrom);if(lastFocus&&lastFocus.focus)setTimeout(()=>lastFocus.focus(),30)};
+refreshKeys();
 const pls=[...document.querySelectorAll('.pl')];
 const PFX=[new Fighter(0),new Fighter(1)];
 function portrait(c,f,wi,ci,boss,face=1){f.reset(0,face,WEAPONS[wi],ci);if(boss)makeBoss(f);f.time=1;f.pose=f.target().slice();f.J=joints(f);const x=c.getContext('2d');
@@ -2339,7 +2411,7 @@ $('tfury').addEventListener('click',()=>{F[0].rage=100;togglePause()});
 $('tnext').addEventListener('click',()=>{trainNext();togglePause()});
 $('quit').addEventListener('click',()=>{G.paused=false;endTour();G.state='menu';show('menu');startDemo()});
 $('restart').addEventListener('click',()=>{G.paused=false;initAudio();show(null);if(G.train)startRound();else startMatch()});
-$('hbtn').addEventListener('click',openHelp);$('phelp').addEventListener('click',openHelp);$('hclose').addEventListener('click',closeHelp);
+$('hbtn').addEventListener('click',openHelp);$('kbtn').addEventListener('click',openKeys);$('pkeys').addEventListener('click',openKeys);$('kclose').addEventListener('click',closeKeys);$('kreset').addEventListener('click',()=>{resetKeys();refreshKeys();$('khint').textContent='Teclas restauradas.';say('Teclas restauradas.')});$('phelp').addEventListener('click',openHelp);$('hclose').addEventListener('click',closeHelp);
 $('help').addEventListener('click',e=>{if(e.target===$('help'))closeHelp()});
 $('pbtn').addEventListener('click',()=>{if(G.state!=='menu'&&G.state!=='over')togglePause()});
 const redrawPicks=()=>{renderPick(0);renderPick(1)};

@@ -85,6 +85,11 @@ Elige **Entrenamiento** en el menú para practicar contra un muñeco, sin reloj 
 - **Ejecuciones siempre a mano:** cualquier K.O. con la Furia lanza la Ejecución de tu arma, y después vuelve a empezar el entrenamiento.
 - **Teclas:** <kbd>R</kbd> reinicia la posición, <kbd>T</kbd> llena la Furia y <kbd>N</kbd> pasa al siguiente reto. En el móvil, el menú de pausa tiene *Llenar Furia* y *Siguiente reto*.
 
+## Mandos y teclas a tu gusto
+- **Mando:** conecta uno y pulsa un botón; el juego lo detecta solo. Stick o cruceta para moverte, **A** salta, **X** ligero, **Y** fuerte, **B** furia, **LB/LT** bloquea, **RB/RT** dash (hacia donde apuntes) y **Start** pausa. En los menús, la cruceta mueve el foco, **A** elige, **B** vuelve y **Start** empieza. Los impactos vibran en el mando.
+- **Dos jugadores:** con dos mandos, cada uno lleva a un jugador. Con un solo mando, el mando es el Jugador 2 y el Jugador 1 usa el teclado.
+- **Controles:** desde el menú o la pausa, cambia cualquier tecla de los dos jugadores. Pulsa la acción y luego la tecla nueva (Esc cancela). Si la tecla ya estaba en uso, se la quita a la otra acción. Se guardan en el navegador, y la guía, la tabla de movimientos y los retos de entrenamiento muestran tus teclas. *Restaurar teclas* vuelve a las de siempre.
+
 ## Torneo
 Elige **Torneo** en el menú: cuatro combates seguidos contra los otros luchadores, con armas al azar, en cada arena (Luna, Ocaso, Tormenta) y con dificultad creciente. El último es en la Mazmorra contra **la Sombra**, un reflejo oscuro de tu luchador con 190 de vida, Furia más rápida y la CPU en Difícil.
 - Antes de cada combate, una pantalla VS muestra al rival, su arma, la arena y tu progreso.
