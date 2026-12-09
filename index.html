@@ -211,7 +211,7 @@ body.touch .keysonly{display:none}
         <p>Con la barra de Furia llena, un remate propio de cada arma: cada golpe se carga, se clava con latigazo y rompe huesos. Si gana el combate, llega la Ejecución: un remate propio de cada arma, distinto de la Furia (Juicio final, Kaishaku, El verdugo, Pulpa, A la luna, Empalado vivo y Cuello roto). En la Mazmorra, lanzar al rival contra las paredes lo ensarta en los pinchos.</p>
         <h3>Torneo y luchadores</h3>
         <p>Al ganar el combate verás la repetición del golpe final a cámara lenta; pulsa cualquier tecla o toca para saltarla, o apágala en Repetición.</p>
-        <p>En el modo Torneo encadenas cuatro combates, cada uno más duro, hasta la Sombra: tu reflejo oscuro, con más vida y Furia rápida. Cada luchador tiene su rasgo: Kenji es veloz, Valka incansable, Tigre ágil y Brakk un coloso. La CPU aprende: si repites siempre el mismo ataque, lo verá venir.</p>
+        <p>En el modo Torneo encadenas cuatro combates, cada uno más duro, hasta la Sombra: tu reflejo oscuro, con más vida y Furia rápida. Cada luchador tiene su rasgo: Kenji es veloz, Valka incansable, Tigre ágil y Brakk un coloso. La CPU aprende: si repites siempre el mismo ataque, lo verá venir (en Normal tarda más en leerte). Decide una vez por golpe si lo bloquea, así que los ataques variados entran.</p>
         <p>Cada arena tiene cajas, barriles o ánforas: lanza al rival contra ellos, golpéalos con un ataque fuerte o tírales el arma para hacerlos pedazos.</p>
       </section>
     </div>
@@ -688,7 +688,7 @@ function applyHit(a,o,seg,pt){
     o.hr={seg,pow};jolt(o,seg,dir,(heavy?1.1:.55)*Math.min(1.5,pow+.3),false);if(a.pv)a.pv[0]-=.8;
     if(!o.special){o.atk=null;o.state='hurt';o.hurtT=(heavy?.32+.12*c+(m.charge?0:.08):.3)+.14*o.zk().head+(seg[0]==='t'||seg[0]==='s'?.2*o.zk().leg:0);const tp=o.target();for(let i=0;i<11;i++)o.pose[i]=lerp(o.pose[i],tp[i],.6)}
     const kbm=wid==='bate'&&heavy?1.4:wid==='lanza'&&!heavy?1.45:1;
-    o.vx+=dir*(m.charge?300+350*c:m.kb)*kbm*(a.special&&at.type!=='sp'?.45:1);
+    o.vx+=dir*(m.charge?300+350*c:m.kb||0)*kbm*(a.special&&at.type!=='sp'?.45:1);
     const doImp=!kick&&!at.shock&&at.type!=='air'&&at.type!=='plunge'&&(w.kind==='thrust'?!m.low&&at.type!=='klow':(w.id==='espada'&&(at.type==='l3'||at.type==='dash'||at.type==='ctrhit'))||(w.id==='katana'&&at.type==='dash'))&&IMPSEG.includes(seg)&&!o.special&&o.hp-dmg>0&&!m.launch&&o.ground&&!G.imp&&!!a.J.u;
     if(heavy&&pow>(wid==='bate'?.9:1.05)&&o.legsBroken()<2&&!o.special&&!doImp){o.vy=wid==='bate'?-430:-340;o.ground=false;o.launched=true;if(wid==='bate')pop('¡Batazo!',o.J.head.x,o.J.head.y-60,'#ffd23f',30)}
     if(m.launch&&!o.special){o.vy=-880;o.ground=false;o.launched=true;o.hurtT=1;o.jug=0;o.vx=dir*50;o.wb=false;pop('¡Al aire!',o.J.head.x,o.J.head.y-60,'#9fe3ff',34);ring(pt.x,pt.y,8,130,'#9fe3ff',5,.3);speedLines(pt.x,pt.y);for(let i=0;i<14;i++)parts.push({t:'e',x:o.x+rand(-30,30),y:GROUND-rand(0,30),vx:rand(-40,40),vy:-rand(300,600),life:rand(.3,.6),c:'200,235,255'})}
@@ -1595,7 +1595,7 @@ const learn=t=>{if(G.diff<1||G.hist.length<6)return 0;const lk=G.diff===2?1:.5;c
 function aiThink(f,o,dt){
   const I=f.inp,A=f.ai||(f.ai={t:0,hold:0,blockT:0,combo:0,plunge:false,cm:null,ob:0});
   const lv=G.state==='menu'?1:G.diff;
-  const D=[{react:.32,block:.25,aggr:.5,combo:.15,punish:.25},{react:.25,block:.36,aggr:.58,combo:.4,punish:.45},{react:.16,block:.55,aggr:.72,combo:.7,punish:.72}][lv];
+  const D=[{react:.32,block:.25,aggr:.5,combo:.15,punish:.25},{react:.27,block:.28,aggr:.58,combo:.4,punish:.42},{react:.19,block:.45,aggr:.72,combo:.7,punish:.72}][lv];
   A.t-=dt;
   if(f.atk&&f.atk.ph==='charge'){A.hold-=dt;I.heavy=A.hold>0;I.down=false;I.left=I.right=false;return}
   if(f.atk&&f.atk.ph==='rec'&&A.combo>0&&A.cm!==f.atk&&(f.atk.type==='l1'||f.atk.type==='l2')){A.cm=f.atk;if(f.atk.hit&&Math.random()<D.combo*.4){f.ed.heavy=.25;A.combo=0}else if(f.atk.hit||Math.random()<.3){f.ed.light=.25;A.combo--}else A.combo=0}
@@ -1757,7 +1757,7 @@ function step(dt){
     if(G.state==='menu'||(live&&i===1&&G.mode===1))aiThink(f,F[1-i],dt);
     else if(live){f.inp=held[i];for(const k in edge[i]){if(edge[i][k]&&k in f.ed)f.ed[k]=k==='dash'?edge[i][k]:Math.max(f.ed[k],edge[i][k]);edge[i][k]=0}}
     else{f.inp={};f.ed=ED()}}
-  F[0].update(dt,F[1]);F[1].update(dt,F[0]);clash(F[0],F[1]);for(const f of F)stepCloth(f,dt);
+  F[0].update(dt,F[1]);F[1].update(dt,F[0]);clash(F[0],F[1]);for(const f of F){if(!isFinite(f.vx))f.vx=0;if(!isFinite(f.vy))f.vy=0;if(!isFinite(f.x))f.x=WORLD/2}for(const f of F)stepCloth(f,dt);
   const[a,b]=F;
   if(!a.rag&&!b.rag){const dx=b.x-a.x,m=68;if(Math.abs(dx)<m&&Math.abs(a.feetY-b.feetY)<120){const s=Math.sign(dx)||1,o=(m-Math.abs(dx))/2;a.x=clamp(a.x-s*o,EDGE(),WORLD-EDGE());b.x=clamp(b.x+s*o,EDGE(),WORLD-EDGE())}}
   for(const p of props){stepRag(p.R,dt);p.t=(p.t||0)+dt}for(const l of G.limbs)stepRag(l,dt);
@@ -2137,7 +2137,7 @@ function updCam(rdt){
   if(G.super){tz*=1.25;tx=lerp(tx,G.super.f.x,.6)}
   if(G.cine){const C=G.cine,top=Math.min(C.o.J.head.y,C.a.J.head.y)-70,span=GROUND+40-top;tx=(C.a.x+C.o.x)/2;tz=Math.min(C.z*(1+.3*(C.windK||0)),(H-190)/span*1.08,W/(Math.abs(C.a.x-C.o.x)+320))*(G.state==='menu'?.8:1);ty=(top+GROUND+40)/2}
   const fast=(fo&&fo.t>0)||G.super||G.cine?9:3;cam.z+=(tz-cam.z)*Math.min(1,rdt*fast);cam.x+=(tx-cam.x)*Math.min(1,rdt*(fast+2));
-  cam.z+=G.punch*cam.z;G.punch=0;
+  cam.z+=(G.punch||0)*cam.z;G.punch=0;if(!isFinite(cam.x+cam.y+cam.z)){cam.x=tx||WORLD/2;cam.z=1;cam.y=GROUND-(H/2-95)}
   cam.rot+=((G.cine?G.cine.rot:0)-cam.rot)*Math.min(1,rdt*5);if(Math.abs(cam.rot)<1e-4)cam.rot=0;
   const hw=W/2/cam.z;cam.x=clamp(cam.x,hw-120,WORLD-hw+120);
   const base=GROUND-(H/2-95)/cam.z;cam.y+=((G.cine?ty:ty!=null?Math.min(base,lerp(base,ty,.55)):base)-cam.y)*Math.min(1,rdt*fast);

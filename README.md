@@ -90,7 +90,9 @@ Elige **Torneo** en el menú: cuatro combates seguidos contra los otros luchador
 | Brakk | Coloso: 160 de vida y recibe un 7 % menos de daño, pero es un 6 % más lento |
 
 ## La CPU aprende
-En Normal y Difícil, la CPU recuerda tus últimos ataques. Si repites siempre el mismo tipo de golpe, se anticipa: reacciona antes, se cubre de antemano, para más y usa más el contraataque. Cuando te para un golpe que ha aprendido, aparece **Te ha leído**. Varía tus ataques para sorprenderla.
+En Normal y Difícil, la CPU recuerda tus últimos ataques. Si repites siempre el mismo tipo de golpe, se anticipa: reacciona antes, se cubre de antemano, para más y usa más el contraataque. Cuando te para un golpe que ha aprendido, aparece **Te ha leído**. Varía tus ataques para sorprenderla. En Normal aprende la mitad de rápido que en Difícil.
+
+**Cómo bloquea:** decide una sola vez por ataque si lo para o no, así que un golpe que no ha leído suele entrar. En Fácil reacciona tarde y casi nunca hace paradas perfectas; en Normal reacciona algo más rápido y para con menos acierto que antes; en Difícil es la más rápida, pero también falla bloqueos y paradas.
 
 ## Escenario vivo
 - **Objetos que se rompen:** cada arena tiene cajas, barriles o ánforas. Se hacen pedazos si un luchador sale despedido o rueda contra ellos (le cuesta 5 de vida), con un golpe fuerte o con un arma lanzada. Las tablas y los trozos de barro quedan en el suelo, y los barriles y ánforas derraman agua o vino.
