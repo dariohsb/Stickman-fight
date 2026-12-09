@@ -588,6 +588,8 @@ class Fighter{
     else if(mv)this.vx+=(mv*300*sp-this.vx)*Math.min(1,dt*3);
     if(this.state==='walk')this.ph+=dt*Math.abs(this.vx)*.045*(this.vx*this.face>=0?1:-1);
     if(!this.ground){this.vy+=GRAV*dt;if(!this.ai&&!I.up&&!this.hiJ&&this.vy<-300&&!this.launched&&!this.atk&&this.state!=='hurt')this.vy=-300}
+    if(this.ground&&this.vy<0)this.ground=false;/* an upward push on someone standing must lift them off, or nothing ever lands them */
+    if(!(this.feetY<=GROUND)||this.feetY<-2000){this.feetY=GROUND;this.vy=0;this.ground=true}
     this.x+=this.vx*dt;this.feetY+=this.vy*dt;
     if(this.feetY>=GROUND){
       if(!this.ground){this.ground=true;this.airUsed=false;this.hiJ=false;this.wb=false;this.jug=0;this.landT=.16;if(this.atk&&this.atk.m.plunge)this.land(o);else if(this.launched&&(this.state==='hurt'||this.state==='stun')){this.state='down';this.downT=1.05;this.hurtT=this.stunT=0;this.inv=1.3;this.launched=false;if(true){this.tum={R:makeRag(this,{x:this.vx*.8,y:-90},this.J.hip,null),t:0};this.po.fill(0);this.pv.fill(0)}this.vx*=.4;dust(this.x,GROUND,16);SFX.land();shake(5);if(this.thrown)slamDown(this)}else if(this.vy>350){dust(this.x,GROUND,8);SFX.land();if(poolAt(this)>26&&!this.atk&&Math.random()<.13)slip(this,this.vx>0?1:-1)}}
@@ -728,7 +730,7 @@ function applyHit(a,o,seg,pt){
     if(heavy&&pow>(wid==='bate'?.9:1.05)&&o.legsBroken()<2&&!o.special&&!doImp){o.vy=wid==='bate'?-430:-340;o.ground=false;o.launched=true;if(wid==='bate')pop('¡Batazo!',o.J.head.x,o.J.head.y-60,'#ffd23f',30)}
     if(m.launch&&!o.special){o.vy=-880;o.ground=false;o.launched=true;o.hurtT=1;o.jug=0;o.vx=dir*50;o.wb=false;pop('¡Al aire!',o.J.head.x,o.J.head.y-60,'#9fe3ff',34);ring(pt.x,pt.y,8,130,'#9fe3ff',5,.3);speedLines(pt.x,pt.y);for(let i=0;i<14;i++)parts.push({t:'e',x:o.x+rand(-30,30),y:GROUND-rand(0,30),vx:rand(-40,40),vy:-rand(300,600),life:rand(.3,.6),c:'200,235,255'})}
     if(m.otg&&!o.special){o.vy=-330;o.ground=false;o.launched=true;o.hurtT=.8;o.vx=dir*90;dust(o.x,GROUND,24);ring(pt.x,GROUND-6,8,140,'#ff8a3d',6,.35);shake(10);pop('¡Remate en el suelo!',o.x,GROUND-190,'#ff8a3d',32)}
-    if(at.type==='air'&&!o.ground&&o.launched&&!o.special){o.jug=(o.jug||0)+1;a.airUsed=false;if(o.jug<=4){o.vy=Math.min(o.vy,-360);o.vx=dir*120;o.hurtT=Math.max(o.hurtT,.7);a.vy=Math.min(a.vy,-300);a.vx=dir*90}if(o.jug===2)pop('¡Combo aéreo!',a.J.head.x,a.J.head.y-90,'#9fe3ff',36,1.3)}
+    if(at.type==='air'&&!o.ground&&o.launched&&!o.special){o.jug=(o.jug||0)+1;a.airUsed=false;if(o.jug<=4){o.vy=Math.min(o.vy,-360);o.vx=dir*120;o.hurtT=Math.max(o.hurtT,.7);if(!a.ground){a.vy=Math.min(a.vy,-300);a.vx=dir*90}}if(o.jug===2)pop('¡Combo aéreo!',a.J.head.x,a.J.head.y-90,'#9fe3ff',36,1.3)}
     if(doImp)impale(a,o,seg[0]==='u'?'torso':seg,pt,dir,heavy||at.type==='l3');
     if(m.trip&&!o.special){o.hurtT=1;o.vy=-240;o.ground=false;o.launched=true;pop('¡Zancadilla!',o.J.head.x,o.J.head.y-50,'#ffd23f',28)}
     G.hitstop=m.charge?.08+.07*c:m.hs;shake(heavy?6+8*Math.min(1,pow-.5):3);
