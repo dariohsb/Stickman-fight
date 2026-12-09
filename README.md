@@ -90,6 +90,36 @@ Elige **Entrenamiento** en el menú para practicar contra un muñeco, sin reloj 
 - **Dos jugadores:** con dos mandos, cada uno lleva a un jugador. Con un solo mando, el mando es el Jugador 2 y el Jugador 1 usa el teclado.
 - **Controles:** desde el menú o la pausa, cambia cualquier tecla de los dos jugadores. Pulsa la acción y luego la tecla nueva (Esc cancela). Si la tecla ya estaba en uso, se la quita a la otra acción. Se guardan en el navegador, y la guía, la tabla de movimientos y los retos de entrenamiento muestran tus teclas. *Restaurar teclas* vuelve a las de siempre.
 
+## Récords, logros y trajes
+El botón **Logros** del menú muestra tus récords (combates ganados, mejor combo, huesos rotos, ejecuciones por arma, Furias, decapitaciones, rondas perfectas y torneos) y 16 logros con su progreso. Cuentan los combates del Jugador 1, salvo en Entrenamiento (allí solo cuenta el logro de superar los retos). Al conseguir un logro aparece un aviso en pantalla y, al acabar el combate, sale en el resumen.
+
+| Logro | Cómo se consigue |
+|---|---|
+| Primera sangre · Curtido | Gana 1 y 10 combates contra la CPU |
+| Sin piedad | Gana en Difícil |
+| Rompehuesos · Hueso a hueso | Rompe 25 y 100 huesos |
+| Combo salvaje · Masacre | Encadena 7 y 10 golpes |
+| Desatado | Conecta 10 Furias |
+| Verdugo · Maestro verdugo | Haz una Ejecución, y luego con las 6 armas y sin arma |
+| Sin cabeza | Decapita a un rival |
+| Intocable | Gana una ronda sin recibir daño |
+| Muro | 5 paradas perfectas en un combate |
+| Pincho moruno | Clava al rival en los pinchos de la Mazmorra |
+| Campeón | Gana el Torneo |
+| Alumno aplicado | Supera los 7 retos del Entrenamiento |
+
+**Trajes:** cambian la ropa del luchador (el color del equipo sigue en las barras). Se eligen con el botón *Traje* de la ficha de cada luchador.
+
+| Traje | Se desbloquea con |
+|---|---|
+| Dorado | 5 logros |
+| Hueso | Hueso a hueso |
+| Carmesí | Masacre |
+| Verdugo | Maestro verdugo |
+| Sombra | Campeón |
+
+Todo se guarda en el navegador; *Borrar récords y logros* lo pone a cero.
+
 ## Torneo
 Elige **Torneo** en el menú: cuatro combates seguidos contra los otros luchadores, con armas al azar, en cada arena (Luna, Ocaso, Tormenta) y con dificultad creciente. El último es en la Mazmorra contra **la Sombra**, un reflejo oscuro de tu luchador con 190 de vida, Furia más rápida y la CPU en Difícil.
 - Antes de cada combate, una pantalla VS muestra al rival, su arma, la arena y tu progreso.
