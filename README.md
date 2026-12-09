@@ -6,7 +6,7 @@ Juego de pelea 1 contra 1 con cuatro luchadores y armas cuerpo a cuerpo, en un s
 - **Huesos rotos:** los golpes fuertes rompen el hueso que tocan, con crujido, cámara lenta y rayos X. El miembro queda doblado y cambia cómo pelea el luchador.
 - **Sangre (Normal / Extrema):** chorros que laten, heridas en el cuerpo, niebla de sangre, salpicaduras en pantalla, charcos y amputaciones o decapitaciones en el K.O. con armas de filo.
 - **Arenas:** Luna, Ocaso y Tormenta (lluvia, rayos y suelo mojado con reflejos).
-- **Modos:** contra la CPU (3 dificultades) o 2 jugadores en el mismo teclado. Al mejor de 3 rondas, con 140 de vida por luchador.
+- **Modos:** contra la CPU (3 dificultades), 2 jugadores en el mismo teclado, Torneo o Entrenamiento. Al mejor de 3 rondas, con 140 de vida por luchador.
 - **Móvil:** cruceta deslizable, botones grandes (Ligero, Fuerte, Dash, Furia), vibración en los impactos, pantalla completa y modo vertical con los controles bajo la arena.
 
 ## Luchadores
@@ -75,6 +75,15 @@ Cada choque, bloqueo y golpe contra hueso mella el arma: aparecen muescas en el 
 
 ## Sangre en el suelo
 La sangre que cae durante el combate forma charcos que crecen. Al pisarlos los pies se manchan y dejan **pisadas rojas**. Correr, aterrizar o recibir un golpe fuerte sobre un charco grande puede hacerte **resbalar** (¡Resbala!) y caer de espaldas. Solo pasa en charcos bastante grandes y con poca probabilidad (un 20 % al correr, un 15 % al recibir un golpe fuerte y un 13 % al aterrizar).
+
+## Entrenamiento
+Elige **Entrenamiento** en el menú para practicar contra un muñeco, sin reloj ni rondas.
+- **Muñeco:** *Quieto*, *Bloquea* (para todo lo que no sea bajo), *Contraataca* (bloquea y responde con un golpe rápido) o *Pelea* (la CPU en Fácil).
+- **Vida que se recupera:** si nadie recibe golpes durante casi 2 segundos, la vida de los dos se rellena. Las heridas y los huesos rotos se quedan hasta que alguien cae.
+- **Datos en pantalla:** daño del último golpe (o lo que se come la guardia si lo bloquean) y tu mejor combo, con golpes y daño.
+- **Retos de combo:** siete retos que se superan solos al hacerlos: combo de tres, lanzador, combo aéreo, zancadilla y remate en el suelo, cinco golpes seguidos, romper un hueso dentro de un combo y conectar la Furia.
+- **Ejecuciones siempre a mano:** cualquier K.O. con la Furia lanza la Ejecución de tu arma, y después vuelve a empezar el entrenamiento.
+- **Teclas:** <kbd>R</kbd> reinicia la posición, <kbd>T</kbd> llena la Furia y <kbd>N</kbd> pasa al siguiente reto. En el móvil, el menú de pausa tiene *Llenar Furia* y *Siguiente reto*.
 
 ## Torneo
 Elige **Torneo** en el menú: cuatro combates seguidos contra los otros luchadores, con armas al azar, en cada arena (Luna, Ocaso, Tormenta) y con dificultad creciente. El último es en la Mazmorra contra **la Sombra**, un reflejo oscuro de tu luchador con 190 de vida, Furia más rápida y la CPU en Difícil.
