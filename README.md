@@ -1,8 +1,8 @@
 # Huesos Rotos
 
-Juego de pelea 1 contra 1 con cuatro luchadores y armas cuerpo a cuerpo, en un solo archivo HTML (canvas + Web Audio, sin dependencias). Abre `index.html` en el navegador.
+Juego de pelea 1 contra 1 con cinco luchadores y armas cuerpo a cuerpo, en un solo archivo HTML (canvas + Web Audio, sin dependencias). Abre `index.html` en el navegador.
 
-- **Armas:** espada, katana, hacha, martillo, bate con clavos y lanza.
+- **Armas:** espada, katana, hacha, martillo, bate con clavos, lanza y dagas dobles.
 - **Huesos rotos:** los golpes fuertes rompen el hueso que tocan, con crujido, cámara lenta y rayos X. El miembro queda doblado y cambia cómo pelea el luchador.
 - **Sangre (Normal / Extrema):** chorros que laten, heridas en el cuerpo, niebla de sangre, salpicaduras en pantalla, charcos y amputaciones o decapitaciones en el K.O. con armas de filo.
 - **Arenas:** Luna, Ocaso, Tormenta (lluvia, rayos y suelo mojado con reflejos), Mazmorra (paredes con pinchos) y Fragua (rejillas que escupen fuego y hornos que queman).
@@ -19,6 +19,7 @@ Elige luchador y arma por separado en el menú. Cada uno tiene cuerpo, cara y ro
 | Valka | Guerrera del norte con trenza rubia, cuello de piel y brazales de cuero |
 | Tigre | Luchador enmascarado, sin camiseta y con mallas |
 | Brakk | Bárbaro calvo con barba, correa de cuero y pinturas de guerra |
+| Nyx | Asesina encapuchada, con la cara tapada por un embozo y un tahalí de cuchillos al pecho |
 
 Las caras reaccionan: fruncen el ceño al atacar, abren la boca de dolor al recibir y quedan con los ojos en X al caer.
 
@@ -91,7 +92,7 @@ Elige **Entrenamiento** en el menú para practicar contra un muñeco, sin reloj 
 - **Controles:** desde el menú o la pausa, cambia cualquier tecla de los dos jugadores. Pulsa la acción y luego la tecla nueva (Esc cancela). Si la tecla ya estaba en uso, se la quita a la otra acción. Se guardan en el navegador, y la guía, la tabla de movimientos y los retos de entrenamiento muestran tus teclas. *Restaurar teclas* vuelve a las de siempre.
 
 ## Récords, logros y trajes
-El botón **Logros** del menú muestra tus récords (combates ganados, mejor combo, huesos rotos, ejecuciones por arma, Furias, decapitaciones, rondas perfectas y torneos) y 17 logros con su progreso. Cuentan los combates del Jugador 1, salvo en Entrenamiento (allí solo cuenta el logro de superar los retos). Al conseguir un logro aparece un aviso en pantalla y, al acabar el combate, sale en el resumen.
+El botón **Logros** del menú muestra tus récords (combates ganados, mejor combo, huesos rotos, ejecuciones por arma, Furias, decapitaciones, rondas perfectas y torneos) y 18 logros con su progreso. Cuentan los combates del Jugador 1, salvo en Entrenamiento (allí solo cuenta el logro de superar los retos). Al conseguir un logro aparece un aviso en pantalla y, al acabar el combate, sale en el resumen.
 
 | Logro | Cómo se consigue |
 |---|---|
@@ -100,10 +101,11 @@ El botón **Logros** del menú muestra tus récords (combates ganados, mejor com
 | Rompehuesos · Hueso a hueso | Rompe 25 y 100 huesos |
 | Combo salvaje · Masacre | Encadena 7 y 10 golpes |
 | Desatado | Conecta 10 Furias |
-| Verdugo · Maestro verdugo | Haz una Ejecución, y luego con las 6 armas y sin arma |
+| Verdugo · Maestro verdugo | Haz una Ejecución, y luego con las 7 armas y sin arma |
 | Sin cabeza | Decapita a un rival |
 | Intocable | Gana una ronda sin recibir daño |
 | Muro | 5 paradas perfectas en un combate |
+| Desde las sombras | Asesta 15 puñaladas con Nyx |
 | Pincho moruno | Clava al rival en los pinchos de la Mazmorra |
 | A la parrilla | Haz que el rival se coma un chorro de fuego en la Fragua |
 | Campeón | Gana el Torneo |
@@ -122,7 +124,7 @@ El botón **Logros** del menú muestra tus récords (combates ganados, mejor com
 Todo se guarda en el navegador; *Borrar récords y logros* lo pone a cero.
 
 ## Torneo
-Elige **Torneo** en el menú: cuatro combates seguidos contra los otros luchadores, con armas al azar, en cada arena (Luna, Ocaso, Tormenta) y con dificultad creciente. El último es en la Mazmorra contra **la Sombra**, un reflejo oscuro de tu luchador con 190 de vida, Furia más rápida y la CPU en Difícil.
+Elige **Torneo** en el menú: cuatro combates seguidos: tres contra otros luchadores elegidos al azar, con armas al azar, en cada arena (Luna, Ocaso, Tormenta) y con dificultad creciente. El último es en la Mazmorra contra **la Sombra**, un reflejo oscuro de tu luchador con 190 de vida, Furia más rápida y la CPU en Difícil.
 - Antes de cada combate, una pantalla VS muestra al rival, su arma, la arena y tu progreso.
 - Si caes, puedes reintentar ese combate. Se guarda tu mejor marca y las veces que has sido campeón.
 
@@ -133,6 +135,7 @@ Elige **Torneo** en el menú: cuatro combates seguidos contra los otros luchador
 | Valka | Incansable: gasta un 20 % menos de aguante y lo recupera un 25 % más rápido |
 | Tigre | Ágil: corre un 10 % más y salta más alto |
 | Brakk | Coloso: 160 de vida y recibe un 7 % menos de daño, pero es un 6 % más lento |
+| Nyx | Sombra: su dash hacia atrás la hace intocable 0,34 s (en vez de 0,22) y, durante 0,8 s, su siguiente golpe es una **puñalada** con un 30 % más de daño |
 
 ## Ayudas en pantalla
 Con **Ayudas: Sí** (menú principal o pausa):
@@ -235,6 +238,7 @@ Cada arma tiene sus propias animaciones de ataque (la katana encadena un desenva
 | Martillo | Cargado al máximo hace temblar el suelo aunque falle |
 | Bate con clavos | Los golpes fuertes lanzan mucho más lejos |
 | Lanza | Estocada final de largo alcance y golpes ligeros que alejan al rival |
+| Dagas dobles | Una en cada mano (la segunda, con agarre invertido). Muy cortas pero las más rápidas: cada golpe que entra corta dos veces (+20 % de daño) y deja al rival sangrando |
 
 Animación: los golpes siguen su trayectoria tras impactar y rebotan si los bloquean. El rival reacciona según dónde le das (cabeza hacia atrás, se dobla por el torso, se le dobla la rodilla), flota agitado si sale despedido y se levanta apoyando la rodilla. Además, se flexiona al aterrizar, deja estelas de color según el arma y cada impacto lanza una estrella de choque que empuja y acerca la cámara.
 
@@ -248,6 +252,7 @@ Animación: los golpes siguen su trayectoria tras impactar y rebotan si los bloq
 | Martillo | Trituradora | Rodilla, mandíbula y costillas; lo aplasta contra el suelo, lo vuelve a machacar y se apoya el martillo en el hombro |
 | Bate con clavos | Jonrón | Le clava los clavos, los retuerce, desgarra al sacarlos, mandíbula, pierna y batazo que lo manda volando |
 | Lanza | Empalador | Lo empala, lo levanta y lo sacude en el aire mientras se desangra, lo estampa, se la arranca, se la vuelve a clavar en el suelo y la planta en vertical |
+| Dagas dobles | Tormenta de acero | Le clava la daga en el vientre, la retuerce y la arranca, seis cortes rapidísimos por brazos y piernas, se la hunde en el muslo hasta el mango y le abre el cuello de un tajo |
 | Sin arma | Paliza bruta | Dos rodillazos, patada a la pierna, patada a la cara y patadón final |
 
 Durante la Furia:
@@ -278,6 +283,7 @@ Si la Furia deja K.O. al rival en la ronda que decide el combate, empieza la **E
 | Martillo | Pulpa | Con el rival tumbado, le pisa el vientre, le hunde el cráneo de un mazazo (rayos X) y lo revienta con el segundo, abriendo un cráter en el suelo |
 | Bate con clavos | A la luna | Le da dos golpecitos en la cabeza («¿Últimas palabras?») y con un golpe de abajo arriba manda la cabeza volando hacia el cielo, entre dientes |
 | Lanza | Empalado vivo | Lo ensarta por el vientre, lo levanta por encima de la cabeza y clava la lanza en el suelo: el cuerpo resbala por el asta y queda empalado en vertical, con la punta asomando junto al cuello y la sangre bajando por la madera |
+| Dagas dobles | Mil agujeros | Lo sujeta del pelo y le clava la daga cuatro veces seguidas («¡Una!», «¡Dos!», «¡Tres!»…) entre chorros de sangre, y lo degüella |
 | Sin arma | Cuello roto | Lo coge del pelo con las dos manos, dos rodillazos en la cara (salen dientes), le parte el cuello (rayos X de las vértebras), lo suelta y le revienta la cabeza de un pisotón |
 
 ## Claves de juego
