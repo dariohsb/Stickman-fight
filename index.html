@@ -1879,7 +1879,9 @@ function drawReplay(){
 /* ---------- save the K.O. replay as a video: the recorded frames are replayed into an offscreen canvas and captured with MediaRecorder ---------- */
 const canRecVid=()=>!!(window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream);
 function vidType(){for(const t of['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4;codecs=avc1','video/mp4'])try{if(MediaRecorder.isTypeSupported(t))return t}catch(e){}return''}
-function saveReplay(){const R=G.lastRp,out=$('rpout'),btn=$('rpbtn');if(!R||!canRecVid()||G.rpBusy)return;G.rpBusy=true;btn.disabled=true;
+/* inside the Claude artifact viewer plain download links do nothing: save through its downloads capability when it is there */
+let DL=null,DLp=null;const getDL=()=>{if(!DLp){try{DLp=window.claude&&typeof window.claude.use==='function'?Promise.resolve(window.claude.use('downloads')).then(d=>DL=d,()=>null):null}catch(e){DLp=null}}return DLp};
+function saveReplay(){getDL();const R=G.lastRp,out=$('rpout'),btn=$('rpbtn');if(!R||!canRecVid()||G.rpBusy)return;G.rpBusy=true;btn.disabled=true;
   const c2=document.createElement('canvas');c2.width=1280;c2.height=720;const x2=c2.getContext('2d'),type=vidType();
   let rec;try{rec=new MediaRecorder(c2.captureStream(30),type?{mimeType:type,videoBitsPerSecond:6e6}:{})}catch(e){out.hidden=false;out.textContent='Este navegador no puede grabar vídeo.';G.rpBusy=false;btn.disabled=false;return}
   const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
@@ -1894,10 +1896,12 @@ function saveReplay(){const R=G.lastRp,out=$('rpout'),btn=$('rpbtn');if(!R||!can
   let total=0;const tot=.9+dur+1.6;
   rec.onstop=()=>{const blob=new Blob(chunks,{type:(type||'video/webm').split(';')[0]}),ext=blob.type.includes('mp4')?'mp4':'webm',url=URL.createObjectURL(blob),name=`huesos-rotos-repeticion.${ext}`;
     out.innerHTML='';const v=document.createElement('video');v.src=url;v.controls=true;v.loop=true;v.muted=true;v.playsInline=true;v.setAttribute('aria-label','Vídeo de la repetición');
-    const a=document.createElement('a');a.href=url;a.download=name;a.textContent='Descargar vídeo';const p=document.createElement('p');p.className='tip';p.append(a,' · Si no se descarga, haz clic derecho (o mantén pulsado) sobre el vídeo y elige «Guardar vídeo».');
+    const p=document.createElement('p');p.className='tip';let a=null;
+    if(DL){const sb=document.createElement('button');sb.className='go';sb.textContent='💾 Guardar vídeo';sb.addEventListener('click',()=>{DL.save({filename:name,data:blob}).then(()=>{sb.textContent='✔ Guardado';say('Vídeo guardado.')},e=>{const c=e&&e.code;if(c==='declined'||c==='rate_limited')return;sb.disabled=true;sb.textContent=c==='host_unavailable'?'Ábrelo en un navegador para guardarlo':'No se puede guardar aquí'})});p.append(sb)}
+    else{a=document.createElement('a');a.href=url;a.download=name;a.textContent='Descargar vídeo';p.append(a,' · Si no se descarga, haz clic derecho (o mantén pulsado) sobre el vídeo y elige «Guardar vídeo».')}
     out.append(v,p);
-    if(TOUCH&&navigator.canShare){try{const fl=new File([blob],name,{type:blob.type});if(navigator.canShare({files:[fl]})){const sb=document.createElement('button');sb.textContent='Compartir';sb.addEventListener('click',()=>navigator.share({files:[fl],title:'Huesos Rotos'}).catch(()=>{}));p.append(' ',sb)}}catch(e){}}
-    try{a.click()}catch(e){}v.play().catch(()=>{});G.rpBusy=false;btn.disabled=false;btn.textContent='🎬 Grabar otra vez';say('Vídeo listo.')};
+    if(!DL&&TOUCH&&navigator.canShare){try{const fl=new File([blob],name,{type:blob.type});if(navigator.canShare({files:[fl]})){const sb=document.createElement('button');sb.textContent='Compartir';sb.addEventListener('click',()=>navigator.share({files:[fl],title:'Huesos Rotos'}).catch(()=>{}));p.append(' ',sb)}}catch(e){}}
+    if(a)try{a.click()}catch(e){}v.play().catch(()=>{});G.rpBusy=false;btn.disabled=false;btn.textContent='🎬 Grabar otra vez';say('Vídeo listo.')};
   rec.start(250);draw();
   const iv=setInterval(()=>{const dt=1/30;pt+=dt;total+=dt;
     if(ph==='intro'&&pt>=.9){ph='play';pt=0}
