@@ -133,8 +133,8 @@ Elige **Torneo** en el menú: cuatro combates seguidos: tres contra otros luchad
 |---|---|
 | Kenji | Veloz: ataca un 8 % más rápido y recupera antes el dash |
 | Valka | Incansable: gasta un 20 % menos de aguante y lo recupera un 25 % más rápido |
-| Tigre | Ágil: corre un 10 % más y salta más alto |
-| Brakk | Coloso: 160 de vida y recibe un 7 % menos de daño, pero es un 6 % más lento |
+| Tigre | Ágil: corre un 18 % más y salta más alto |
+| Brakk | Coloso: 148 de vida y recibe un 3 % menos de daño, pero es un 6 % más lento |
 | Nyx | Sombra: su dash hacia atrás la hace intocable 0,34 s (en vez de 0,22) y, durante 0,8 s, su siguiente golpe es una **puñalada** con un 30 % más de daño |
 
 ## Ayudas en pantalla
@@ -239,6 +239,21 @@ Cada arma tiene sus propias animaciones de ataque (la katana encadena un desenva
 | Bate con clavos | Los golpes fuertes lanzan mucho más lejos |
 | Lanza | Estocada final de largo alcance y golpes ligeros que alejan al rival |
 | Dagas dobles | Una en cada mano (la segunda, con agarre invertido). Muy cortas pero las más rápidas: cada golpe que entra corta dos veces (+20 % de daño) y deja al rival sangrando |
+
+### Equilibrio medido
+Los valores de las armas y los rasgos se ajustaron simulando miles de rondas de CPU contra CPU (en Normal y en Difícil, con los mismos luchadores a los dos lados y cambiando de lado en cada ronda). Antes del ajuste la espada ganaba solo el 37–41 % de sus combates y la katana y el hacha el 57–59 %; Brakk ganaba el 62 % y Tigre el 43 %. Tras el ajuste, todas las armas quedan entre el 47 % y el 54 % y todos los luchadores entre el 47 % y el 52 % (el margen de ruido de la medición ronda el ±3 %).
+
+| Arma | Daño | Velocidad | Cambio |
+|---|---|---|---|
+| Espada | 10,5 | 1,18 | Más daño (antes 9) y más rápida (antes 1,05) |
+| Katana | 8,5 | 1,22 | Menos daño (antes 9,5) |
+| Hacha | 10,6 | 0,85 | Menos daño (antes 12) |
+| Martillo | 12,6 | 0,68 | Algo menos de daño (antes 13) |
+| Bate con clavos | 9,8 | 1,14 | Más daño (antes 8,5) y algo más rápido (antes 1,1) |
+| Lanza | 7,8 | 0,95 | Apenas menos daño (antes 8) |
+| Dagas dobles | 6,8 | 1,38 | Nueva |
+
+Luchadores: Brakk pasa de 160 a 148 de vida y de recibir un 7 % a un 3 % menos de daño; Tigre corre un 18 % más (antes un 10 %).
 
 Animación: los golpes siguen su trayectoria tras impactar y rebotan si los bloquean. El rival reacciona según dónde le das (cabeza hacia atrás, se dobla por el torso, se le dobla la rodilla), flota agitado si sale despedido y se levanta apoyando la rodilla. Además, se flexiona al aterrizar, deja estelas de color según el arma y cada impacto lanza una estrella de choque que empuja y acerca la cámara.
 

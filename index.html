@@ -329,13 +329,13 @@ const SFX={
 
 /* ---------- weapons ---------- */
 const WEAPONS=[
-  {id:'espada',name:'Espada',len:74,grip:12,dmg:10,spd:1.12,bone:.85,kind:'swing',two:false,blade:true,r:5,desc:'Equilibrada y rápida. Buena para empezar.',trait:'Rasgo: el tercer golpe es una estocada que atraviesa, y bloquea con más aplomo.'},
-  {id:'katana',name:'Katana',len:84,grip:22,dmg:8.8,spd:1.22,bone:.65,kind:'swing',two:true,blade:true,r:5,desc:'La más veloz. Corta mucho, rompe poco.',trait:'Rasgo: ventana de parada más amplia.'},
-  {id:'hacha',name:'Hacha',len:66,grip:20,dmg:11.2,spd:.85,bone:1.2,kind:'swing',two:true,blade:true,r:11,desc:'Golpes brutales y muy sangrientos.',trait:'Rasgo: los golpes fuertes dejan al rival sangrando.'},
-  {id:'martillo',name:'Martillo',len:76,grip:22,dmg:13,spd:.68,bone:1.7,kind:'swing',two:true,blade:false,r:14,desc:'Lento, pero tritura cualquier hueso.',trait:'Rasgo: cargado al máximo hace temblar el suelo aunque falle.'},
-  {id:'bate',name:'Bate con clavos',len:70,grip:14,dmg:9,spd:1.1,bone:1.3,kind:'swing',two:true,blade:false,r:7,desc:'Contundente y ágil. Ideal para fracturas.',trait:'Rasgo: los golpes fuertes lanzan mucho más lejos.'},
-  {id:'lanza',name:'Lanza',len:118,grip:40,dmg:8,spd:.95,bone:.75,kind:'thrust',two:true,blade:true,r:5,desc:'Máximo alcance: mantén al rival lejos.',trait:'Rasgo: estocada final de largo alcance y golpes que alejan.'},
-  {id:'dagas',name:'Dagas dobles',len:40,grip:10,dmg:6.5,spd:1.38,bone:.5,kind:'swing',two:false,blade:true,r:4,desc:'Dos dagas cortas: poco alcance, muchísima velocidad.',trait:'Rasgo: cada golpe que entra corta dos veces y deja al rival sangrando.'}
+  {id:'espada',name:'Espada',len:74,grip:12,dmg:10.5,spd:1.18,bone:.85,kind:'swing',two:false,blade:true,r:5,desc:'Equilibrada y rápida. Buena para empezar.',trait:'Rasgo: el tercer golpe es una estocada que atraviesa, y bloquea con más aplomo.'},
+  {id:'katana',name:'Katana',len:84,grip:22,dmg:8.5,spd:1.22,bone:.65,kind:'swing',two:true,blade:true,r:5,desc:'La más veloz. Corta mucho, rompe poco.',trait:'Rasgo: ventana de parada más amplia.'},
+  {id:'hacha',name:'Hacha',len:66,grip:20,dmg:10.6,spd:.85,bone:1.2,kind:'swing',two:true,blade:true,r:11,desc:'Golpes brutales y muy sangrientos.',trait:'Rasgo: los golpes fuertes dejan al rival sangrando.'},
+  {id:'martillo',name:'Martillo',len:76,grip:22,dmg:12.6,spd:.68,bone:1.7,kind:'swing',two:true,blade:false,r:14,desc:'Lento, pero tritura cualquier hueso.',trait:'Rasgo: cargado al máximo hace temblar el suelo aunque falle.'},
+  {id:'bate',name:'Bate con clavos',len:70,grip:14,dmg:9.8,spd:1.14,bone:1.3,kind:'swing',two:true,blade:false,r:7,desc:'Contundente y ágil. Ideal para fracturas.',trait:'Rasgo: los golpes fuertes lanzan mucho más lejos.'},
+  {id:'lanza',name:'Lanza',len:118,grip:40,dmg:7.8,spd:.95,bone:.75,kind:'thrust',two:true,blade:true,r:5,desc:'Máximo alcance: mantén al rival lejos.',trait:'Rasgo: estocada final de largo alcance y golpes que alejan.'},
+  {id:'dagas',name:'Dagas dobles',len:40,grip:10,dmg:6.8,spd:1.38,bone:.5,kind:'swing',two:false,blade:true,r:4,desc:'Dos dagas cortas: poco alcance, muchísima velocidad.',trait:'Rasgo: cada golpe que entra corta dos veces y deja al rival sangrando.'}
 ];
 const FIST={id:'pie',name:'Sin arma',len:0,grip:0,dmg:6,spd:1,bone:.9,kind:'kick',blade:false,r:7};
 
@@ -439,7 +439,7 @@ class Fighter{
     this.ci=ci??this.ci??this.i;this.look=makeLook(this.ci,this.i,this.su||0);
     Object.assign(this,{x,feetY:GROUND,vx:0,vy:0,face,ground:true,hp:140,maxHp:140,ghost:140,state:'idle',atk:null,hurtT:0,stunT:0,cd:0,ph:0,time:Math.random()*9,rag:null,w:{...w,nick:0,broken:false},armed:true,trail:[],flash:0,blood:0,dripT:0,prevH:null,ai:null,
       ambT:0,rage:0,combo:0,comboT:0,comboDmg:0,thrown:null,wb:false,jug:0,hiJ:false,wounds:[],ghosts:[],ghostT:0,special:false,spQ:null,tapD:0,tapT:-9,dashT:0,dashCd:0,dashDir:0,inv:0,blockT0:-9,airUsed:false,bstun:0,downT:0,launched:false,hr:null,landT:0,bleed:0,tl:.16,spl:[],sev:[],painT:0,teeth:0,toothPop:0,dizzy:0,po:Array(11).fill(0),pv:Array(11).fill(0),tum:null,st:100,stD:0,tiredPop:0,breathT:0,ripT:0,bfoot:0,stepS:0,pickT:0,stuck:null,cloth:null,bm:0,soak:{},held:0,heldKb:0});
-    this.boss=false;this.rageK=1;this.col=this.i?'#3ec7ff':'#ff4b3e';this.dark=this.i?'#1d6a8a':'#8f2a22';if(this.ci===3)this.hp=this.maxHp=this.ghost=160;
+    this.boss=false;this.rageK=1;this.col=this.i?'#3ec7ff':'#ff4b3e';this.dark=this.i?'#1d6a8a':'#8f2a22';if(this.ci===3)this.hp=this.maxHp=this.ghost=148;
     const b=hp=>({hp,max:hp,broken:false,seg:null,sign:1});
     this.bones={skull:b(90),ribs:b(110),armF:b(100),armB:b(100),legF:b(100),legB:b(100)};
     this.inp={};this.ed=ED();
@@ -454,9 +454,9 @@ class Fighter{
   spend(c){if(this.ci===1)c*=.8;this.st=Math.max(0,this.st-c);this.stD=.45;if(this.st<=0&&!this.tiredPop&&G.state==='fight'){this.tiredPop=1;pop('¡Agotado!',this.J.head.x,this.J.head.y-70,'#7fe0d6',30,1.4)}}
   zk(){const g=this.grip(),B=this.bones,lg=[B.legF.broken?0:zd(this,'legF'),B.legB.broken?0:zd(this,'legB')];
     return{arm:g?zK(zd(this,'arm'+g)):0,leg:zK(Math.max(...lg)),head:B.skull.broken?1:zK(zd(this,'skull')),torso:B.ribs.broken?1:zK(zd(this,'ribs'))}}
-  spd(){return (this.ci===2?1.1:this.ci===3?.94:1)*[1,.5,.2][this.legsBroken()]*(1-.3*this.zk().leg)*(1-.3*this.tk())}
+  spd(){return (this.ci===2?1.18:this.ci===3?.94:1)*[1,.5,.2][this.legsBroken()]*(1-.3*this.zk().leg)*(1-.3*this.tk())}
   atkMul(){return (!this.armed?1:this.grip()==='F'?1:.65)*(1-.25*this.zk().arm)}
-  dmgTaken(){return (this.ci===3?.93:1)*(this.boss?.9:1)*(this.bones.ribs.broken?1.3:1)*(this.bones.skull.broken?1.15:1)}
+  dmgTaken(){return (this.ci===3?.97:1)*(this.boss?.9:1)*(this.bones.ribs.broken?1.3:1)*(this.bones.skull.broken?1.15:1)}
   target(){
     const k=this.kind(),w=this.Wp,s=this.state,br=Math.sin(this.time*2.2);
     if(s==='down')return(this.downT>0&&this.downT<.32?RISE:DOWN).slice();
@@ -2075,7 +2075,7 @@ const CHARS=[
   {name:'Kenji',desc:'Ronin de mirada fría. Kimono de combate y coleta.',skin:'#e2ae80',hair:'#17171d',top:'team',arm:'cloth',pants:'#24252d',feet:'#3a2f28',belt:'#111318',style:'gi',trait:'Veloz: ataca un 8 % más rápido y recupera antes el dash.'},
   {name:'Valka',desc:'Guerrera del norte. Trenza rubia y brazales de cuero.',skin:'#f1caa6',hair:'#e8c35c',top:'team',arm:'skin',bracer:'#5c3c22',pants:'#454a57',feet:'#3c2a1d',belt:'#5c3c22',style:'vest',trait:'Incansable: gasta menos aguante y lo recupera antes.'},
   {name:'Tigre',desc:'Luchador enmascarado. Pura fibra y mallas.',skin:'#b5794f',hair:null,top:'skin',arm:'skin',pants:'team',feet:'teamd',belt:'#f4f1e6',style:'mask',trait:'Ágil: corre más y salta más alto.'},
-  {name:'Brakk',desc:'Bárbaro barbudo con pinturas de guerra.',skin:'#c9a07a',hair:'#4b2e1b',top:'skin',arm:'skin',bracer:'#3a2a1c',pants:'#3b3129',feet:'#5b4630',belt:'#3a2a1c',style:'barb',trait:'Coloso: 20 de vida más y aguanta mejor los golpes, pero es algo más lento.'},
+  {name:'Brakk',desc:'Bárbaro barbudo con pinturas de guerra.',skin:'#c9a07a',hair:'#4b2e1b',top:'skin',arm:'skin',bracer:'#3a2a1c',pants:'#3b3129',feet:'#5b4630',belt:'#3a2a1c',style:'barb',trait:'Coloso: 8 de vida más y aguanta mejor los golpes, pero es algo más lento.'},
   {name:'Nyx',desc:'Asesina encapuchada. Ataca desde las sombras.',skin:'#d9b59c',hair:'#2a2230',top:'team',arm:'cloth',pants:'#23232b',feet:'#2b2422',belt:'#3b2f40',bracer:'#2b2422',style:'hood',trait:'Sombra: su dash hacia atrás la hace intocable más tiempo y su siguiente golpe es una puñalada (+30 %).'}
 ];
 const SHC=new Map();
