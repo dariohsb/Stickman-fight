@@ -211,9 +211,19 @@ Cuando un golpe gana el combate, antes de la pantalla de resultados vuelve a ver
 
 - **Guardar en vídeo:** al acabar el combate, el botón *Guardar la repetición en vídeo* graba la repetición en un vídeo de 1280×720. Empieza con una cabecera, sigue con la cámara lenta y termina con el nombre del ganador. Tarda lo mismo que dura el vídeo (unos 8 segundos), con una barra de progreso. Al terminar se descarga (`huesos-rotos-repeticion.webm`, o `.mp4` en Safari) y se muestra debajo para verlo. Si el navegador bloquea la descarga, se puede guardar con clic derecho sobre el vídeo; en el móvil también se puede compartir. Si juegas dentro de Claude, la descarga no es automática: pulsa *Guardar vídeo* y confirma el guardado.
 
+## Música
+El juego compone su propia música en directo, sin archivos de audio:
+
+- **Menú:** un tema lento y oscuro con acordes largos, un arpegio punteado y tambores graves.
+- **Combate:** bombo, caja y bajo a 134 pulsaciones con acordes cortantes. Cuando a alguno de los dos le queda menos del 60 % de vida entran los platillos y el bajo se dobla; por debajo del 30 % se acelera un 10 % y aparece un arpegio agudo.
+- Se apaga en la pausa (queda amortiguada), se ensordece durante la Furia y la repetición, y al acabar el combate suena un remate: en mayor si ganas y descendente si pierdes.
+- Se activa o desactiva en **Ajustes › Música**; *Sonido: No* lo apaga todo.
+
+El sonido se prepara con tu primer toque o tecla en el menú, así el primer combate empieza sin tirones.
+
 ## Menús y accesibilidad
-- **Menú principal** ordenado de arriba abajo: modo de juego (1 jugador, 2 jugadores, Torneo, Supervivencia, Entrenamiento), las fichas enfrentadas de los dos luchadores (retrato, traje, arma, rasgos y estadísticas), los ajustes del combate (dificultad de la CPU o comportamiento del muñeco, y arena) y una barra fija abajo con **¡A pelear!**, *Cómo se juega*, *Controles*, *Logros* y *Ajustes*. Solo se muestran las opciones que sirven en cada modo (en Torneo y Supervivencia, la arena y la dificultad van por la escalera). La barra siempre queda a la vista, también en el móvil.
-- **Ajustes** en su propia ventana, desde el menú o la pausa: sangre, sonido, efectos (*Suaves* reduce temblores de cámara, destellos y vibración; se activa solo si el sistema pide menos movimiento), ayudas y repetición, cada uno con una frase que explica qué cambia. Se guardan al cerrar.
+- **Menú principal** ordenado de arriba abajo: modo de juego (1 jugador, 2 jugadores, Torneo, Supervivencia, Entrenamiento), las fichas enfrentadas de los dos luchadores (retrato, traje, arma, rasgos y estadísticas), los ajustes del combate (dificultad de la CPU o comportamiento del muñeco, y arena) y una barra fija abajo con **¡A pelear!**, *Cómo se juega*, *Controles*, *Logros* y *Ajustes*. Solo se muestran las opciones que sirven en cada modo (en Torneo y Supervivencia, la arena y la dificultad van por la escalera). La barra siempre queda a la vista, también en el móvil; con el móvil en vertical solo muestra *¡A pelear!* y **Más opciones**, que despliega el resto, para que las fichas de los luchadores se vean enteras.
+- **Ajustes** en su propia ventana, desde el menú o la pausa: sangre, sonido, música, efectos (*Suaves* reduce temblores de cámara, destellos y vibración; se activa solo si el sistema pide menos movimiento), ayudas y repetición, cada uno con una frase que explica qué cambia. Se guardan al cerrar.
 - **Pausa** en lista: Continuar, Reiniciar combate, Ajustes, Controles, Cómo se juega y Salir al menú (en Entrenamiento, también Llenar Furia y Siguiente reto).
 - **Cómo se juega** en pestañas: Controles (teclas, mando y tabla de movimientos), Combate, Modos y Arenas y extras. El combate se pausa solo si cambias de pestaña o minimizas la ventana.
 - Todo se maneja con teclado y mando: el foco empieza en el botón principal, se queda dentro de cada ventana, las flechas cambian de opción o de pestaña, y Esc (o **B** en el mando) cierra la ventana y vuelve a la anterior.

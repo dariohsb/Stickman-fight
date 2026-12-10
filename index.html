@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Huesos Rotos</title>
-<meta name="claude:search" content="Juego de pelea 1 contra 1 con cinco luchadores (Kenji, Valka, Tigre, Brakk y la asesina encapuchada Nyx) y armas cuerpo a cuerpo: espada, katana, hacha, martillo, bate con clavos, lanza y dagas dobles. Combos, dash, ataques aéreos, caída en picado, paradas y una Furia cinematográfica distinta para cada arma (empalar, desgarrar, aplastar, decapitar); los golpes fuertes rompen huesos con rayos X y cámara lenta, con chorros de sangre, amputaciones y salpicaduras en pantalla. Lanza el arma, desarma al rival, resbala en la sangre y destroza cajas, barriles y ánforas con luz y sombras dinámicas. Contra la CPU, a dos jugadores o en un torneo con jefe final, en cinco arenas: luna, ocaso, tormenta con lluvia, una mazmorra con paredes de pinchos y una fragua con chorros de fuego. Cada luchador tiene su técnica propia (Iai, carga, patada voladora, pisotón y paso sombrío) y su estilo cuando lo maneja la CPU. Modos entrenamiento y supervivencia, logros con trajes desbloqueables, mando y teclas configurables, y repeticiones que se guardan en vídeo. Jugable en móvil con cruceta táctil.">
+<meta name="claude:search" content="Juego de pelea 1 contra 1 con cinco luchadores (Kenji, Valka, Tigre, Brakk y la asesina encapuchada Nyx) y armas cuerpo a cuerpo: espada, katana, hacha, martillo, bate con clavos, lanza y dagas dobles. Combos, dash, ataques aéreos, caída en picado, paradas y una Furia cinematográfica distinta para cada arma (empalar, desgarrar, aplastar, decapitar); los golpes fuertes rompen huesos con rayos X y cámara lenta, con chorros de sangre, amputaciones y salpicaduras en pantalla. Lanza el arma, desarma al rival, resbala en la sangre y destroza cajas, barriles y ánforas con luz y sombras dinámicas. Contra la CPU, a dos jugadores o en un torneo con jefe final, en cinco arenas: luna, ocaso, tormenta con lluvia, una mazmorra con paredes de pinchos y una fragua con chorros de fuego. Cada luchador tiene su técnica propia (Iai, carga, patada voladora, pisotón y paso sombrío) y su estilo cuando lo maneja la CPU. Modos entrenamiento y supervivencia, logros con trajes desbloqueables, mando y teclas configurables, y repeticiones que se guardan en vídeo. Música propia que se acelera al final del combate. Jugable en móvil con cruceta táctil.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
@@ -165,6 +165,7 @@ body.touch .keysonly{display:none}
 .more{display:flex;flex-wrap:wrap;gap:.4em;justify-content:flex-end;flex:1 1 auto}
 .more button{padding:.4em .85em}
 .menu .keys{margin:0;font-size:.8em}
+.moreb{display:none}
 /* settings dialog */
 .odlg{width:min(94cqw,640px);text-align:left}
 .odlg h2,.pdlg h2{text-align:center}
@@ -191,7 +192,8 @@ body.touch .keysonly{display:none}
 @media (orientation:portrait){
   .modes{grid-template-columns:repeat(6,minmax(0,1fr))}.modes button{grid-column:span 2}.modes button:nth-child(n+4){grid-column:span 3}
   .modes button small{display:none}
-  .cta{flex-direction:column;align-items:stretch;gap:.4em}.cta .go{width:100%}
+  .cta{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:.4em}.cta .go{width:100%}
+  .moreb{display:block;min-height:34px;padding:.2em .8em;font-size:.85em}.more{display:none!important;grid-column:1/-1}.cta.open .more{display:grid!important}
   .cta .go{font-size:1.25em;padding:.2em 1em}
   .more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.3em}.more button{min-height:34px;padding:.2em .3em;font-size:.78em;line-height:1.15}
   .setup{gap:.4em}.setup .opt{flex-wrap:wrap;justify-content:center}
@@ -244,7 +246,8 @@ body.touch .keysonly{display:none}
   </div>
   <div class="cta">
     <button id="go" class="go">¡A pelear!</button>
-    <div class="more"><button id="hbtn" class="ghost" aria-haspopup="dialog">Cómo se juega</button><button id="kbtn" class="ghost" aria-haspopup="dialog">Controles</button><button id="abtn" class="ghost" aria-haspopup="dialog">Logros</button><button id="obtn" class="ghost" aria-haspopup="dialog">Ajustes</button><button id="fs" class="touchonly ghost">Pantalla completa</button></div>
+    <button id="moreb" class="ghost moreb" aria-expanded="false" aria-controls="morel">Más opciones</button>
+    <div class="more" id="morel"><button id="hbtn" class="ghost" aria-haspopup="dialog">Cómo se juega</button><button id="kbtn" class="ghost" aria-haspopup="dialog">Controles</button><button id="abtn" class="ghost" aria-haspopup="dialog">Logros</button><button id="obtn" class="ghost" aria-haspopup="dialog">Ajustes</button><button id="fs" class="touchonly ghost">Pantalla completa</button></div>
   </div>
   <p class="keys keysonly" id="keyline"></p>
 </div></div>
@@ -252,7 +255,8 @@ body.touch .keysonly{display:none}
 <div class="ov" id="opts" role="dialog" aria-modal="true" aria-labelledby="otl" hidden><div class="card dlg odlg"><h2 id="otl">Ajustes</h2>
   <div class="olist">
     <div class="orow"><div class="otx"><b id="lbg">Sangre</b><small>Extrema: más chorros, charcos y salpicaduras en pantalla.</small></div><div class="seg" id="gores" role="radiogroup" aria-labelledby="lbg"><button role="radio" data-g="0">Normal</button><button role="radio" data-g="1">Extrema</button></div></div>
-    <div class="orow"><div class="otx"><b id="lbs">Sonido</b><small>Golpes, crujidos, gritos y ambiente.</small></div><div class="seg snd" role="radiogroup" aria-labelledby="lbs"><button role="radio" data-s="1">Sí</button><button role="radio" data-s="0">No</button></div></div>
+    <div class="orow"><div class="otx"><b id="lbs">Sonido</b><small>Todo el sonido: golpes, crujidos, gritos, ambiente y música.</small></div><div class="seg snd" role="radiogroup" aria-labelledby="lbs"><button role="radio" data-s="1">Sí</button><button role="radio" data-s="0">No</button></div></div>
+    <div class="orow"><div class="otx"><b id="lbmu">Música</b><small>Tema de menú y de combate; se acelera cuando a alguien le queda poca vida.</small></div><div class="seg mus" role="radiogroup" aria-labelledby="lbmu"><button role="radio" data-m="1">Sí</button><button role="radio" data-m="0">No</button></div></div>
     <div class="orow"><div class="otx"><b id="lbf">Efectos</b><small>Suaves: menos temblor de cámara y menos destellos.</small></div><div class="seg sft" role="radiogroup" aria-labelledby="lbf"><button role="radio" data-f="0">Intensos</button><button role="radio" data-f="1">Suaves</button></div></div>
     <div class="orow"><div class="otx"><b id="lbh">Ayudas</b><small>Anillo que avisa cuándo parar y medidor de lo que la CPU te ha leído.</small></div><div class="seg aid" role="radiogroup" aria-labelledby="lbh"><button role="radio" data-h="1">Sí</button><button role="radio" data-h="0">No</button></div></div>
     <div class="orow"><div class="otx"><b id="lbr">Repetición</b><small>Repite a cámara lenta el golpe que gana el combate.</small></div><div class="seg rpl" role="radiogroup" aria-labelledby="lbr"><button role="radio" data-r="1">Sí</button><button role="radio" data-r="0">No</button></div></div>
@@ -331,7 +335,7 @@ body.touch .keysonly{display:none}
       <h3>Objetos</h3>
       <p>Cada arena tiene cajas, barriles o ánforas: lanza al rival contra ellos, golpéalos con un ataque fuerte o tírales el arma para hacerlos pedazos.</p>
       <h3>Ajustes</h3>
-      <p>En <b>Ajustes</b>, desde el menú o la pausa, eliges la sangre, el sonido, la intensidad de los efectos, las ayudas y la repetición.</p>
+      <p>En <b>Ajustes</b>, desde el menú o la pausa, eliges la sangre, el sonido, la música, la intensidad de los efectos, las ayudas y la repetición.</p>
     </div>
   </div></section>
 </div></div>
@@ -390,6 +394,8 @@ const ro=new ResizeObserver(resize);ro.observe(cv);
 let AC,MG,NB;
 function initAudio(){try{if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();const cp=AC.createDynamicsCompressor();MG=AC.createGain();MG.gain.value=.55;MG.connect(cp);cp.connect(AC.destination);NB=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}if(AC.state==='suspended')AC.resume()}catch(e){AC=null}}
 const quiet=()=>!AC||G.state==='menu'||G.mute;
+/* start audio on the first tap or key in the menus, so the first fight does not stall creating it */
+const warmA=()=>{initAudio();if(AC){removeEventListener('pointerdown',warmA,true);removeEventListener('keydown',warmA,true)}};addEventListener('pointerdown',warmA,true);addEventListener('keydown',warmA,true);
 function nz(dur,type,f0,f1,g,dl=0,q=1){if(quiet())return;const t=AC.currentTime+dl,s=AC.createBufferSource();s.buffer=NB;s.loop=true;const fl=AC.createBiquadFilter();fl.type=type;fl.Q.value=q;fl.frequency.setValueAtTime(f0,t);if(f1)fl.frequency.exponentialRampToValueAtTime(f1,t+dur);const gn=AC.createGain();gn.gain.setValueAtTime(g,t);gn.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(fl);fl.connect(gn);gn.connect(MG);s.start(t,Math.random());s.stop(t+dur+.05)}
 function tn(dur,type,f0,f1,g,dl=0){if(quiet())return;const t=AC.currentTime+dl,o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+dur);const gn=AC.createGain();gn.gain.setValueAtTime(g,t);gn.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(gn);gn.connect(MG);o.start(t);o.stop(t+dur+.05)}
 const SFX={
@@ -427,6 +433,52 @@ const SFX={
   step:m=>{if(m==='blood'){nz(.09,'bandpass',700,300,.16,0,2);tn(.05,'sine',110,60,.08)}else if(m==='wet')nz(.08,'bandpass',2000,900,.09,0,1.3);else if(m==='stone'){nz(.04,'bandpass',1800,900,.07,0,3);tn(.04,'sine',140,80,.06)}else nz(.05,'lowpass',800,200,.07)},
   thunder:()=>{nz(2.4,'lowpass',320,40,.9,.35);nz(.5,'lowpass',1400,120,.5,.3)}
 };
+
+/* ---------- music: made live by the game, a dark menu theme and a fight theme that speeds up when someone is nearly dead ---------- */
+const MUS={g:null,lp:null,track:null,want:null,t:0,step:0,bar:0,tick:null,lvl:0,vol:.28};
+const NOTE=n=>440*Math.pow(2,(n-69)/12);
+function musNodes(){if(MUS.g||!AC)return;MUS.lp=AC.createBiquadFilter();MUS.lp.type='lowpass';MUS.lp.frequency.value=16000;MUS.lp.Q.value=.7;MUS.g=AC.createGain();MUS.g.gain.value=0;MUS.lp.connect(MUS.g);MUS.g.connect(MG)}
+const mEnv=(gn,t,a,v,d)=>{gn.gain.setValueAtTime(.0001,t);gn.gain.linearRampToValueAtTime(v,t+a);gn.gain.exponentialRampToValueAtTime(.0001,t+a+d)};
+function mOsc(t,type,f,a,d,v,f2,det){const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+a+d*.6);if(det)o.detune.value=det;mEnv(gn,t,a,v,d);o.connect(gn);gn.connect(MUS.lp);o.start(t);o.stop(t+a+d+.05);return o}
+function mNoise(t,type,f,q,d,v){const s=AC.createBufferSource(),fl=AC.createBiquadFilter(),gn=AC.createGain();s.buffer=NB;fl.type=type;fl.frequency.value=f;fl.Q.value=q;mEnv(gn,t,.002,v,d);s.connect(fl);fl.connect(gn);gn.connect(MUS.lp);s.start(t,Math.random()*1.5);s.stop(t+d+.05)}
+const MI={
+  kick:(t,v)=>{mOsc(t,'sine',140,.002,.22,v,42)},
+  snare:(t,v)=>{mNoise(t,'bandpass',1900,.8,.16,v*.8);mOsc(t,'triangle',210,.002,.09,v*.35,120)},
+  hat:(t,v)=>mNoise(t,'highpass',7500,.7,.035,v*.35),
+  taiko:(t,v)=>{mOsc(t,'sine',90,.004,.5,v,48);mNoise(t,'lowpass',420,.7,.18,v*.5)},
+  bass:(t,n,d,v)=>{const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(900,t);lp.frequency.exponentialRampToValueAtTime(220,t+d);const o=AC.createOscillator(),gn=AC.createGain();o.type='sawtooth';o.frequency.value=NOTE(n);mEnv(gn,t,.005,v,d);o.connect(lp);lp.connect(gn);gn.connect(MUS.lp);o.start(t);o.stop(t+d+.05)},
+  pluck:(t,n,d,v)=>{mOsc(t,'triangle',NOTE(n),.003,d,v);mOsc(t,'square',NOTE(n),.003,d*.4,v*.18)},
+  pad:(t,ns,d,v)=>{for(const n of ns)for(const dt of[-7,7])mOsc(t,'sawtooth',NOTE(n),d*.35,d*.75,v*.09,0,dt)},
+  stab:(t,ns,v)=>{for(const n of ns)mOsc(t,'sawtooth',NOTE(n),.004,.16,v*.12)}
+};
+/* bars of 16 steps; roots in MIDI notes, A minor with a phrygian bite */
+const TRACKS={
+  menu:{bpm:74,bars:[[45,[57,60,64]],[41,[53,57,60]],[38,[50,53,57]],[40,[52,56,59]]],
+    play(t,s,b,dt,L){const[r,ch]=b;if(s===0){MI.pad(t,ch,dt*16,.9);MI.taiko(t,.5);MI.bass(t,r-12,dt*14,.12)}
+      if(s===10)MI.taiko(t,.3);
+      if(s%2===0){const arp=[0,1,2,1,2,0,1,2][s/2];if(s!==0&&Math.random()<.8)MI.pluck(t,ch[arp]+12,dt*3,.09)}}},
+  fight:{bpm:134,bars:[[45,[57,60,64]],[45,[57,60,64]],[41,[53,57,60]],[43,[55,59,62]],[45,[57,60,64]],[46,[58,62,65]],[41,[53,57,60]],[40,[52,56,59]]],
+    play(t,s,b,dt,L){const[r,ch]=b;
+      if(s===0||s===8||s===10||(L>0&&s===14))MI.kick(t,.75);
+      if(s===4||s===12)MI.snare(t,.55);
+      if(L>0?true:s%2===0)MI.hat(t,s%4===2?.5:.3);
+      const bl=[0,0,12,0,0,7,0,12,0,0,12,0,3,0,7,10][s];if(s%2===0||L>0)MI.bass(t,r-12+bl,dt*1.6,.16);
+      if(s===0||s===6||s===12)MI.stab(t,ch,s===0?.9:.6);
+      if(L>1&&s%2===1)MI.pluck(t,ch[(s>>1)%3]+24,dt*1.5,.07)}}
+};
+function musWant(){if(!AC||G.mute||!G.mus||document.hidden)return null;const st=G.state;if(st==='intro'||st==='fight'||st==='ko'||st==='replay')return'fight';return'menu'}
+function musTick(){if(!AC||AC.state!=='running')return;musNodes();const want=musWant(),now=AC.currentTime;
+  let vol=want?MUS.vol:0,cut=16000;if(G.paused){vol*=.5;cut=700}else if(G.cine){vol*=.75;cut=1100}else if(G.state==='replay'){vol*=.6;cut=1600}else if(want==='menu'&&G.state==='over'){vol*=.8}
+  MUS.g.gain.setTargetAtTime(vol,now,.25);MUS.lp.frequency.setTargetAtTime(cut,now,.12);
+  if(!want){MUS.track=null;return}
+  if(want!==MUS.track){if(!MUS.track||MUS.step%4===0||MUS.t<now){MUS.track=want;MUS.step=0;MUS.bar=0;MUS.t=Math.max(now+.05,MUS.t)}}
+  const T=TRACKS[MUS.track];
+  const lo=(G.state==='fight'||G.state==='ko')?Math.min(F[0].hp/(F[0].maxHp||140),F[1].hp/(F[1].maxHp||140)):1;MUS.lvl=MUS.track==='fight'?(lo<.3?2:lo<.6?1:0):0;
+  const dt=60/(T.bpm*(MUS.lvl===2?1.1:1))/4;if(MUS.t<now-.2)MUS.t=now+.05;
+  while(MUS.t<now+.25){if(want!==MUS.track&&MUS.step%4===0){MUS.track=want;MUS.step=0;MUS.bar=0;break}T.play(MUS.t,MUS.step,T.bars[MUS.bar%T.bars.length],dt,MUS.lvl);MUS.t+=dt;MUS.step=(MUS.step+1)%16;if(MUS.step===0)MUS.bar++}}
+function musSting(win){if(!AC||G.mute||!G.mus)return;musNodes();const t=AC.currentTime+.05;MUS.t=t+2.2;MUS.step=0;MUS.bar=0;
+  const ns=win?[57,60,64,69]:[57,56,52,45];ns.forEach((n,i)=>MI.pluck(t+i*.13,n+12,.5,.12));MI.pad(t+.5,win?[57,61,64]:[45,48,52],1.6,1);MI.taiko(t+.52,.6)}
+setInterval(musTick,60);
 
 /* ---------- weapons ---------- */
 const WEAPONS=[
@@ -2182,7 +2234,7 @@ function endRound(){
   if(G.train){F[0].__hp=F[1].__hp=null;startRound();return}
   if(G.wins[0]>=2||G.wins[1]>=2){
     if(canReplay()){startReplay();return}
-    G.state='over';const w=G.wins[0]>=2?0:1;
+    G.state='over';const w=G.wins[0]>=2?0:1;musSting(G.mode===2||w===0);
     if(G.mode===1&&!G.train){ST.matches++;if(w===0){ST.wins++;ST.wd[G.diff]++}achCheck()}
     $('wtxt').textContent=w===0?'¡Gana el Jugador 1!':G.mode===1?'Gana la CPU':'¡Gana el Jugador 2!';
     $('wtxt').style.color=w?'#3ec7ff':'#ff4b3e';
@@ -2777,7 +2829,7 @@ function tourEnd(w){const T=G.T;if(T.surv)return survEnd(w);T.bones+=G.breaks[0]
   const nx=T.ladder[Math.min(T.step,T.ladder.length-1)];card(T.done?'Récord':w===0?'Siguiente':'Rival',T.done?`Campeón ${r.champ} ${r.champ===1?'vez':'veces'}`:`${nx.boss?'Sombra':CHARS[nx.ci].name} · ${WEAPONS[nx.w].name}`,T.done?'Has vencido a tu propia sombra':`${ARN[nx.arena]} · ${nx.boss?'jefe final':DFN[nx.diff]}`,T.done?'#ffd23f':nx.boss?'#a070ff':'#3ec7ff');
   $('again').textContent=T.done?'Nuevo torneo':w===0?'Siguiente combate':'Reintentar';$('tomenu').textContent='Salir del torneo'}
 function endTour(){if(!G.tour)return;const k=G.T.keep;G.tour=false;G.sel[1]=k.sel1;G.chr[1]=k.chr1;G.T=null;setArena(k.arena);setDiff(k.diff);renderPick(1);renderLadder()}
-const save=()=>{if(G.tour)return;try{localStorage.setItem('huesos-rotos',JSON.stringify({sel:G.sel,chr:G.chr,mode:G.modeSel,diff:G.diff,arena:G.arena,gore:G.gore,mute:G.mute,soft:G.soft,rpl:G.rpl,dummy:G.dummy,aid:G.aid,suit:G.suit}))}catch(e){}};
+const save=()=>{if(G.tour)return;try{localStorage.setItem('huesos-rotos',JSON.stringify({sel:G.sel,chr:G.chr,mode:G.modeSel,diff:G.diff,arena:G.arena,gore:G.gore,mute:G.mute,mus:G.mus,soft:G.soft,rpl:G.rpl,dummy:G.dummy,aid:G.aid,suit:G.suit}))}catch(e){}};
 /* radio groups: roving focus, arrows move and select */
 const group=(sel,attr,key,cb)=>{const gs=[...document.querySelectorAll(sel)];const set=v=>{G[key]=v;for(const g of gs)for(const o of g.querySelectorAll('button')){const on=+o.dataset[attr]===v;o.setAttribute('aria-checked',on);o.tabIndex=on?0:-1;o.classList.toggle('on',on)}cb&&cb()};
   for(const g of gs){const bs=[...g.querySelectorAll('button')];bs.forEach((b,k)=>{b.addEventListener('click',()=>{set(+b.dataset[attr]);save()});
@@ -2789,6 +2841,7 @@ const setDummy=group('#dums','u','dummy');
 const setArena=group('#arenas','a','arena');
 const setGore=group('#gores','g','gore');
 const setMute=group('.snd','s','snd',()=>{G.mute=!G.snd});
+const setMus=group('.mus','m','mus');
 const setSoft=group('.sft','f','soft',()=>{RM=RM0||!!G.soft});
 const setRpl=group('.rpl','r','rpl');
 const setAid=group('.aid','h','aid');
@@ -2796,8 +2849,8 @@ const sayPick=(p,what)=>{const w=WEAPONS[G.sel[p]],c=CHARS[G.chr[p]];say(what===
 for(const b of document.querySelectorAll('.suit'))b.addEventListener('click',()=>{const p=+b.dataset.p;let n=G.suit[p];for(let k=0;k<SUITS.length;k++){n=(n+1)%SUITS.length;if(suitOK(n))break}G.suit[p]=n;renderChar(p);save();say(`${pname(p)}: traje ${SUITS[n].n}.`);b.focus()});
 for(const b of document.querySelectorAll('.carr'))b.addEventListener('click',()=>{const p=+b.dataset.p;G.chr[p]=(G.chr[p]+ +b.dataset.d+CHARS.length)%CHARS.length;renderChar(p);save();sayPick(p,'c')});
 for(const b of document.querySelectorAll('.arr'))b.addEventListener('click',()=>{const p=+b.dataset.p;G.sel[p]=(G.sel[p]+ +b.dataset.d+WEAPONS.length)%WEAPONS.length;renderPick(p);save();sayPick(p,'w')});
-setMode(1);setDummy(0);setDiff(1);setArena(0);setGore(1);setMute(1);setSoft(RM0?1:0);setRpl(1);setAid(1);
-try{const s=JSON.parse(localStorage.getItem('huesos-rotos')||'null');if(s){if(Array.isArray(s.sel))G.sel=s.sel.map(v=>clamp(v|0,0,WEAPONS.length-1));if(Array.isArray(s.chr))G.chr=s.chr.map(v=>clamp(v|0,0,CHARS.length-1));setMode([2,3,4,5].includes(s.mode)?s.mode:1);if('dummy'in s)setDummy(clamp(s.dummy|0,0,3));setDiff(clamp(s.diff|0,0,2));setArena(clamp(s.arena|0,0,4));setGore(s.gore?1:0);if('mute'in s)setMute(s.mute?0:1);if('soft'in s)setSoft(s.soft?1:0);if('rpl'in s)setRpl(s.rpl?1:0);if('aid'in s)setAid(s.aid?1:0);if(Array.isArray(s.suit))G.suit=s.suit.slice(0,2).map(v=>clamp(v|0,0,SUITS.length-1))}}catch(e){}
+setMode(1);setDummy(0);setDiff(1);setArena(0);setGore(1);setMute(1);setMus(1);setSoft(RM0?1:0);setRpl(1);setAid(1);
+try{const s=JSON.parse(localStorage.getItem('huesos-rotos')||'null');if(s){if(Array.isArray(s.sel))G.sel=s.sel.map(v=>clamp(v|0,0,WEAPONS.length-1));if(Array.isArray(s.chr))G.chr=s.chr.map(v=>clamp(v|0,0,CHARS.length-1));setMode([2,3,4,5].includes(s.mode)?s.mode:1);if('dummy'in s)setDummy(clamp(s.dummy|0,0,3));setDiff(clamp(s.diff|0,0,2));setArena(clamp(s.arena|0,0,4));setGore(s.gore?1:0);if('mute'in s)setMute(s.mute?0:1);if('mus'in s)setMus(s.mus?1:0);if('soft'in s)setSoft(s.soft?1:0);if('rpl'in s)setRpl(s.rpl?1:0);if('aid'in s)setAid(s.aid?1:0);if(Array.isArray(s.suit))G.suit=s.suit.slice(0,2).map(v=>clamp(v|0,0,SUITS.length-1))}}catch(e){}
 const fsOK=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
 const goFull=()=>{const el=document.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;if(!fsOK||!rq||document.fullscreenElement||document.webkitFullscreenElement)return;try{const p=rq.call(el,{navigationUI:'hide'});if(p&&p.then)p.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}catch(e){}};
 if(!fsOK)$('fs').remove();else $('fs').addEventListener('click',goFull);
@@ -2812,7 +2865,7 @@ $('tfury').addEventListener('click',()=>{F[0].rage=100;togglePause()});
 $('tnext').addEventListener('click',()=>{trainNext();togglePause()});
 $('quit').addEventListener('click',()=>{G.paused=false;endTour();G.state='menu';show('menu');startDemo()});
 $('restart').addEventListener('click',()=>{G.paused=false;initAudio();show(null);if(G.train)startRound();else startMatch()});
-$('hbtn').addEventListener('click',openHelp);$('kbtn').addEventListener('click',openKeys);$('abtn').addEventListener('click',()=>{renderAch();lastFocus=document.activeElement;show('ach');$('ach').scrollTop=0;setTimeout(()=>$('aclose').focus(),30)});$('aclose').addEventListener('click',()=>{show('menu');redrawPicks();setTimeout(()=>$('abtn').focus(),30)});$('ach').addEventListener('click',e=>{if(e.target===$('ach'))$('aclose').click()});$('areset').addEventListener('click',()=>{if(!confirm('¿Borrar todos tus récords, logros y trajes desbloqueados?'))return;ST=ST0();stSave();G.suit=[0,0];save();renderAch();redrawPicks();say('Récords borrados.')});$('pkeys').addEventListener('click',openKeys);$('kclose').addEventListener('click',closeKeys);$('kreset').addEventListener('click',()=>{resetKeys();refreshKeys();$('khint').textContent='Teclas restauradas.';say('Teclas restauradas.')});$('phelp').addEventListener('click',openHelp);$('obtn').addEventListener('click',openOpts);$('popts').addEventListener('click',openOpts);$('oclose').addEventListener('click',closeOpts);$('opts').addEventListener('click',e=>{if(e.target===$('opts'))closeOpts()});$('hclose').addEventListener('click',closeHelp);
+$('hbtn').addEventListener('click',openHelp);$('kbtn').addEventListener('click',openKeys);$('abtn').addEventListener('click',()=>{renderAch();lastFocus=document.activeElement;show('ach');$('ach').scrollTop=0;setTimeout(()=>$('aclose').focus(),30)});$('aclose').addEventListener('click',()=>{show('menu');redrawPicks();setTimeout(()=>$('abtn').focus(),30)});$('ach').addEventListener('click',e=>{if(e.target===$('ach'))$('aclose').click()});$('areset').addEventListener('click',()=>{if(!confirm('¿Borrar todos tus récords, logros y trajes desbloqueados?'))return;ST=ST0();stSave();G.suit=[0,0];save();renderAch();redrawPicks();say('Récords borrados.')});$('pkeys').addEventListener('click',openKeys);$('kclose').addEventListener('click',closeKeys);$('kreset').addEventListener('click',()=>{resetKeys();refreshKeys();$('khint').textContent='Teclas restauradas.';say('Teclas restauradas.')});$('phelp').addEventListener('click',openHelp);$('obtn').addEventListener('click',openOpts);$('moreb').addEventListener('click',()=>{const c=document.querySelector('.cta'),o=!c.classList.contains('open');c.classList.toggle('open',o);$('moreb').setAttribute('aria-expanded',o);$('moreb').textContent=o?'Menos':'Más opciones';if(o)setTimeout(()=>$('hbtn').focus(),20)});$('popts').addEventListener('click',openOpts);$('oclose').addEventListener('click',closeOpts);$('opts').addEventListener('click',e=>{if(e.target===$('opts'))closeOpts()});$('hclose').addEventListener('click',closeHelp);
 $('help').addEventListener('click',e=>{if(e.target===$('help'))closeHelp()});
 $('pbtn').addEventListener('click',()=>{if(G.state!=='menu'&&G.state!=='over')togglePause()});
 const redrawPicks=()=>{renderPick(0);renderPick(1)};
