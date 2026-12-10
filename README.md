@@ -125,7 +125,7 @@ El botón **Logros** del menú muestra tus récords (combates ganados, mejor com
 Todo se guarda en el navegador; *Borrar récords y logros* lo pone a cero.
 
 ## Torneo
-Elige **Torneo** en el menú: cuatro combates seguidos: tres contra otros luchadores elegidos al azar, con armas al azar, en cada arena (Luna, Ocaso, Tormenta) y con dificultad creciente. El último es en la Mazmorra contra **la Sombra**, un reflejo oscuro de tu luchador con 190 de vida, Furia más rápida y la CPU en Difícil.
+Elige **Torneo** en el menú: cuatro combates seguidos: tres contra otros luchadores elegidos al azar, con armas al azar, en cada arena (Luna, Ocaso, Tormenta) y con dificultad creciente. El último es en la Mazmorra contra **la Sombra**, un reflejo oscuro de tu luchador con 190 de vida y Furia más rápida. Piensa con una IA propia: reacciona y castiga más que en Normal pero menos que en Difícil, y te lee como mucho al 60 %. En las simulaciones gana el 54 % de los combates contra la CPU en Difícil (antes, el 70 %).
 - Antes de cada combate, una pantalla VS muestra al rival, su arma, la arena y tu progreso.
 - Si caes, puedes reintentar ese combate. Se guarda tu mejor marca y las veces que has sido campeón.
 
@@ -144,7 +144,7 @@ Elige **Supervivencia** en el menú: rivales al azar, uno tras otro, a una sola 
 | Valka | Incansable: gasta un 20 % menos de aguante y lo recupera un 25 % más rápido |
 | Tigre | Ágil: corre un 18 % más y salta más alto |
 | Brakk | Coloso: 148 de vida y recibe un 3 % menos de daño, pero es un 6 % más lento |
-| Nyx | Sombra: su dash hacia atrás la hace intocable 0,34 s (en vez de 0,22) y, durante 0,8 s, su siguiente golpe es una **puñalada** con un 30 % más de daño |
+| Nyx | Sombra: su dash gasta la mitad de aguante (7 en vez de 14) y, tras un dash hacia atrás, durante 1 s su siguiente golpe es una **puñalada** con un 30 % más de daño |
 
 ## Ayudas en pantalla
 Con **Ayudas: Sí** (menú principal o pausa):
@@ -153,6 +153,17 @@ Con **Ayudas: Sí** (menú principal o pausa):
 
 ## La CPU aprende
 En Normal y Difícil, la CPU recuerda tus últimos ataques. Si repites siempre el mismo tipo de golpe, se anticipa: reacciona antes, se cubre de antemano, para más y usa más el contraataque. Cuando te para un golpe que ha aprendido, aparece **Te ha leído**. Varía tus ataques para sorprenderla. En Normal aprende la mitad de rápido que en Difícil.
+
+**Qué pasa cuando te tiene calado:**
+- **Memoria:** recuerda tus últimos 14 ataques. Los golpes parecidos cuentan juntos (los tres golpes del combo ligero son «el mismo ataque»; los bajos y los cargados van aparte).
+- **Lectura:** empieza a leerte cuando un tipo de ataque supera el 20 % de esos 14, y llega al máximo cuando supera el 70 %. Ese máximo es del 100 % en Difícil, del 60 % con la Sombra y del 50 % en Normal (en Fácil no aprende).
+- **Qué gana con esa lectura** (con lectura total, en Difícil):
+  - Reacciona hasta un 30 % más rápido cuando vuelves a usar ese ataque.
+  - Lo bloquea mucho más: del 45 % al 75 % de las veces en Difícil (en Normal, del 28 % al 43 %).
+  - Más a menudo se aparta y contraataca con un golpe fuerte en vez de solo bloquear.
+  - Si estás cerca y no atacas, puede cubrirse de antemano esperando ese golpe.
+- **El medidor:** *Te está leyendo* aparece cuando su lectura pasa del 15 %. *Te tiene calado* sale cuando su lectura pasa del 44 %. En Normal solo llega a calarte si repites casi siempre lo mismo.
+- **Cómo librarte:** cambia de ataque. Con 5 o 6 golpes distintos la lectura baja y el medidor se vacía.
 
 **Cómo bloquea:** decide una sola vez por ataque si lo para o no, así que un golpe que no ha leído suele entrar. En Fácil reacciona tarde y casi nunca hace paradas perfectas; en Normal reacciona algo más rápido y para con menos acierto que antes; en Difícil es la más rápida, pero también falla bloqueos y paradas.
 
@@ -217,7 +228,7 @@ Las estocadas de la lanza, el tercer golpe y la embestida de la espada y la embe
 | Golpe alto | D + mantén G (hacia el rival) | → + mantén L | Golpe fuerte dirigido a la cabeza |
 | Barrido bajo | S + G | ↓ + L | A las piernas; no se bloquea |
 | Patada baja | S + F | ↓ + K | Zancadilla; no se bloquea |
-| Dash | A A · D D | ← ← · → → | Hacia atrás esquiva golpes |
+| Dash | A A · D D | ← ← · → → | Hacia atrás te aparta rápido de un golpe (no te hace invulnerable: si el golpe ya te alcanza, entra) |
 | Embestida | F o G durante el dash | K o L durante el dash | Estocada a toda velocidad |
 | Ataque aéreo | F en el aire | K en el aire | |
 | Caída en picado | G en el aire | L en el aire | Onda expansiva al caer |
@@ -315,7 +326,7 @@ Si la Furia deja K.O. al rival en la ronda que decide el combate, empieza la **E
 - Bloquear corta el combo del rival y lo deja más tiempo vulnerable: es tu turno de contraatacar.
 - Un golpe fuerte fallado tiene más recuperación y se puede castigar.
 - Tras un golpe que conecta puedes cancelar con dash.
-- Los lanzamientos y la zancadilla derriban; al levantarte eres invulnerable un instante.
+- Los lanzamientos y la zancadilla derriban; al levantarte eres invulnerable un instante. Resbalar en la sangre no protege: en el suelo te pueden rematar.
 - Los ataques imbloqueables se avisan con un anillo rojo y un "!".
 - Toque corto de salto = salto bajo.
 - El daño de un combo disminuye con cada golpe.
