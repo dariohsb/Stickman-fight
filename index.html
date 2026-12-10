@@ -286,7 +286,7 @@ body.touch .keysonly{display:none}
       <p>Bloquear corta el combo del rival y lo deja vendido. Bloquea justo cuando llega el golpe para <b>parar</b>: recuperas aguante y tu réplica pega más rápido y más fuerte. Parar un golpe fuerte puede <b>desarmar</b>. Los ataques con anillo rojo no se bloquean: salta o apártate. El dash no te hace invulnerable.</p>
       <p>Con <b>Ayudas</b> activadas, un anillo sobre tu cabeza se cierra hasta el impacto: bloquea cuando se vuelva dorado (<b>¡Para!</b>).</p>
       <h3>Armas</h3>
-      <p>Cada arma tiene su rasgo, su Furia y su Ejecución. Lejos del rival, ligero + fuerte <b>lanza el arma</b>: puede quedarse clavada. Sin arma peleas a patadas; mantén <b>abajo</b> sobre un arma del suelo para recogerla. Las armas se mellan con los choques y algunas se parten. Las <b>dagas dobles</b> son cortas pero rapidísimas: cada golpe corta dos veces y deja sangrando.</p>
+      <p>Cada arma tiene su rasgo, su Furia y su Ejecución. Lejos del rival, ligero + fuerte <b>lanza el arma</b>: puede quedarse clavada. Sin arma peleas a patadas; mantén <b>abajo</b> sobre un arma del suelo para recogerla. Las armas se mellan con los choques y algunas se parten. Las <b>dagas dobles</b> son cortas pero rapidísimas: cada golpe desde el suelo corta dos veces y deja sangrando.</p>
       <h3>Técnicas</h3>
       <p>Cada luchador tiene una técnica propia en el botón de Furia mientras la barra no está llena. Gasta aguante y se recarga en unos segundos; la barrita junto a la Furia muestra cuándo está lista.</p>
       <p><b>Kenji · Iai:</b> cruza al rival de un tajo relámpago. <b>Valka · Carga del norte:</b> embiste aguantando golpes ligeros y rompe la guardia. <b>Tigre · Salto del tigre:</b> patada voladora que derriba. <b>Brakk · Pisotón:</b> aguanta golpes ligeros y tumba a quien esté cerca; no se bloquea, salta. <b>Nyx · Paso sombrío:</b> aparece a tu espalda y apuñala sin que puedas bloquear.</p>
@@ -482,13 +482,13 @@ setInterval(musTick,60);
 
 /* ---------- weapons ---------- */
 const WEAPONS=[
-  {id:'espada',name:'Espada',len:74,grip:12,dmg:10.5,spd:1.18,bone:.85,kind:'swing',two:false,blade:true,r:5,desc:'Equilibrada y rápida. Buena para empezar.',trait:'Rasgo: el tercer golpe es una estocada que atraviesa, y bloquea con más aplomo.'},
-  {id:'katana',name:'Katana',len:84,grip:22,dmg:8.5,spd:1.22,bone:.65,kind:'swing',two:true,blade:true,r:5,desc:'La más veloz. Corta mucho, rompe poco.',trait:'Rasgo: ventana de parada más amplia.'},
+  {id:'espada',name:'Espada',len:74,grip:12,dmg:10.7,spd:1.18,bone:.85,kind:'swing',two:false,blade:true,r:5,desc:'Equilibrada y rápida. Buena para empezar.',trait:'Rasgo: el tercer golpe es una estocada que atraviesa, y bloquea con más aplomo.'},
+  {id:'katana',name:'Katana',len:84,grip:22,dmg:8.2,spd:1.22,bone:.65,kind:'swing',two:true,blade:true,r:5,desc:'La más veloz. Corta mucho, rompe poco.',trait:'Rasgo: ventana de parada más amplia.'},
   {id:'hacha',name:'Hacha',len:66,grip:20,dmg:10.6,spd:.85,bone:1.2,kind:'swing',two:true,blade:true,r:11,desc:'Golpes brutales y muy sangrientos.',trait:'Rasgo: los golpes fuertes dejan al rival sangrando.'},
   {id:'martillo',name:'Martillo',len:76,grip:22,dmg:12.6,spd:.68,bone:1.7,kind:'swing',two:true,blade:false,r:14,desc:'Lento, pero tritura cualquier hueso.',trait:'Rasgo: cargado al máximo hace temblar el suelo aunque falle.'},
   {id:'bate',name:'Bate con clavos',len:70,grip:14,dmg:9.8,spd:1.14,bone:1.3,kind:'swing',two:true,blade:false,r:7,desc:'Contundente y ágil. Ideal para fracturas.',trait:'Rasgo: los golpes fuertes lanzan mucho más lejos.'},
   {id:'lanza',name:'Lanza',len:118,grip:40,dmg:7.8,spd:.95,bone:.75,kind:'thrust',two:true,blade:true,r:5,desc:'Máximo alcance: mantén al rival lejos.',trait:'Rasgo: estocada final de largo alcance y golpes que alejan.'},
-  {id:'dagas',name:'Dagas dobles',len:40,grip:10,dmg:6.8,spd:1.38,bone:.5,kind:'swing',two:false,blade:true,r:4,desc:'Dos dagas cortas: poco alcance, muchísima velocidad.',trait:'Rasgo: cada golpe que entra corta dos veces y deja al rival sangrando.'}
+  {id:'dagas',name:'Dagas dobles',len:40,grip:10,dmg:6.8,spd:1.38,bone:.5,kind:'swing',two:false,blade:true,r:4,desc:'Dos dagas cortas: poco alcance, muchísima velocidad.',trait:'Rasgo: cada golpe desde el suelo corta dos veces y deja al rival sangrando.'}
 ];
 const FIST={id:'pie',name:'Sin arma',len:0,grip:0,dmg:6,spd:1,bone:.9,kind:'kick',blade:false,r:7};
 
@@ -931,7 +931,7 @@ function applyHitCore(a,o,seg,pt){
     {const pq=Math.min(1,pow),bony=seg==='head'||!!(zb&&zd(o,zb)>=.5);if(blade){SFX.slash(pq);SFX.flesh(pq*.7);if(bony&&heavy)SFX.bonek(pq)}else{SFX.thud(pq);if(seg==='head'||bony)SFX.bonek(pq*.9);else SFX.flesh(pq*.6);if(!kick&&wid==='bate')SFX.wood(pq*.6)}}
     if(wid==='martillo')tn(.32,'sine',85,30,.7*Math.min(1,pow));else if(wid==='bate')nz(.12,'highpass',2600,0,.3);
     o.flash=1;impact(pt.x,pt.y,dir,heavy?55+35*Math.min(1.5,pow):30,blade?'255,255,255':'255,236,180');camKick(dir,heavy?10+6*Math.min(1,pow):4,heavy?.035+.02*c:.012);
-    if(wid==='dagas'&&!o.special){dmg*=1.2;const p2={x:pt.x+rand(-8,8),y:pt.y+rand(8,16)};blood(p2.x,p2.y,dir,Math.round(10*GM()),.9);G.slashes&&G.slashes.push({x:p2.x,y:p2.y,a:rand(-.5,.5),l:70,t:0,d:.22});if(o.bleed<=0&&heavy)pop('¡Sangrado!',o.J.head.x,o.J.head.y-60,'#ff5a4a',26);o.bleed=Math.max(o.bleed,heavy?2.4:1.4)}
+    if(wid==='dagas'&&!o.special&&at.type!=='air'&&at.type!=='plunge'){dmg*=1.2;const p2={x:pt.x+rand(-8,8),y:pt.y+rand(8,16)};blood(p2.x,p2.y,dir,Math.round(10*GM()),.9);G.slashes&&G.slashes.push({x:p2.x,y:p2.y,a:rand(-.5,.5),l:70,t:0,d:.22});if(o.bleed<=0&&heavy)pop('¡Sangrado!',o.J.head.x,o.J.head.y-60,'#ff5a4a',26);o.bleed=Math.max(o.bleed,heavy?2.4:1.4)}
     if(wid==='hacha'&&heavy&&!o.special){if(o.bleed<=0)pop('¡Sangrado!',o.J.head.x,o.J.head.y-60,'#ff5a4a',26);o.bleed=Math.max(o.bleed,3.2)}
     if(amb){pop('¡Puñalada!',pt.x,pt.y-70,'#c9a7ff',36,1.1);ring(pt.x,pt.y,6,90,'#c9a7ff',4,.25);if(a.i===0&&stOn())stat('stab')}
     if(rip){pop('¡Réplica!',pt.x,pt.y-70,'#ffe68a',34,1.1);ring(pt.x,pt.y,6,100,'#ffe68a',4,.25)}

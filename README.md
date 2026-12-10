@@ -295,15 +295,15 @@ Cada arma tiene sus propias animaciones de ataque (la katana encadena un desenva
 | Martillo | Cargado al máximo hace temblar el suelo aunque falle |
 | Bate con clavos | Los golpes fuertes lanzan mucho más lejos |
 | Lanza | Estocada final de largo alcance y golpes ligeros que alejan al rival |
-| Dagas dobles | Una en cada mano (la segunda, con agarre invertido). Muy cortas pero las más rápidas: cada golpe que entra corta dos veces (+20 % de daño) y deja al rival sangrando |
+| Dagas dobles | Una en cada mano (la segunda, con agarre invertido). Muy cortas pero las más rápidas: cada golpe que entra desde el suelo corta dos veces (+20 % de daño; en el aire, una sola) y deja al rival sangrando |
 
 ### Equilibrio medido
 Los valores de las armas y los rasgos se ajustaron simulando miles de rondas de CPU contra CPU (en Normal y en Difícil, con los mismos luchadores a los dos lados y cambiando de lado en cada ronda). Antes del ajuste la espada ganaba solo el 37–41 % de sus combates y la katana y el hacha el 57–59 %; Brakk ganaba el 62 % y Tigre el 43 %. Tras el ajuste, todas las armas quedan entre el 47 % y el 54 % y todos los luchadores entre el 47 % y el 52 % (el margen de ruido de la medición ronda el ±3 %).
 
 | Arma | Daño | Velocidad | Cambio |
 |---|---|---|---|
-| Espada | 10,5 | 1,18 | Más daño (antes 9) y más rápida (antes 1,05) |
-| Katana | 8,5 | 1,22 | Menos daño (antes 9,5) |
+| Espada | 10,7 | 1,18 | Más daño (antes 9) y más rápida (antes 1,05) |
+| Katana | 8,2 | 1,22 | Menos daño (antes 9,5) |
 | Hacha | 10,6 | 0,85 | Menos daño (antes 12) |
 | Martillo | 12,6 | 0,68 | Algo menos de daño (antes 13) |
 | Bate con clavos | 9,8 | 1,14 | Más daño (antes 8,5) y algo más rápido (antes 1,1) |
@@ -311,6 +311,11 @@ Los valores de las armas y los rasgos se ajustaron simulando miles de rondas de 
 | Dagas dobles | 6,8 | 1,38 | Nueva |
 
 Luchadores: Brakk pasa de 160 a 148 de vida y de recibir un 7 % a un 3 % menos de daño; Tigre corre un 18 % más (antes un 10 %).
+
+**Cada luchador con cada arma.** Con las técnicas ya en juego se midieron las 35 combinaciones de luchador y arma contra rivales variados. La primera pasada (unos 80 combates por pareja) marcó diez parejas sospechosas; repetidas con unos 135 combates cada una, casi todas volvieron al 44–56 %. Dos cosas resultaron ser reales y se corrigieron:
+
+- **Tigre con dagas** ganaba el 66 %: salta mucho y cada golpe aéreo de las dagas cortaba dos veces. Ahora el segundo corte de las dagas solo sale en golpes desde el suelo (ataques aéreos y caída en picado cortan una vez), y la pareja baja a un 59 %, dentro del margen de error.
+- **Katana** ganaba un 57–59 % y la **espada** un 45–46 % en todas las pasadas: la katana baja de 8,5 a 8,2 de daño y la espada sube de 10,5 a 10,7. Ahora todas las armas quedan entre el 44 % y el 56 % tanto en Normal como en Difícil.
 
 Animación: los golpes siguen su trayectoria tras impactar y rebotan si los bloquean. El rival reacciona según dónde le das (cabeza hacia atrás, se dobla por el torso, se le dobla la rodilla), flota agitado si sale despedido y se levanta apoyando la rodilla. Además, se flexiona al aterrizar, deja estelas de color según el arma y cada impacto lanza una estrella de choque que empuja y acerca la cámara.
 
