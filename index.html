@@ -58,7 +58,6 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .st{display:grid;grid-template-columns:6.6em minmax(0,1fr);align-items:center;gap:.4em;font-size:.82em;color:#c4cbdc}
 .st i{display:block;height:.55em;background:rgba(255,255,255,.12);border-radius:1em;overflow:hidden}
 .st i b{display:block;height:100%;background:linear-gradient(90deg,var(--c),var(--bone));border-radius:1em;transition:width .25s}
-.opts{display:flex;flex-wrap:wrap;justify-content:center;gap:.35em 1.1em;margin:.1em 0}
 .opt{display:flex;align-items:center;gap:.5em}
 .opt>span{font-weight:600;color:#c4cbdc}
 .opt[hidden]{display:none}
@@ -98,7 +97,6 @@ td:first-child{font-weight:800}
 .prog{display:flex;justify-content:center;gap:.4em;list-style:none;padding:0;margin:.6em 0;flex-wrap:wrap}
 .prog li{padding:.2em .6em;border-radius:1em;border:1px solid rgba(255,255,255,.2);font-size:.85em;color:#c4cbdc}
 .prog li.done{background:rgba(255,210,63,.18);border-color:var(--gold);color:var(--ink)}.prog li.now{background:var(--bone);color:#0b1022;font-weight:800}.prog li.boss{border-color:#8a4dff}
-.pset{display:grid;gap:.4em;justify-items:center;margin:.6em 0}
 @media (prefers-reduced-motion:reduce){button{transition:none}}
 /* touch controls: sliding pad on the left, action cluster on the right */
 #touch{position:absolute;inset:0;display:none;pointer-events:none;z-index:2;--b:clamp(54px,15cqh,86px);--pad:clamp(124px,36cqh,196px);--m:max(10px,2.5cqh)}
@@ -133,7 +131,6 @@ body.touch .keysonly{display:none}
   .vs{font-size:1.4em;justify-self:center}
   .card{font-size:clamp(12px,3.6cqw,16px)}
   .hcols,.stats{grid-template-columns:minmax(0,1fr)}
-  .opts{gap:.4em .8em}
 }
 /* short landscape phones: keep the menu on one screen */
 @media (orientation:landscape) and (max-height:520px){
@@ -148,6 +145,61 @@ body.touch .keysonly{display:none}
   .card{font-size:clamp(11px,3.3cqh,14px)}
 }
 @media (max-width:560px){.hcols{grid-template-columns:minmax(0,1fr)}}
+/* menu layout: header, mode tabs, fighter cards, match setup, sticky action bar */
+.menu{display:flex;flex-direction:column;gap:.45em;width:min(96cqw,1000px)}
+.mhead{display:flex;flex-direction:column;align-items:center}
+.mhead .sub{margin:.2em 0 0}
+.modes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;padding:4px;gap:4px}
+.modes button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:.35em .4em;font-size:1.02em}
+.modes button small{font-weight:400;font-size:.74em;opacity:.75;margin-top:.15em}
+.modes button[aria-checked=true]{background:linear-gradient(180deg,var(--bone),#d9d4c4);box-shadow:0 0 0 2px var(--gold),0 0 1em rgba(255,210,63,.3)}
+.modes button[aria-checked=true]::before{content:none}
+.modes button[aria-checked=true] small{opacity:.8}
+.setup{display:flex;flex-wrap:wrap;justify-content:center;gap:.4em 1.4em;padding:.4em .7em;border-radius:.8em;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1)}
+.setup .opt>span{font:400 .9em Bungee,Impact,sans-serif;color:var(--gold);letter-spacing:.03em}
+.setup[hidden]{display:none}
+.cta{position:sticky;bottom:calc(-2cqh - 1px);z-index:2;display:flex;align-items:center;justify-content:space-between;gap:.6em 1em;flex-wrap:wrap;padding:.5em .7em;margin:0 -.3em;border-radius:.9em;background:linear-gradient(180deg,rgba(8,12,26,.82),rgba(8,12,26,.97));border:1px solid rgba(255,255,255,.12);box-shadow:0 -.6em 1.4em rgba(5,7,13,.6)}
+.cta .go{flex:0 0 auto}
+.more{display:flex;flex-wrap:wrap;gap:.4em;justify-content:flex-end;flex:1 1 auto}
+.more button{padding:.4em .85em}
+.menu .keys{margin:0;font-size:.8em}
+/* settings dialog */
+.odlg{width:min(94cqw,640px);text-align:left}
+.odlg h2,.pdlg h2{text-align:center}
+.olist{display:grid;gap:.15em;margin:.3em 0 .6em}
+.orow{display:flex;align-items:center;justify-content:space-between;gap:.6em 1.2em;flex-wrap:wrap;padding:.55em .2em;border-bottom:1px solid rgba(255,255,255,.08)}
+.orow:last-child{border-bottom:0}
+.otx{flex:1 1 14em}.otx b{display:block;font-size:1.05em}.otx small{display:block;color:#c4cbdc;font-size:.85em;line-height:1.3}
+/* pause */
+.pdlg{width:min(94cqw,420px)}
+.plist{display:grid;gap:.45em;margin:.4em auto 0}
+.plist>button{width:100%}
+.plist .go{font-size:1.35em;margin-bottom:.2em}
+.ptr{display:grid;grid-template-columns:1fr 1fr;gap:.45em}.ptr[hidden]{display:none}
+.ptr button{border-color:rgba(255,210,63,.45);background:rgba(255,210,63,.08)}
+.quit{border-color:rgba(255,75,62,.4);color:#ffb3ad;margin-top:.2em}
+.quit:hover{border-color:var(--p1);background:rgba(255,75,62,.14)}
+/* help tabs */
+.help{max-height:none}
+.htabs{display:flex;gap:.3em;flex-wrap:wrap;border-bottom:2px solid rgba(255,255,255,.12);margin:.3em 0 .4em;position:sticky;top:calc(-1em + 2.6em);z-index:1;background:rgba(8,12,26,.98);padding-bottom:.3em}
+.htabs button{border-radius:.5em .5em 0 0;border:0;background:transparent;color:#c4cbdc;min-height:40px;padding:.3em .9em;border-bottom:3px solid transparent;margin-bottom:-.35em}
+.htabs button[aria-selected=true]{color:var(--gold);border-bottom-color:var(--gold);background:rgba(255,210,63,.07)}
+.hpan[hidden]{display:none}
+.hpan h3:first-child,.hcols>div>h3:first-child{margin-top:.4em}
+@media (orientation:portrait){
+  .modes{grid-template-columns:repeat(6,minmax(0,1fr))}.modes button{grid-column:span 2}.modes button:nth-child(n+4){grid-column:span 3}
+  .modes button small{display:none}
+  .cta{flex-direction:column;align-items:stretch;gap:.4em}.cta .go{width:100%}
+  .cta .go{font-size:1.25em;padding:.2em 1em}
+  .more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.3em}.more button{min-height:34px;padding:.2em .3em;font-size:.78em;line-height:1.15}
+  .setup{gap:.4em}.setup .opt{flex-wrap:wrap;justify-content:center}
+}
+@media (orientation:landscape) and (max-height:520px){
+  .modes button small{display:none}.modes button{min-height:34px}
+  .menu{gap:.3em}.setup{padding:.15em .5em}.cta{padding:.25em .5em}
+  .wsel canvas{height:clamp(28px,8cqh,60px)}.wname{font-size:1em}
+  .more button{padding:.25em .65em}
+}
 .fn{color:var(--gold);font-weight:600}
 .tr{color:#9fe3ff}
 .kdlg{width:min(94cqw,640px)}
@@ -167,10 +219,9 @@ body.touch .keysonly{display:none}
 <div class="acts"><button data-k="light">Ligero</button><button data-k="heavy">Fuerte</button><button data-k="sp">Furia</button><button data-k="dash">Dash</button></div>
 </div>
 
-<div class="ov" id="menu" role="dialog" aria-modal="true" aria-labelledby="ttl"><div class="card">
-  <h1 id="ttl">Huesos Rotos</h1>
-  <p class="sub">Duelo a muerte 1 contra 1. Encadena combos, carga golpes fuertes y oye crujir el hueso.</p>
-  <div class="seg" id="modes" role="radiogroup" aria-label="Modo de juego"><button role="radio" data-mode="1">1 jugador vs CPU</button><button role="radio" data-mode="2">2 jugadores</button><button role="radio" data-mode="3">Torneo</button><button role="radio" data-mode="4">Entrenamiento</button><button role="radio" data-mode="5">Supervivencia</button></div>
+<div class="ov" id="menu" role="dialog" aria-modal="true" aria-labelledby="ttl"><div class="card menu">
+  <header class="mhead"><h1 id="ttl">Huesos Rotos</h1><p class="sub">Duelo a muerte 1 contra 1. Encadena combos, carga golpes fuertes y oye crujir el hueso.</p></header>
+  <div class="seg modes" id="modes" role="radiogroup" aria-label="Modo de juego"><button role="radio" data-mode="1">1 jugador<small>contra la CPU</small></button><button role="radio" data-mode="2">2 jugadores<small>teclado o mandos</small></button><button role="radio" data-mode="3">Torneo<small>4 combates y jefe</small></button><button role="radio" data-mode="5">Supervivencia<small>oleadas sin fin</small></button><button role="radio" data-mode="4">Entrenamiento<small>muñeco y retos</small></button></div>
   <div class="pick">
     <section class="pl p1" aria-labelledby="p1name"><h2 class="ph" id="p1name">Jugador 1</h2>
       <div class="chr"><button class="carr" data-p="0" data-d="-1" aria-label="Jugador 1: luchador anterior">‹</button><canvas class="cprev" width="240" height="300" aria-hidden="true"></canvas><div class="cinfo"><b class="cname"></b><small class="cdesc"></small><small class="ctrait"></small><button class="suit" data-p="0"></button></div><button class="carr" data-p="0" data-d="1" aria-label="Jugador 1: luchador siguiente">›</button></div>
@@ -184,68 +235,110 @@ body.touch .keysonly{display:none}
       <b class="wname"></b><small class="wdesc"></small><div class="stats"></div>
     </section>
   </div>
-  <div class="opts">
+  <div class="setup">
     <div class="opt" id="diffw"><span id="lbd">CPU</span><div class="seg" id="diffs" role="radiogroup" aria-labelledby="lbd"><button role="radio" data-d="0">Fácil</button><button role="radio" data-d="1">Normal</button><button role="radio" data-d="2">Difícil</button></div></div>
     <div class="opt" id="dumw" hidden><span id="lbm">Muñeco</span><div class="seg" id="dums" role="radiogroup" aria-labelledby="lbm"><button role="radio" data-u="0">Quieto</button><button role="radio" data-u="1">Bloquea</button><button role="radio" data-u="2">Contraataca</button><button role="radio" data-u="3">Pelea</button></div></div>
-    <div class="opt"><span id="lba">Arena</span><div class="seg" id="arenas" role="radiogroup" aria-labelledby="lba"><button role="radio" data-a="0">Luna</button><button role="radio" data-a="1">Ocaso</button><button role="radio" data-a="2">Tormenta</button><button role="radio" data-a="3">Mazmorra</button><button role="radio" data-a="4">Fragua</button></div></div>
-    <div class="opt"><span id="lbg">Sangre</span><div class="seg" id="gores" role="radiogroup" aria-labelledby="lbg"><button role="radio" data-g="0">Normal</button><button role="radio" data-g="1">Extrema</button></div></div>
-    <div class="opt"><span id="lbs">Sonido</span><div class="seg snd" role="radiogroup" aria-labelledby="lbs"><button role="radio" data-s="1">Sí</button><button role="radio" data-s="0">No</button></div></div>
-    <div class="opt"><span id="lbf">Efectos</span><div class="seg sft" role="radiogroup" aria-labelledby="lbf" title="Suaves: menos temblor de cámara y destellos"><button role="radio" data-f="0">Intensos</button><button role="radio" data-f="1">Suaves</button></div></div>
-    <div class="opt"><span id="lbh">Ayudas</span><div class="seg aid" role="radiogroup" aria-labelledby="lbh" title="Aviso de cuándo parar y de cuándo la CPU te lee"><button role="radio" data-h="1">Sí</button><button role="radio" data-h="0">No</button></div></div>
-    <div class="opt"><span id="lbr">Repetición</span><div class="seg rpl" role="radiogroup" aria-labelledby="lbr" title="Repite a cámara lenta el golpe que gana el combate"><button role="radio" data-r="1">Sí</button><button role="radio" data-r="0">No</button></div></div>
+    <div class="opt" id="arw"><span id="lba">Arena</span><div class="seg" id="arenas" role="radiogroup" aria-labelledby="lba"><button role="radio" data-a="0">Luna</button><button role="radio" data-a="1">Ocaso</button><button role="radio" data-a="2">Tormenta</button><button role="radio" data-a="3">Mazmorra</button><button role="radio" data-a="4">Fragua</button></div></div>
   </div>
-  <div class="row"><button id="go" class="go">¡A pelear!</button><button id="hbtn" class="ghost" aria-haspopup="dialog">Cómo se juega</button><button id="kbtn" class="ghost" aria-haspopup="dialog">Controles</button><button id="abtn" class="ghost" aria-haspopup="dialog">Logros</button><button id="fs" class="touchonly ghost">Pantalla completa</button></div>
+  <div class="cta">
+    <button id="go" class="go">¡A pelear!</button>
+    <div class="more"><button id="hbtn" class="ghost" aria-haspopup="dialog">Cómo se juega</button><button id="kbtn" class="ghost" aria-haspopup="dialog">Controles</button><button id="abtn" class="ghost" aria-haspopup="dialog">Logros</button><button id="obtn" class="ghost" aria-haspopup="dialog">Ajustes</button><button id="fs" class="touchonly ghost">Pantalla completa</button></div>
+  </div>
   <p class="keys keysonly" id="keyline"></p>
+</div></div>
+
+<div class="ov" id="opts" role="dialog" aria-modal="true" aria-labelledby="otl" hidden><div class="card dlg odlg"><h2 id="otl">Ajustes</h2>
+  <div class="olist">
+    <div class="orow"><div class="otx"><b id="lbg">Sangre</b><small>Extrema: más chorros, charcos y salpicaduras en pantalla.</small></div><div class="seg" id="gores" role="radiogroup" aria-labelledby="lbg"><button role="radio" data-g="0">Normal</button><button role="radio" data-g="1">Extrema</button></div></div>
+    <div class="orow"><div class="otx"><b id="lbs">Sonido</b><small>Golpes, crujidos, gritos y ambiente.</small></div><div class="seg snd" role="radiogroup" aria-labelledby="lbs"><button role="radio" data-s="1">Sí</button><button role="radio" data-s="0">No</button></div></div>
+    <div class="orow"><div class="otx"><b id="lbf">Efectos</b><small>Suaves: menos temblor de cámara y menos destellos.</small></div><div class="seg sft" role="radiogroup" aria-labelledby="lbf"><button role="radio" data-f="0">Intensos</button><button role="radio" data-f="1">Suaves</button></div></div>
+    <div class="orow"><div class="otx"><b id="lbh">Ayudas</b><small>Anillo que avisa cuándo parar y medidor de lo que la CPU te ha leído.</small></div><div class="seg aid" role="radiogroup" aria-labelledby="lbh"><button role="radio" data-h="1">Sí</button><button role="radio" data-h="0">No</button></div></div>
+    <div class="orow"><div class="otx"><b id="lbr">Repetición</b><small>Repite a cámara lenta el golpe que gana el combate.</small></div><div class="seg rpl" role="radiogroup" aria-labelledby="lbr"><button role="radio" data-r="1">Sí</button><button role="radio" data-r="0">No</button></div></div>
+  </div>
+  <div class="row"><button id="oclose" class="go">Listo</button></div>
 </div></div>
 
 <div class="ov" id="help" role="dialog" aria-modal="true" aria-labelledby="htl" hidden><div class="help">
   <div class="hhead"><h2 id="htl">Cómo se juega</h2><button id="hclose">Cerrar</button></div>
-    <div class="hcols">
-      <section><h3>Controles</h3>
-        <p class="keysonly" id="hk1"></p>
-        <p class="keysonly" id="hk2"></p>
-        <p id="hpad">Con mando: stick o cruceta para moverte, <b>A</b> salta, <b>X</b> ligero, <b>Y</b> fuerte, <b>B</b> furia, <b>LB</b>/<b>LT</b> bloquear, <b>RB</b>/<b>RT</b> dash y <b>Start</b> pausa. Las teclas se cambian en <b>Controles</b>.</p>
-        <p class="touchonly">En el móvil: desliza la cruceta para moverte (arriba salta, abajo bloquea; abajo + Fuerte es el barrido). Mantén Fuerte para cargar. Dash esquiva hacia atrás o embiste si mantienes la dirección hacia el rival. Furia brilla cuando está lista.</p>
-        <h3>Defensa</h3>
-        <p>Bloquear corta el combo del rival y lo deja vendido. Bloquea justo cuando llega el golpe para <b>parar</b>: recuperas aguante y tu réplica pega más rápido y más fuerte. Parar un golpe fuerte puede <b>desarmar</b>. Los ataques con anillo rojo no se bloquean: salta o esquiva.</p>
-        <p>Con <b>Ayudas</b> activadas, un anillo sobre tu cabeza se cierra hasta el impacto: bloquea cuando se vuelva dorado (<b>¡Para!</b>). En rojo, el golpe no se bloquea: esquívalo. Bajo la barra de la CPU verás cuánto te ha leído.</p>
-        <h3>Armas</h3>
-        <p>Lejos del rival, ligero + fuerte <b>lanza el arma</b>: puede quedarse clavada. Sin arma peleas a patadas; mantén <b>abajo</b> sobre un arma del suelo para recogerla. Las armas se mellan con los choques y algunas se parten.</p>
-      </section>
-      <section><h3>Huesos y heridas</h3>
-        <p>Los golpes fuertes, el tercer golpe del combo, la embestida, la caída en picado y la Furia rompen huesos. Brazo roto: cambias de mano. Pierna: cojeas. Cráneo: aturdido. Costillas: recibes más daño.</p>
-        <p>Cada zona se desgasta antes de romperse y la silueta junto a tu barra la muestra. Golpear una zona crítica hace más daño. Un tajo fuerte sobre un miembro roto lo corta de cuajo.</p>
-        <h3>Aguante y suelo</h3>
-        <p>La barra fina bajo la vida es el <b>aguante</b>: atacar, correr, saltar y bloquear lo gastan. Agotado, vas más lento y una guardia vacía se rompe. La sangre del suelo deja pisadas y hace resbalar.</p>
-        <h3>Furia y arenas</h3>
-        <p>Con la barra de Furia llena, un remate propio de cada arma: cada golpe se carga, se clava con latigazo y rompe huesos. Si gana el combate, llega la Ejecución: un remate propio de cada arma, distinto de la Furia (Juicio final, Kaishaku, El verdugo, Pulpa, A la luna, Empalado vivo, Mil agujeros y Cuello roto). Las <b>dagas dobles</b> son cortas pero rapidísimas: cada golpe corta dos veces y deja sangrando. En la Mazmorra, lanzar al rival contra las paredes lo ensarta en los pinchos.</p>
-        <h3>Torneo y luchadores</h3>
-        <p>Al ganar el combate verás la repetición del golpe final a cámara lenta; pulsa cualquier tecla o toca para saltarla, o apágala en Repetición. Al final puedes guardarla en vídeo.</p>
-        <p>En el modo Torneo encadenas cuatro combates, cada uno más duro, hasta la Sombra: tu reflejo oscuro, con más vida y Furia rápida. Cada luchador tiene su rasgo: Kenji es veloz, Valka incansable, Tigre ágil, Brakk un coloso y Nyx una sombra: su dash gasta la mitad de aguante y, tras un dash hacia atrás, su siguiente golpe es una puñalada. La CPU aprende: recuerda tus últimos 14 ataques y, si repites mucho uno, lo verá venir. Cuando <i>te tiene calado</i> reacciona antes a ese golpe, lo bloquea mucho más, contraataca más y hasta se cubre de antemano. Cambia de ataque para vaciar el medidor (en Normal aprende la mitad). Decide una vez por golpe si lo bloquea, así que los ataques variados entran.</p>
-        <h3>Supervivencia</h3>
-        <p>Rivales al azar uno tras otro, a una sola ronda. Tu vida pasa al siguiente combate con solo 35 puntos de recuperación, las arenas van rotando y la CPU se endurece. Cada cinco oleadas vuelve la Sombra, cada vez con más vida. Se guarda tu récord.</p>
-        <h3>Entrenamiento</h3>
-        <p>Practica contra un muñeco que está quieto, bloquea, contraataca o pelea. La vida se recupera sola, verás el daño de cada golpe y tu mejor combo, y siete retos de combo se superan al hacerlos. <span class="keysonly"><kbd>R</kbd> reinicia, <kbd>T</kbd> llena la Furia y <kbd>N</kbd> cambia de reto.</span><span class="touchonly">En la pausa puedes llenar la Furia o cambiar de reto.</span></p>
-        <h3>La Fragua</h3>
-        <p>Las rejillas del suelo se ponen al rojo y luego escupen una columna de fuego: apártate o empuja al rival encima. Las paredes son hornos que queman.</p>
-        <h3>Logros y trajes</h3>
-        <p>En <b>Logros</b> verás tus récords y 20 logros. Algunos desbloquean trajes nuevos que eliges en la ficha de cada luchador.</p>
-        <p>Cada arena tiene cajas, barriles o ánforas: lanza al rival contra ellos, golpéalos con un ataque fuerte o tírales el arma para hacerlos pedazos.</p>
-      </section>
-    </div>
+  <div class="htabs" role="tablist" aria-label="Secciones de la ayuda"><button role="tab" id="ht0" aria-controls="hp0" aria-selected="true">Controles</button><button role="tab" id="ht1" aria-controls="hp1" aria-selected="false" tabindex="-1">Combate</button><button role="tab" id="ht2" aria-controls="hp2" aria-selected="false" tabindex="-1">Modos</button><button role="tab" id="ht3" aria-controls="hp3" aria-selected="false" tabindex="-1">Arenas y extras</button></div>
+  <section class="hpan" id="hp0" role="tabpanel" aria-labelledby="ht0">
+    <div class="hcols"><div>
+      <h3>Teclado</h3>
+      <p class="keysonly" id="hk1"></p>
+      <p class="keysonly" id="hk2"></p>
+      <p class="touchonly">En el móvil: desliza la cruceta para moverte (arriba salta, abajo bloquea; abajo + Fuerte es el barrido). Mantén Fuerte para cargar. Dash te aparta hacia atrás o embiste si mantienes la dirección hacia el rival. Furia brilla cuando está lista.</p>
+    </div><div>
+      <h3>Mando</h3>
+      <p id="hpad">Stick o cruceta para moverte, <b>A</b> salta, <b>X</b> ligero, <b>Y</b> fuerte, <b>B</b> Furia, <b>LB</b>/<b>LT</b> bloquear, <b>RB</b>/<b>RT</b> dash y <b>Start</b> pausa. En los menús, la cruceta mueve, <b>A</b> acepta y <b>B</b> vuelve. Las teclas se cambian en <b>Controles</b>.</p>
+    </div></div>
     <h3>Movimientos</h3>
     <div class="tw"><table><caption class="sr">Lista de movimientos con los controles de cada jugador</caption><thead><tr><th scope="col">Movimiento</th><th scope="col">Jugador 1</th><th scope="col">Jugador 2</th><th scope="col">Efecto</th></tr></thead><tbody id="mvt"></tbody></table></div>
+  </section>
+  <section class="hpan" id="hp1" role="tabpanel" aria-labelledby="ht1" hidden><div class="hcols">
+    <div>
+      <h3>Defensa</h3>
+      <p>Bloquear corta el combo del rival y lo deja vendido. Bloquea justo cuando llega el golpe para <b>parar</b>: recuperas aguante y tu réplica pega más rápido y más fuerte. Parar un golpe fuerte puede <b>desarmar</b>. Los ataques con anillo rojo no se bloquean: salta o apártate. El dash no te hace invulnerable.</p>
+      <p>Con <b>Ayudas</b> activadas, un anillo sobre tu cabeza se cierra hasta el impacto: bloquea cuando se vuelva dorado (<b>¡Para!</b>).</p>
+      <h3>Armas</h3>
+      <p>Cada arma tiene su rasgo, su Furia y su Ejecución. Lejos del rival, ligero + fuerte <b>lanza el arma</b>: puede quedarse clavada. Sin arma peleas a patadas; mantén <b>abajo</b> sobre un arma del suelo para recogerla. Las armas se mellan con los choques y algunas se parten. Las <b>dagas dobles</b> son cortas pero rapidísimas: cada golpe corta dos veces y deja sangrando.</p>
+      <h3>Furia y Ejecución</h3>
+      <p>Con la barra de Furia llena lanzas un remate propio de tu arma: cada golpe se clava con latigazo y rompe huesos. Si esa Furia gana el combate, llega la <b>Ejecución</b>, otro remate distinto: Juicio final, Kaishaku, El verdugo, Pulpa, A la luna, Empalado vivo, Mil agujeros o Cuello roto.</p>
+    </div>
+    <div>
+      <h3>Huesos y heridas</h3>
+      <p>Los golpes fuertes, el tercer golpe del combo, la embestida, la caída en picado y la Furia rompen huesos. Brazo roto: cambias de mano. Pierna: cojeas. Cráneo: aturdido. Costillas: recibes más daño.</p>
+      <p>Cada zona se desgasta antes de romperse y la silueta junto a tu barra la muestra. Golpear una zona crítica hace más daño. Un tajo fuerte sobre un miembro roto lo corta de cuajo.</p>
+      <h3>Aguante y sangre</h3>
+      <p>La barra fina bajo la vida es el <b>aguante</b>: atacar, correr, saltar y bloquear lo gastan. Agotado, vas más lento y una guardia vacía se rompe. La sangre del suelo deja pisadas y, a veces, hace resbalar: en el suelo te pueden rematar.</p>
+      <h3>La CPU aprende</h3>
+      <p>Recuerda tus últimos 14 ataques. Si repites mucho uno, lo verá venir: cuando <i>te tiene calado</i> reacciona antes a ese golpe, lo bloquea mucho más, contraataca y hasta se cubre de antemano. Cambia de ataque para vaciar el medidor (en Normal aprende la mitad).</p>
+    </div>
+  </div></section>
+  <section class="hpan" id="hp2" role="tabpanel" aria-labelledby="ht2" hidden><div class="hcols">
+    <div>
+      <h3>Torneo</h3>
+      <p>Cuatro combates seguidos, cada uno más duro y en otra arena, hasta la <b>Sombra</b>: tu reflejo oscuro, con más vida y Furia rápida. Si caes, puedes reintentar ese combate.</p>
+      <h3>Supervivencia</h3>
+      <p>Rivales al azar uno tras otro, a una sola ronda. Tu vida pasa al siguiente combate con solo 35 puntos de recuperación, las arenas van rotando y la CPU se endurece. Cada cinco oleadas vuelve la Sombra, cada vez con más vida. Se guarda tu récord.</p>
+      <h3>Entrenamiento</h3>
+      <p>Practica contra un muñeco que está quieto, bloquea, contraataca o pelea. La vida se recupera sola, verás el daño de cada golpe y tu mejor combo, y siete retos de combo se superan al hacerlos. <span class="keysonly"><kbd>R</kbd> reinicia, <kbd>T</kbd> llena la Furia y <kbd>N</kbd> cambia de reto.</span><span class="touchonly">En la pausa puedes llenar la Furia o cambiar de reto.</span></p>
+    </div>
+    <div>
+      <h3>Luchadores</h3>
+      <p>Cada uno tiene su rasgo: Kenji es veloz, Valka incansable, Tigre ágil, Brakk un coloso y Nyx una sombra: su dash gasta la mitad de aguante y, tras un dash hacia atrás, su siguiente golpe es una puñalada.</p>
+      <h3>Repetición</h3>
+      <p>Al ganar el combate verás el golpe final a cámara lenta; pulsa cualquier tecla o toca para saltarla, o apágala en <b>Ajustes</b>. Al final puedes guardarla en vídeo.</p>
+      <h3>Logros y trajes</h3>
+      <p>En <b>Logros</b> verás tus récords y 20 logros. Algunos desbloquean trajes nuevos que eliges en la ficha de cada luchador.</p>
+    </div>
+  </div></section>
+  <section class="hpan" id="hp3" role="tabpanel" aria-labelledby="ht3" hidden><div class="hcols">
+    <div>
+      <h3>Luna, Ocaso y Tormenta</h3>
+      <p>Arenas abiertas. En la Tormenta llueve, caen rayos y el suelo mojado refleja a los luchadores.</p>
+      <h3>Mazmorra</h3>
+      <p>Las paredes están cubiertas de pinchos: lanza al rival contra ellas y lo ensartas.</p>
+      <h3>Fragua</h3>
+      <p>Las rejillas del suelo se ponen al rojo y luego escupen una columna de fuego: apártate o empuja al rival encima. Las paredes son hornos que queman.</p>
+    </div>
+    <div>
+      <h3>Objetos</h3>
+      <p>Cada arena tiene cajas, barriles o ánforas: lanza al rival contra ellos, golpéalos con un ataque fuerte o tírales el arma para hacerlos pedazos.</p>
+      <h3>Ajustes</h3>
+      <p>En <b>Ajustes</b>, desde el menú o la pausa, eliges la sangre, el sonido, la intensidad de los efectos, las ayudas y la repetición.</p>
+    </div>
+  </div></section>
 </div></div>
 
-<div class="ov" id="pause" role="dialog" aria-modal="true" aria-labelledby="ptl" hidden><div class="card dlg"><h2 id="ptl">Pausa</h2>
-  <div class="row"><button id="resume" class="go">Continuar</button></div>
-  <div class="row" id="trow" hidden><button id="tfury">Llenar Furia</button><button id="tnext">Siguiente reto</button></div>
-  <div class="row"><button id="restart">Reiniciar combate</button><button id="phelp" aria-haspopup="dialog">Cómo se juega</button><button id="pkeys" aria-haspopup="dialog" class="keysonly">Controles</button><button id="quit">Salir al menú</button></div>
-  <div class="pset">
-    <div class="opt"><span id="plbs">Sonido</span><div class="seg snd" role="radiogroup" aria-labelledby="plbs"><button role="radio" data-s="1">Sí</button><button role="radio" data-s="0">No</button></div></div>
-    <div class="opt"><span id="plbf">Efectos</span><div class="seg sft" role="radiogroup" aria-labelledby="plbf"><button role="radio" data-f="0">Intensos</button><button role="radio" data-f="1">Suaves</button></div></div>
-    <div class="opt"><span id="plbh">Ayudas</span><div class="seg aid" role="radiogroup" aria-labelledby="plbh"><button role="radio" data-h="1">Sí</button><button role="radio" data-h="0">No</button></div></div>
-    <div class="opt"><span id="plbr">Repetición</span><div class="seg rpl" role="radiogroup" aria-labelledby="plbr"><button role="radio" data-r="1">Sí</button><button role="radio" data-r="0">No</button></div></div>
+<div class="ov" id="pause" role="dialog" aria-modal="true" aria-labelledby="ptl" hidden><div class="card dlg pdlg"><h2 id="ptl">Pausa</h2>
+  <div class="plist">
+    <button id="resume" class="go">Continuar</button>
+    <div class="ptr" id="trow" hidden><button id="tfury">Llenar Furia</button><button id="tnext">Siguiente reto</button></div>
+    <button id="restart">Reiniciar combate</button>
+    <button id="popts" aria-haspopup="dialog">Ajustes</button>
+    <button id="pkeys" aria-haspopup="dialog" class="keysonly">Controles</button>
+    <button id="phelp" aria-haspopup="dialog">Cómo se juega</button>
+    <button id="quit" class="quit">Salir al menú</button>
   </div>
 </div></div>
 <div class="ov" id="over" role="dialog" aria-modal="true" aria-labelledby="wtxt" hidden><div class="card dlg"><h2 id="wtxt">¡Gana el Jugador 1!</h2><div class="res" id="res"></div><div class="row"><button id="again" class="go">Revancha</button><button id="tomenu">Cambiar luchadores</button></div><div class="row" id="rpsave" hidden><button id="rpbtn" class="ghost">🎬 Guardar la repetición en vídeo</button></div><div id="rpout" class="rpout" hidden></div><div hidden></div></div></div>
@@ -1787,8 +1880,8 @@ function padPoll(rdt){const gp=padList();if(gp.length!==PAD.n){PAD.n=gp.length;i
     for(const k in held[0])held[0][k]=false;
     const dir=['u','d','l','r'].find(k=>st[k]);if(dir){if(!pv[dir]){PAD.navT=.38;padNav(open,dir)}else{PAD.navT-=rdt;if(PAD.navT<=0){PAD.navT=.11;padNav(open,dir)}}}
     if(st.a&&!pv.a){const el=document.activeElement;if(el&&el.click&&$(open).contains(el))el.click();else{const f=$(firstFocus[open]);if(f)f.focus()}}
-    if(st.b&&!pv.b){if(open==='help')closeHelp();else if(open==='keys')closeKeys();else if(open==='pause')togglePause();else if(open==='vs')$('vsquit').click()}
-    if(st.s&&!pv.s){const f={menu:'go',pause:'resume',over:'again',vs:'vsgo',keys:'kclose',help:'hclose'}[open];if(f)$(f).click()}
+    if(st.b&&!pv.b){if(open==='help')closeHelp();else if(open==='keys')closeKeys();else if(open==='opts')closeOpts();else if(open==='ach')$('aclose').click();else if(open==='pause')togglePause();else if(open==='vs')$('vsquit').click()}
+    if(st.s&&!pv.s){const f={menu:'go',pause:'resume',over:'again',vs:'vsgo',keys:'kclose',help:'hclose',opts:'oclose',ach:'aclose'}[open];if(f)$(f).click()}
     PAD.menu=st;PAD.prev=null;return}
   PAD.menu={a:true,b:true,s:true};const fresh=!PAD.prev;if(fresh)PAD.prev=[{},{}];
   const map=G.mode===2?(gp.length>=2?[gp[0],gp[1]]:[null,gp[0]]):[gp[0],null];
@@ -1799,7 +1892,7 @@ function padPoll(rdt){const gp=padList();if(gp.length!==PAD.n){PAD.n=gp.length;i
     const ds=B(pad,5)||B(pad,7);if(ds&&!pv.dash)edge[tp].dash=st.left?-1:st.right?1:-F[tp].face;pv.dash=ds;
     const sb=B(pad,9);if(sb&&!pv.start&&(G.state==='fight'||G.state==='intro'||G.state==='ko'))togglePause();pv.start=sb}}
 function padNav(open,dir){const el=document.activeElement,box=$(open),inBox=el&&box.contains(el);
-  if(inBox&&(dir==='l'||dir==='r')&&el.closest('.seg')){el.dispatchEvent(new KeyboardEvent('keydown',{key:dir==='l'?'ArrowLeft':'ArrowRight',bubbles:true}));return}
+  if(inBox&&(dir==='l'||dir==='r')&&el.closest('.seg,[role=tablist]')){el.dispatchEvent(new KeyboardEvent('keydown',{key:dir==='l'?'ArrowLeft':'ArrowRight',bubbles:true}));return}
   if(inBox&&(dir==='l'||dir==='r')&&el.matches('.arr,.carr')){const sib=[...el.parentElement.querySelectorAll('button')];const j=sib.indexOf(el);const n=sib[clamp(j+(dir==='r'?1:-1),0,sib.length-1)];if(n){n.focus();return}}
   const fs=focusables(box);if(!fs.length)return;const i=fs.indexOf(el),d=dir==='u'||dir==='l'?-1:1;fs[i<0?0:(i+d+fs.length)%fs.length].focus({preventScroll:false})}
 addEventListener('gamepadconnected',()=>{say('Mando conectado.');if(typeof refreshKeys==='function')refreshKeys()});
@@ -2484,19 +2577,26 @@ function frame(now){
 
 /* ---------- menus ---------- */
 const $=id=>document.getElementById(id);
-const OVS=['menu','pause','over','help','vs','keys','ach'];let lastFocus=null,helpFrom=null;
+const OVS=['menu','pause','over','help','vs','keys','ach','opts'];let lastFocus=null,helpFrom=null;
 const say=t=>{const l=$('live');l.textContent='';setTimeout(()=>{l.textContent=t},40)};
 const pname=i=>i===0?'Jugador 1':G.train?'Muñeco':G.tour&&F[1].look?F[1].look.name:G.mode===1?'CPU':'Jugador 2';
 const focusables=el=>[...el.querySelectorAll('button,[href],summary,[tabindex]:not([tabindex="-1"])')].filter(b=>!b.disabled&&b.offsetParent!==null&&b.tabIndex>=0&&getComputedStyle(b).visibility!=='hidden');
-const firstFocus={menu:'go',pause:'resume',over:'again',help:'hclose',vs:'vsgo',keys:'kclose',ach:'aclose'};
+const firstFocus={menu:'go',pause:'resume',over:'again',help:'hclose',vs:'vsgo',keys:'kclose',ach:'aclose',opts:'oclose'};
 const show=id=>{for(const o of OVS)$(o).hidden=o!==id;for(const k in held[0])held[0][k]=false;const play=!id;$('touch').classList.toggle('show',play);$('pbtn').classList.toggle('show',play);
   $('c').setAttribute('aria-hidden',id?'true':'false');if(id){const f=$(firstFocus[id]);if(f&&!TOUCH)setTimeout(()=>f.focus({preventScroll:true}),30)}else if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()};
 const openHelp=()=>{helpFrom=OVS.find(o=>!$(o).hidden)||null;lastFocus=document.activeElement;show('help');$('help').scrollTop=0;setTimeout(()=>$('hclose').focus(),30)};
 const closeHelp=()=>{show(helpFrom);if(lastFocus&&lastFocus.focus)setTimeout(()=>lastFocus.focus(),30)};
+let optsFrom=null,optsFocus=null;
+const openOpts=()=>{optsFrom=OVS.find(o=>!$(o).hidden)||null;optsFocus=document.activeElement;show('opts');$('opts').scrollTop=0;setTimeout(()=>{const b=$('opts').querySelector('[aria-checked=true]');(b||$('oclose')).focus()},30)};
+const closeOpts=()=>{show(optsFrom);save();if(optsFocus&&optsFocus.focus)setTimeout(()=>optsFocus.focus(),30)};
+function helpTab(i,focus){const ts=[...document.querySelectorAll('.htabs [role=tab]')];ts.forEach((t,j)=>{const on=j===i;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;$(t.getAttribute('aria-controls')).hidden=!on});$('help').scrollTop=0;if(focus)ts[i].focus()}
+document.querySelectorAll('.htabs [role=tab]').forEach((t,i,ts)=>{t.addEventListener('click',()=>helpTab(i,false));t.addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];const n=e.key==='Home'?0:e.key==='End'?ts.length-1:d===undefined?null:(i+d+ts.length)%ts.length;if(n===null)return;e.preventDefault();e.stopPropagation();helpTab(n,true)})});
 addEventListener('keydown',e=>{if(KLS)return;const open=OVS.find(o=>!$(o).hidden);if(!open)return;
   if(e.key==='Escape'&&open==='help'){e.preventDefault();e.stopPropagation();closeHelp();return}
   if(e.key==='Escape'&&open==='ach'){e.preventDefault();e.stopPropagation();$('aclose').click();return}
   if(e.key==='Escape'&&open==='keys'){e.preventDefault();e.stopPropagation();closeKeys();return}
+  if(e.key==='Escape'&&open==='opts'){e.preventDefault();e.stopPropagation();closeOpts();return}
+  if(open==='opts'&&e.code==='KeyP'){e.stopPropagation();return}
   if(open==='keys'&&e.code==='KeyP'){e.stopPropagation();return}
   if(open==='help'&&e.code==='KeyP'){e.stopPropagation();return}
   if(e.key==='Tab'){const fs=focusables($(open));if(!fs.length)return;const a=fs[0],z=fs[fs.length-1];if(e.shiftKey&&(document.activeElement===a||!$(open).contains(document.activeElement))){e.preventDefault();z.focus()}else if(!e.shiftKey&&(document.activeElement===z||!$(open).contains(document.activeElement))){e.preventDefault();a.focus()}}},true);
@@ -2590,7 +2690,7 @@ const group=(sel,attr,key,cb)=>{const gs=[...document.querySelectorAll(sel)];con
   for(const g of gs){const bs=[...g.querySelectorAll('button')];bs.forEach((b,k)=>{b.addEventListener('click',()=>{set(+b.dataset[attr]);save()});
     b.addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(d===undefined&&e.key!=='Home'&&e.key!=='End')return;e.preventDefault();e.stopPropagation();const n=e.key==='Home'?0:e.key==='End'?bs.length-1:(k+d+bs.length)%bs.length;bs[n].click();bs[n].focus()})})}
   return set};
-const setMode=group('#modes','mode','modeSel',()=>{G.mode=G.modeSel===2?2:1;G.train=G.modeSel===4;$('dumw').hidden=!G.train;if(G.picks)renderChar(1);const tr=G.modeSel===3||G.modeSel===5;pls[1].classList.toggle('tour',tr);$('ladder').hidden=!tr;if(tr)renderLadder();const cpu=G.mode===1&&!tr;$('p2name').textContent=tr?(G.modeSel===5?'Supervivencia':'Torneo'):G.train?'Muñeco':cpu?'CPU':'Jugador 2';$('diffw').style.visibility=cpu&&!G.train?'visible':'hidden';$('diffw').hidden=G.train;for(const b of pls[1].querySelectorAll('button:not(.suit)'))b.setAttribute('aria-label',b.getAttribute('aria-label').replace(/^[^:]+/,cpu?'CPU':'Jugador 2'))});
+const setMode=group('#modes','mode','modeSel',()=>{G.mode=G.modeSel===2?2:1;G.train=G.modeSel===4;$('dumw').hidden=!G.train;if(G.picks)renderChar(1);const tr=G.modeSel===3||G.modeSel===5;pls[1].classList.toggle('tour',tr);$('ladder').hidden=!tr;if(tr)renderLadder();const cpu=G.mode===1&&!tr;$('p2name').textContent=tr?(G.modeSel===5?'Supervivencia':'Torneo'):G.train?'Muñeco':cpu?'CPU':'Jugador 2';$('diffw').hidden=!cpu||G.train;$('arw').hidden=tr;document.querySelector('.setup').hidden=tr;for(const b of pls[1].querySelectorAll('button:not(.suit)'))b.setAttribute('aria-label',b.getAttribute('aria-label').replace(/^[^:]+/,cpu?'CPU':'Jugador 2'))});
 const setDiff=group('#diffs','d','diff');
 const setDummy=group('#dums','u','dummy');
 const setArena=group('#arenas','a','arena');
@@ -2619,7 +2719,7 @@ $('tfury').addEventListener('click',()=>{F[0].rage=100;togglePause()});
 $('tnext').addEventListener('click',()=>{trainNext();togglePause()});
 $('quit').addEventListener('click',()=>{G.paused=false;endTour();G.state='menu';show('menu');startDemo()});
 $('restart').addEventListener('click',()=>{G.paused=false;initAudio();show(null);if(G.train)startRound();else startMatch()});
-$('hbtn').addEventListener('click',openHelp);$('kbtn').addEventListener('click',openKeys);$('abtn').addEventListener('click',()=>{renderAch();lastFocus=document.activeElement;show('ach');$('ach').scrollTop=0;setTimeout(()=>$('aclose').focus(),30)});$('aclose').addEventListener('click',()=>{show('menu');redrawPicks();setTimeout(()=>$('abtn').focus(),30)});$('ach').addEventListener('click',e=>{if(e.target===$('ach'))$('aclose').click()});$('areset').addEventListener('click',()=>{if(!confirm('¿Borrar todos tus récords, logros y trajes desbloqueados?'))return;ST=ST0();stSave();G.suit=[0,0];save();renderAch();redrawPicks();say('Récords borrados.')});$('pkeys').addEventListener('click',openKeys);$('kclose').addEventListener('click',closeKeys);$('kreset').addEventListener('click',()=>{resetKeys();refreshKeys();$('khint').textContent='Teclas restauradas.';say('Teclas restauradas.')});$('phelp').addEventListener('click',openHelp);$('hclose').addEventListener('click',closeHelp);
+$('hbtn').addEventListener('click',openHelp);$('kbtn').addEventListener('click',openKeys);$('abtn').addEventListener('click',()=>{renderAch();lastFocus=document.activeElement;show('ach');$('ach').scrollTop=0;setTimeout(()=>$('aclose').focus(),30)});$('aclose').addEventListener('click',()=>{show('menu');redrawPicks();setTimeout(()=>$('abtn').focus(),30)});$('ach').addEventListener('click',e=>{if(e.target===$('ach'))$('aclose').click()});$('areset').addEventListener('click',()=>{if(!confirm('¿Borrar todos tus récords, logros y trajes desbloqueados?'))return;ST=ST0();stSave();G.suit=[0,0];save();renderAch();redrawPicks();say('Récords borrados.')});$('pkeys').addEventListener('click',openKeys);$('kclose').addEventListener('click',closeKeys);$('kreset').addEventListener('click',()=>{resetKeys();refreshKeys();$('khint').textContent='Teclas restauradas.';say('Teclas restauradas.')});$('phelp').addEventListener('click',openHelp);$('obtn').addEventListener('click',openOpts);$('popts').addEventListener('click',openOpts);$('oclose').addEventListener('click',closeOpts);$('opts').addEventListener('click',e=>{if(e.target===$('opts'))closeOpts()});$('hclose').addEventListener('click',closeHelp);
 $('help').addEventListener('click',e=>{if(e.target===$('help'))closeHelp()});
 $('pbtn').addEventListener('click',()=>{if(G.state!=='menu'&&G.state!=='over')togglePause()});
 const redrawPicks=()=>{renderPick(0);renderPick(1)};

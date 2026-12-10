@@ -147,7 +147,7 @@ Elige **Supervivencia** en el menú: rivales al azar, uno tras otro, a una sola 
 | Nyx | Sombra: su dash gasta la mitad de aguante (7 en vez de 14) y, tras un dash hacia atrás, durante 1 s su siguiente golpe es una **puñalada** con un 30 % más de daño |
 
 ## Ayudas en pantalla
-Con **Ayudas: Sí** (menú principal o pausa):
+Con **Ayudas: Sí** (en *Ajustes*, desde el menú o la pausa):
 - **Aviso de parada:** cuando el rival lanza un golpe que te va a alcanzar, aparece sobre tu cabeza un anillo que se cierra hasta el momento del impacto. Cuando se vuelve dorado y pone **¡Para!**, bloquea: será una parada perfecta. Si ya estabas bloqueando desde antes, pone **Pronto** (bloqueas, pero no paras). Los ataques que no se pueden bloquear salen en rojo con **¡Esquiva!** o **¡Salta!** (los bajos).
 - **La CPU te lee:** bajo la barra de la CPU, un medidor morado muestra cuánto ha aprendido de ti y qué ataque usas demasiado (*Te está leyendo* → *Te tiene calado*). Cambia de ataque para vaciarlo.
 
@@ -181,16 +181,17 @@ Cuando un golpe gana el combate, antes de la pantalla de resultados vuelve a ver
 - **Aspecto de película:** color apagado y tono sepia, grano, rayas, viñeta, franjas negras y el indicador **● REPETICIÓN** con la velocidad.
 - **Sonido:** un rebobinado al empezar y un golpe sordo en el momento del impacto.
 - **Saltarla:** basta con pulsar cualquier tecla o tocar la pantalla.
-- **Ajuste:** se puede apagar en **Repetición** (Sí/No), en el menú principal y en la pausa.
+- **Ajuste:** se puede apagar en **Repetición** (Sí/No), dentro de *Ajustes* (menú principal o pausa).
 - **Rendimiento:** se graba solo el escenario, sin marcador ni rótulos de K.O., a 30 imágenes por segundo y en baja resolución (unos 4 segundos en memoria), así que no afecta al ritmo de juego.
 
 - **Guardar en vídeo:** al acabar el combate, el botón *Guardar la repetición en vídeo* graba la repetición en un vídeo de 1280×720. Empieza con una cabecera, sigue con la cámara lenta y termina con el nombre del ganador. Tarda lo mismo que dura el vídeo (unos 8 segundos), con una barra de progreso. Al terminar se descarga (`huesos-rotos-repeticion.webm`, o `.mp4` en Safari) y se muestra debajo para verlo. Si el navegador bloquea la descarga, se puede guardar con clic derecho sobre el vídeo; en el móvil también se puede compartir. Si juegas dentro de Claude, la descarga no es automática: pulsa *Guardar vídeo* y confirma el guardado.
 
 ## Menús y accesibilidad
-- Pantalla de selección enfrentada (Jugador 1 VS rival) con retrato, arma, rasgos y estadísticas.
-- Opciones como controles segmentados: modo, dificultad, arena, sangre, **sonido**, **efectos** y **repetición** (*Suaves* reduce temblores de cámara, destellos y vibración; se activa solo si el sistema pide menos movimiento).
-- Guía "Cómo se juega" ordenada por temas, con la tabla de movimientos, y menú de pausa con reiniciar, guía y ajustes. El combate se pausa solo si cambias de pestaña o minimizas la ventana.
-- Todo se maneja con teclado: el foco empieza en el botón principal, se queda dentro de cada ventana, las flechas cambian de opción y Esc cierra la guía.
+- **Menú principal** ordenado de arriba abajo: modo de juego (1 jugador, 2 jugadores, Torneo, Supervivencia, Entrenamiento), las fichas enfrentadas de los dos luchadores (retrato, traje, arma, rasgos y estadísticas), los ajustes del combate (dificultad de la CPU o comportamiento del muñeco, y arena) y una barra fija abajo con **¡A pelear!**, *Cómo se juega*, *Controles*, *Logros* y *Ajustes*. Solo se muestran las opciones que sirven en cada modo (en Torneo y Supervivencia, la arena y la dificultad van por la escalera). La barra siempre queda a la vista, también en el móvil.
+- **Ajustes** en su propia ventana, desde el menú o la pausa: sangre, sonido, efectos (*Suaves* reduce temblores de cámara, destellos y vibración; se activa solo si el sistema pide menos movimiento), ayudas y repetición, cada uno con una frase que explica qué cambia. Se guardan al cerrar.
+- **Pausa** en lista: Continuar, Reiniciar combate, Ajustes, Controles, Cómo se juega y Salir al menú (en Entrenamiento, también Llenar Furia y Siguiente reto).
+- **Cómo se juega** en pestañas: Controles (teclas, mando y tabla de movimientos), Combate, Modos y Arenas y extras. El combate se pausa solo si cambias de pestaña o minimizas la ventana.
+- Todo se maneja con teclado y mando: el foco empieza en el botón principal, se queda dentro de cada ventana, las flechas cambian de opción o de pestaña, y Esc (o **B** en el mando) cierra la ventana y vuelve a la anterior.
 - Lector de pantalla: botones con nombre, estadísticas como medidores, avisos de cada cambio de luchador o arma, de las rondas, los K.O. y el ganador.
 - Se puede ampliar la página con zoom y los botones táctiles miden al menos 44 px.
 
