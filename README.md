@@ -7,7 +7,7 @@ Juego de pelea 1 contra 1 con cinco luchadores y armas cuerpo a cuerpo, en un so
 - **Sangre (Normal / Extrema):** chorros que laten, heridas en el cuerpo, niebla de sangre, salpicaduras en pantalla, charcos y amputaciones o decapitaciones en el K.O. con armas de filo.
 - **Arenas:** Luna, Ocaso, Tormenta (lluvia, rayos y suelo mojado con reflejos), Mazmorra (paredes con pinchos) y Fragua (rejillas que escupen fuego y hornos que queman).
 - **Modos:** contra la CPU (3 dificultades), 2 jugadores en el mismo teclado, Torneo, Supervivencia o Entrenamiento. Al mejor de 3 rondas, con 140 de vida por luchador.
-- **Móvil:** cruceta deslizable, botones grandes (Ligero, Fuerte, Dash, Furia), vibración en los impactos, pantalla completa y modo vertical con los controles bajo la arena.
+- **Móvil:** cruceta deslizable, botones grandes (Ligero, Fuerte, Dash y Técnica, que pasa a Furia con la barra llena), vibración en los impactos, pantalla completa y modo vertical con los controles bajo la arena.
 
 ## Luchadores
 
@@ -82,7 +82,7 @@ Elige **Entrenamiento** en el menú para practicar contra un muñeco, sin reloj 
 - **Muñeco:** *Quieto*, *Bloquea* (para todo lo que no sea bajo), *Contraataca* (bloquea y responde con un golpe rápido) o *Pelea* (la CPU en Fácil).
 - **Vida que se recupera:** si nadie recibe golpes durante casi 2 segundos, la vida de los dos se rellena. Las heridas y los huesos rotos se quedan hasta que alguien cae.
 - **Datos en pantalla:** daño del último golpe (o lo que se come la guardia si lo bloquean) y tu mejor combo, con golpes y daño.
-- **Retos de combo:** siete retos que se superan solos al hacerlos: combo de tres, lanzador, combo aéreo, zancadilla y remate en el suelo, cinco golpes seguidos, romper un hueso dentro de un combo y conectar la Furia.
+- **Retos:** ocho retos que se superan solos al hacerlos: combo de tres, lanzador, combo aéreo, zancadilla y remate en el suelo, cinco golpes seguidos, romper un hueso dentro de un combo, acertar la técnica de tu luchador y conectar la Furia.
 - **Ejecuciones siempre a mano:** cualquier K.O. con la Furia lanza la Ejecución de tu arma, y después vuelve a empezar el entrenamiento.
 - **Teclas:** <kbd>R</kbd> reinicia la posición, <kbd>T</kbd> llena la Furia y <kbd>N</kbd> pasa al siguiente reto. En el móvil, el menú de pausa tiene *Llenar Furia* y *Siguiente reto*.
 
@@ -92,7 +92,7 @@ Elige **Entrenamiento** en el menú para practicar contra un muñeco, sin reloj 
 - **Controles:** desde el menú o la pausa, cambia cualquier tecla de los dos jugadores. Pulsa la acción y luego la tecla nueva (Esc cancela). Si la tecla ya estaba en uso, se la quita a la otra acción. Se guardan en el navegador, y la guía, la tabla de movimientos y los retos de entrenamiento muestran tus teclas. *Restaurar teclas* vuelve a las de siempre.
 
 ## Récords, logros y trajes
-El botón **Logros** del menú muestra tus récords (combates ganados, mejor combo, huesos rotos, ejecuciones por arma, Furias, decapitaciones, rondas perfectas y torneos) y 20 logros con su progreso. Cuentan los combates del Jugador 1, salvo en Entrenamiento (allí solo cuenta el logro de superar los retos). Al conseguir un logro aparece un aviso en pantalla y, al acabar el combate, sale en el resumen.
+El botón **Logros** del menú muestra tus récords (combates ganados, mejor combo, huesos rotos, ejecuciones por arma, Furias, decapitaciones, rondas perfectas y torneos) y 21 logros con su progreso. Cuentan los combates del Jugador 1, salvo en Entrenamiento (allí solo cuenta el logro de superar los retos). Al conseguir un logro aparece un aviso en pantalla y, al acabar el combate, sale en el resumen.
 
 | Logro | Cómo se consigue |
 |---|---|
@@ -105,12 +105,13 @@ El botón **Logros** del menú muestra tus récords (combates ganados, mejor com
 | Sin cabeza | Decapita a un rival |
 | Intocable | Gana una ronda sin recibir daño |
 | Muro | 5 paradas perfectas en un combate |
+| Estilo propio | Acierta la técnica de los cinco luchadores |
 | Desde las sombras | Asesta 15 puñaladas con Nyx |
 | Pincho moruno | Clava al rival en los pinchos de la Mazmorra |
 | A la parrilla | Haz que el rival se coma un chorro de fuego en la Fragua |
 | Campeón | Gana el Torneo |
 | Superviviente · Imparable | Supera 5 y 10 oleadas en Supervivencia |
-| Alumno aplicado | Supera los 7 retos del Entrenamiento |
+| Alumno aplicado | Supera los 8 retos del Entrenamiento |
 
 **Trajes:** cambian la ropa del luchador (el color del equipo sigue en las barras). Se eligen con el botón *Traje* de la ficha de cada luchador.
 
@@ -145,6 +146,30 @@ Elige **Supervivencia** en el menú: rivales al azar, uno tras otro, a una sola 
 | Tigre | Ágil: corre un 18 % más y salta más alto |
 | Brakk | Coloso: 148 de vida y recibe un 3 % menos de daño, pero es un 6 % más lento |
 | Nyx | Sombra: su dash gasta la mitad de aguante (7 en vez de 14) y, tras un dash hacia atrás, durante 1 s su siguiente golpe es una **puñalada** con un 30 % más de daño |
+
+## Técnicas: un movimiento propio por luchador
+Cada luchador tiene una **técnica** en el botón de Furia (<kbd>H</kbd> / <kbd>J</kbd>, **B** en el mando, *Técnica* en el móvil) mientras la barra de Furia **no** está llena; con la barra llena, ese botón lanza la Furia. La técnica gasta aguante y se recarga en unos segundos: la barrita de color junto a la Furia se llena y se ilumina cuando está lista. Al lanzarla, el luchador grita su nombre, así que el rival tiene un instante para reaccionar. En la ficha de cada luchador del menú se explica su técnica.
+
+| Luchador | Técnica | Qué hace | Cómo se defiende | Recarga |
+|---|---|---|---|---|
+| Kenji | **Iai** | Se agacha con el arma envainada y, tras un instante, cruza al rival de un tajo relámpago y queda a su espalda (deja sangrando). Alcanza unos 300 px | Bloquear o parar durante la postura; después del tajo, Kenji queda de espaldas un momento | 7 s |
+| Valka | **Carga del norte** | Embestida con el hombro que **aguanta golpes ligeros** sin detenerse (*¡Aguanta!*), rompe la guardia y estampa al rival contra el suelo o la pared | Un golpe fuerte o cargado la frena; una parada perfecta la deja vendida | 7 s |
+| Tigre | **Salto del tigre** | Patada voladora que cruza media arena (unos 500 px) y derriba al rival | Bloquearla o apartarse; si falla, aterriza vendido | 5,5 s |
+| Brakk | **Pisotón** | Levanta la pierna (aguantando golpes ligeros) y pisa con tal fuerza que tiembla el suelo: tumba a quien esté a menos de 270 px. **No se bloquea** | Saltar en el momento justo; Brakk tarda en recuperarse | 5,5 s |
+| Nyx | **Paso sombrío** | Se desvanece en humo, reaparece a la espalda del rival y lo apuñala **sin que pueda bloquear** (cuenta como puñalada, +30 %). Si el rival está contra la pared, aparece delante | Golpearla mientras se desvanece o apartarse antes de la puñalada | 6,5 s |
+
+Medido en 1.000 combates simulados de CPU contra CPU, todos los luchadores ganan entre el 45 % y el 55 % (en Normal y en Difícil).
+
+La CPU también usa las técnicas, cada una cuando mejor le va: Brakk y Valka contra un rival que se cubre, Kenji y Tigre a media distancia o tras un fallo tuyo, y Nyx cuando te cubres o cargas un golpe.
+
+## Cada luchador pelea a su manera
+Contra la CPU, el luchador rival tiene su propia personalidad además de la dificultad:
+
+- **Kenji** es paciente: ataca menos, castiga más tus fallos y a veces se pone en postura de contraataque cuando te ve venir.
+- **Valka** presiona sin parar y encadena combos más largos.
+- **Tigre** salta encima del rival y cae en picado a menudo.
+- **Brakk** se cubre menos y carga golpes fuertes enormes.
+- **Nyx** se aparta con un dash hacia atrás y vuelve al momento con una puñalada.
 
 ## Ayudas en pantalla
 Con **Ayudas: Sí** (en *Ajustes*, desde el menú o la pausa):
@@ -243,6 +268,7 @@ Las estocadas de la lanza, el tercer golpe y la embestida de la espada y la embe
 | Lanzar el arma | F + G a la vez (lejos) | K + L a la vez (lejos) | El arma vuela girando (la lanza, recta). Los filos y la lanza pueden quedarse clavados en el cuerpo hasta que se la arranca. Se puede bloquear, parar o desviar con otro golpe |
 | Recoger arma | Mantén S encima | Mantén ↓ encima | Recupera tu arma o la del rival |
 | Remate en el suelo | S + G junto al caído | ↓ + L junto al caído | Golpea al rival tumbado y lo hace rebotar |
+| Técnica | H sin la Furia llena | J sin la Furia llena | Movimiento propio de cada luchador (ver *Técnicas*). Se recarga en unos segundos |
 | Furia | H | J | Con la barra llena: embestida que, si conecta, lanza el remate cinematográfico de tu arma (ver abajo). Se puede bloquear, parar o esquivar, y si falla quedas vendido |
 
 Si un rival que sale despedido choca contra el borde de la arena, rebota envuelto en chispas de las antorchas y se le puede volver a golpear. El contador de combo muestra los golpes y el daño acumulado; los tajos con filo dejan un corte luminoso en el aire.
