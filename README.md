@@ -6,7 +6,7 @@ Juego de pelea 1 contra 1 con cinco luchadores y armas cuerpo a cuerpo, en un so
 - **Huesos rotos:** los golpes fuertes rompen el hueso que tocan, con crujido, cámara lenta y rayos X. El miembro queda doblado y cambia cómo pelea el luchador.
 - **Sangre (Normal / Extrema):** chorros que laten, heridas en el cuerpo, niebla de sangre, salpicaduras en pantalla, charcos y amputaciones o decapitaciones en el K.O. con armas de filo.
 - **Arenas:** Luna, Ocaso, Tormenta (lluvia, rayos y suelo mojado con reflejos), Mazmorra (paredes con pinchos) y Fragua (rejillas que escupen fuego y hornos que queman).
-- **Modos:** contra la CPU (3 dificultades), 2 jugadores en el mismo teclado, Torneo o Entrenamiento. Al mejor de 3 rondas, con 140 de vida por luchador.
+- **Modos:** contra la CPU (3 dificultades), 2 jugadores en el mismo teclado, Torneo, Supervivencia o Entrenamiento. Al mejor de 3 rondas, con 140 de vida por luchador.
 - **Móvil:** cruceta deslizable, botones grandes (Ligero, Fuerte, Dash, Furia), vibración en los impactos, pantalla completa y modo vertical con los controles bajo la arena.
 
 ## Luchadores
@@ -92,7 +92,7 @@ Elige **Entrenamiento** en el menú para practicar contra un muñeco, sin reloj 
 - **Controles:** desde el menú o la pausa, cambia cualquier tecla de los dos jugadores. Pulsa la acción y luego la tecla nueva (Esc cancela). Si la tecla ya estaba en uso, se la quita a la otra acción. Se guardan en el navegador, y la guía, la tabla de movimientos y los retos de entrenamiento muestran tus teclas. *Restaurar teclas* vuelve a las de siempre.
 
 ## Récords, logros y trajes
-El botón **Logros** del menú muestra tus récords (combates ganados, mejor combo, huesos rotos, ejecuciones por arma, Furias, decapitaciones, rondas perfectas y torneos) y 18 logros con su progreso. Cuentan los combates del Jugador 1, salvo en Entrenamiento (allí solo cuenta el logro de superar los retos). Al conseguir un logro aparece un aviso en pantalla y, al acabar el combate, sale en el resumen.
+El botón **Logros** del menú muestra tus récords (combates ganados, mejor combo, huesos rotos, ejecuciones por arma, Furias, decapitaciones, rondas perfectas y torneos) y 20 logros con su progreso. Cuentan los combates del Jugador 1, salvo en Entrenamiento (allí solo cuenta el logro de superar los retos). Al conseguir un logro aparece un aviso en pantalla y, al acabar el combate, sale en el resumen.
 
 | Logro | Cómo se consigue |
 |---|---|
@@ -109,6 +109,7 @@ El botón **Logros** del menú muestra tus récords (combates ganados, mejor com
 | Pincho moruno | Clava al rival en los pinchos de la Mazmorra |
 | A la parrilla | Haz que el rival se coma un chorro de fuego en la Fragua |
 | Campeón | Gana el Torneo |
+| Superviviente · Imparable | Supera 5 y 10 oleadas en Supervivencia |
 | Alumno aplicado | Supera los 7 retos del Entrenamiento |
 
 **Trajes:** cambian la ropa del luchador (el color del equipo sigue en las barras). Se eligen con el botón *Traje* de la ficha de cada luchador.
@@ -127,6 +128,14 @@ Todo se guarda en el navegador; *Borrar récords y logros* lo pone a cero.
 Elige **Torneo** en el menú: cuatro combates seguidos: tres contra otros luchadores elegidos al azar, con armas al azar, en cada arena (Luna, Ocaso, Tormenta) y con dificultad creciente. El último es en la Mazmorra contra **la Sombra**, un reflejo oscuro de tu luchador con 190 de vida, Furia más rápida y la CPU en Difícil.
 - Antes de cada combate, una pantalla VS muestra al rival, su arma, la arena y tu progreso.
 - Si caes, puedes reintentar ese combate. Se guarda tu mejor marca y las veces que has sido campeón.
+
+## Supervivencia
+Elige **Supervivencia** en el menú: rivales al azar, uno tras otro, a una sola ronda cada uno. Aguanta todo lo que puedas.
+- **Vida que se arrastra:** empiezas cada combate con la vida con la que acabaste el anterior, más 35 puntos (sin pasar de tu máximo). Los huesos sí se curan entre combates.
+- **Cada vez más duro:** las oleadas 1 y 2 son en Fácil, de la 3 a la 5 en Normal y a partir de la 6 en Difícil. Desde la oleada 7, cada rival tiene 5 puntos más de vida que el anterior.
+- **La Sombra vuelve:** en las oleadas 5, 10, 15… te espera tu reflejo oscuro, con 15 puntos más de vida cada vez que regresa.
+- **Arenas en rotación:** Luna, Ocaso, Tormenta, Mazmorra y Fragua, y vuelta a empezar.
+- Antes de cada combate, la pantalla VS muestra la oleada, la arena, tu vida y tu récord. Al caer se guarda tu mejor marca, que también aparece en **Logros**.
 
 ## Rasgos de cada luchador
 | Luchador | Rasgo |

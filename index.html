@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Huesos Rotos</title>
-<meta name="claude:search" content="Juego de pelea 1 contra 1 con cinco luchadores (Kenji, Valka, Tigre, Brakk y la asesina encapuchada Nyx) y armas cuerpo a cuerpo: espada, katana, hacha, martillo, bate con clavos, lanza y dagas dobles. Combos, dash, ataques aéreos, caída en picado, paradas y una Furia cinematográfica distinta para cada arma (empalar, desgarrar, aplastar, decapitar); los golpes fuertes rompen huesos con rayos X y cámara lenta, con chorros de sangre, amputaciones y salpicaduras en pantalla. Lanza el arma, desarma al rival, resbala en la sangre y destroza cajas, barriles y ánforas con luz y sombras dinámicas. Contra la CPU, a dos jugadores o en un torneo con jefe final, en cinco arenas: luna, ocaso, tormenta con lluvia, una mazmorra con paredes de pinchos y una fragua con chorros de fuego. Modo entrenamiento, logros con trajes desbloqueables, mando y teclas configurables, y repeticiones que se guardan en vídeo. Jugable en móvil con cruceta táctil.">
+<meta name="claude:search" content="Juego de pelea 1 contra 1 con cinco luchadores (Kenji, Valka, Tigre, Brakk y la asesina encapuchada Nyx) y armas cuerpo a cuerpo: espada, katana, hacha, martillo, bate con clavos, lanza y dagas dobles. Combos, dash, ataques aéreos, caída en picado, paradas y una Furia cinematográfica distinta para cada arma (empalar, desgarrar, aplastar, decapitar); los golpes fuertes rompen huesos con rayos X y cámara lenta, con chorros de sangre, amputaciones y salpicaduras en pantalla. Lanza el arma, desarma al rival, resbala en la sangre y destroza cajas, barriles y ánforas con luz y sombras dinámicas. Contra la CPU, a dos jugadores o en un torneo con jefe final, en cinco arenas: luna, ocaso, tormenta con lluvia, una mazmorra con paredes de pinchos y una fragua con chorros de fuego. Modos entrenamiento y supervivencia, logros con trajes desbloqueables, mando y teclas configurables, y repeticiones que se guardan en vídeo. Jugable en móvil con cruceta táctil.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
@@ -170,7 +170,7 @@ body.touch .keysonly{display:none}
 <div class="ov" id="menu" role="dialog" aria-modal="true" aria-labelledby="ttl"><div class="card">
   <h1 id="ttl">Huesos Rotos</h1>
   <p class="sub">Duelo a muerte 1 contra 1. Encadena combos, carga golpes fuertes y oye crujir el hueso.</p>
-  <div class="seg" id="modes" role="radiogroup" aria-label="Modo de juego"><button role="radio" data-mode="1">1 jugador vs CPU</button><button role="radio" data-mode="2">2 jugadores</button><button role="radio" data-mode="3">Torneo</button><button role="radio" data-mode="4">Entrenamiento</button></div>
+  <div class="seg" id="modes" role="radiogroup" aria-label="Modo de juego"><button role="radio" data-mode="1">1 jugador vs CPU</button><button role="radio" data-mode="2">2 jugadores</button><button role="radio" data-mode="3">Torneo</button><button role="radio" data-mode="4">Entrenamiento</button><button role="radio" data-mode="5">Supervivencia</button></div>
   <div class="pick">
     <section class="pl p1" aria-labelledby="p1name"><h2 class="ph" id="p1name">Jugador 1</h2>
       <div class="chr"><button class="carr" data-p="0" data-d="-1" aria-label="Jugador 1: luchador anterior">‹</button><canvas class="cprev" width="240" height="300" aria-hidden="true"></canvas><div class="cinfo"><b class="cname"></b><small class="cdesc"></small><small class="ctrait"></small><button class="suit" data-p="0"></button></div><button class="carr" data-p="0" data-d="1" aria-label="Jugador 1: luchador siguiente">›</button></div>
@@ -178,7 +178,7 @@ body.touch .keysonly{display:none}
       <b class="wname"></b><small class="wdesc"></small><div class="stats"></div>
     </section>
     <div class="vs" aria-hidden="true">VS</div>
-    <section class="pl p2" aria-labelledby="p2name"><h2 class="ph" id="p2name">CPU</h2><div class="ladder" id="ladder" hidden><p>Cuatro combates seguidos, cada uno en una arena y más duro que el anterior. Al final te espera <b>la Sombra</b>, un reflejo oscuro de ti mismo.</p><ol id="lad"></ol><p class="best" id="best"></p></div>
+    <section class="pl p2" aria-labelledby="p2name"><h2 class="ph" id="p2name">CPU</h2><div class="ladder" id="ladder" hidden><p id="ladp">Cuatro combates seguidos, cada uno en una arena y más duro que el anterior. Al final te espera <b>la Sombra</b>, un reflejo oscuro de ti mismo.</p><ol id="lad"></ol><p class="best" id="best"></p></div>
       <div class="chr"><button class="carr" data-p="1" data-d="-1" aria-label="Rival: luchador anterior">‹</button><canvas class="cprev" width="240" height="300" aria-hidden="true"></canvas><div class="cinfo"><b class="cname"></b><small class="cdesc"></small><small class="ctrait"></small><button class="suit" data-p="1"></button></div><button class="carr" data-p="1" data-d="1" aria-label="Rival: luchador siguiente">›</button></div>
       <div class="wsel"><button class="arr" data-p="1" data-d="-1" aria-label="Rival: arma anterior">‹</button><canvas class="wprev" width="440" height="128" aria-hidden="true"></canvas><button class="arr" data-p="1" data-d="1" aria-label="Rival: arma siguiente">›</button></div>
       <b class="wname"></b><small class="wdesc"></small><div class="stats"></div>
@@ -222,12 +222,14 @@ body.touch .keysonly{display:none}
         <h3>Torneo y luchadores</h3>
         <p>Al ganar el combate verás la repetición del golpe final a cámara lenta; pulsa cualquier tecla o toca para saltarla, o apágala en Repetición. Al final puedes guardarla en vídeo.</p>
         <p>En el modo Torneo encadenas cuatro combates, cada uno más duro, hasta la Sombra: tu reflejo oscuro, con más vida y Furia rápida. Cada luchador tiene su rasgo: Kenji es veloz, Valka incansable, Tigre ágil, Brakk un coloso y Nyx una sombra: su dash hacia atrás la hace intocable más tiempo y su siguiente golpe es una puñalada. La CPU aprende: si repites siempre el mismo ataque, lo verá venir (en Normal tarda más en leerte). Decide una vez por golpe si lo bloquea, así que los ataques variados entran.</p>
+        <h3>Supervivencia</h3>
+        <p>Rivales al azar uno tras otro, a una sola ronda. Tu vida pasa al siguiente combate con solo 35 puntos de recuperación, las arenas van rotando y la CPU se endurece. Cada cinco oleadas vuelve la Sombra, cada vez con más vida. Se guarda tu récord.</p>
         <h3>Entrenamiento</h3>
         <p>Practica contra un muñeco que está quieto, bloquea, contraataca o pelea. La vida se recupera sola, verás el daño de cada golpe y tu mejor combo, y siete retos de combo se superan al hacerlos. <span class="keysonly"><kbd>R</kbd> reinicia, <kbd>T</kbd> llena la Furia y <kbd>N</kbd> cambia de reto.</span><span class="touchonly">En la pausa puedes llenar la Furia o cambiar de reto.</span></p>
         <h3>La Fragua</h3>
         <p>Las rejillas del suelo se ponen al rojo y luego escupen una columna de fuego: apártate o empuja al rival encima. Las paredes son hornos que queman.</p>
         <h3>Logros y trajes</h3>
-        <p>En <b>Logros</b> verás tus récords y 18 logros. Algunos desbloquean trajes nuevos que eliges en la ficha de cada luchador.</p>
+        <p>En <b>Logros</b> verás tus récords y 20 logros. Algunos desbloquean trajes nuevos que eliges en la ficha de cada luchador.</p>
         <p>Cada arena tiene cajas, barriles o ánforas: lanza al rival contra ellos, golpéalos con un ataque fuerte o tírales el arma para hacerlos pedazos.</p>
       </section>
     </div>
@@ -1929,9 +1931,11 @@ const ACHS=[
   {id:'stab',n:'Desde las sombras',d:'Asesta 15 puñaladas con Nyx',ic:'🌑',v:S=>S.stab,max:15},
   {id:'spike',n:'Pincho moruno',d:'Clava al rival en los pinchos de la Mazmorra',ic:'📌',v:S=>S.spike,max:1},
   {id:'vent',n:'A la parrilla',d:'Haz que el rival se coma un chorro de fuego en la Fragua',ic:'🔥',v:S=>S.vent,max:1},
+  {id:'surv5',n:'Superviviente',d:'Supera 5 oleadas en Supervivencia',ic:'🔥',v:S=>S.surv,max:5},
+  {id:'surv10',n:'Imparable',d:'Supera 10 oleadas en Supervivencia',ic:'👑',v:S=>S.surv,max:10},
   {id:'champ',n:'Campeón',d:'Gana el Torneo',ic:'🏆',v:S=>S.champ,max:1},
   {id:'student',n:'Alumno aplicado',d:'Supera los 7 retos del Entrenamiento',ic:'🎓',v:S=>S.train,max:1}];
-const ST0=()=>({wins:0,matches:0,wd:[0,0,0],bones:0,combo:0,comboD:0,fury:0,ex:{},decap:0,perfect:0,parryBest:0,spike:0,vent:0,stab:0,champ:0,train:0,got:{}});
+const ST0=()=>({wins:0,matches:0,wd:[0,0,0],bones:0,combo:0,comboD:0,fury:0,ex:{},decap:0,perfect:0,parryBest:0,spike:0,vent:0,stab:0,surv:0,champ:0,train:0,got:{}});
 let ST=ST0();
 try{const s=JSON.parse(localStorage.getItem('huesos-rotos-logros')||'null');if(s&&typeof s==='object'){const d=ST0();for(const k in d)if(k in s&&typeof s[k]===typeof d[k])d[k]=s[k];if(!Array.isArray(d.wd)||d.wd.length!==3)d.wd=[0,0,0];ST=d}}catch(e){}
 const stSave=()=>{try{localStorage.setItem('huesos-rotos-logros',JSON.stringify(ST))}catch(e){}};
@@ -1946,7 +1950,7 @@ function drawToasts(rdt){const Q=G.toasts;if(!Q||!Q.length)return;const q=Q[0];q
   const s=Math.min(1.25,G.ps||1),k=q.t<.25?q.t/.25:q.t>q.d-.3?(q.d-q.t)/.3:1,w=Math.min(520*s,W*.6),h=58*s,x=W/2-w/2,y=H-h-(TOUCH?150:40)*s+(1-k)*30;
   ctx.save();ctx.globalAlpha=k;ctx.fillStyle='rgba(10,12,24,.92)';ctx.beginPath();ctx.roundRect(x,y,w,h,12*s);ctx.fill();ctx.strokeStyle='#ffd23f';ctx.lineWidth=2.5*s;ctx.stroke();
   fitTxt(q.txt,W/2,y+20*s,20*s,'#ffd23f',w-24*s);ctx.font=`600 ${13*s}px Rubik, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#e6e9f2';ctx.fillText(q.sub,W/2,y+42*s);ctx.restore()}
-function renderAch(){const cards=[[ST.wins,'combates ganados',`${ST.matches} jugados`],[ST.combo,'golpes en tu mejor combo',''],[ST.bones,'huesos rotos',''],[XW.reduce((a,w)=>a+(ST.ex[w]||0),0),'ejecuciones',XW.filter(w=>ST.ex[w]).map(w=>`${EXNAME[w]} ×${ST.ex[w]}`).join(' · ')],[ST.fury,'Furias conectadas',''],[ST.decap,'decapitaciones',''],[ST.perfect,'rondas perfectas',''],[ST.champ,'torneos ganados','']];
+function renderAch(){const cards=[[ST.wins,'combates ganados',`${ST.matches} jugados`],[ST.combo,'golpes en tu mejor combo',''],[ST.bones,'huesos rotos',''],[XW.reduce((a,w)=>a+(ST.ex[w]||0),0),'ejecuciones',XW.filter(w=>ST.ex[w]).map(w=>`${EXNAME[w]} ×${ST.ex[w]}`).join(' · ')],[ST.fury,'Furias conectadas',''],[ST.decap,'decapitaciones',''],[ST.perfect,'rondas perfectas',''],[ST.champ,'torneos ganados',''],[ST.surv,'oleadas en tu mejor Supervivencia','']];
   $('recs').innerHTML=cards.map(([v,a,b])=>`<div><b>${v}</b><span>${a}${b?'<br>'+esc(b):''}</span></div>`).join('');
   $('acnt').textContent=`(${achN()} de ${ACHS.length})`;
   $('achl').innerHTML=ACHS.map(a=>{const on=!!ST.got[a.id],v=Math.min(a.max,a.v(ST));return`<li class="${on?'on':''}"><i aria-hidden="true">${on?a.ic:'🔒'}</i><div><b>${a.n}</b><small>${a.d}${!on&&a.max>1?` · ${v}/${a.max}`:''}</small>${!on&&a.max>1?`<div class="bar" aria-hidden="true"><i style="width:${Math.round(100*v/a.max)}%"></i></div>`:''}</div></li>`}).join('');
@@ -1980,12 +1984,13 @@ function drawTrain(){const T=G.TR;if(!T)return;const s=G.hs,c=TCH[T.ch],y0=12+62
   ctx.fillText(`${lt} · Mejor: ${T.best} golpes (${Math.round(T.bestD)})`,W/2,y0+71*s);
   if(!TOUCH){ctx.font=`600 ${12*s}px Rubik, sans-serif`;ctx.fillStyle='rgba(207,214,234,.75)';ctx.fillText('R reiniciar · T llenar Furia · N siguiente reto · Esc pausa',W/2,H-16*s)}
   ctx.restore()}
-function startMatch(){G.parries=0;G.newAch=[];G.wins=G.train?[1,1]:[0,0];if(G.train)trainReset();G.round=1;G.breaks=[0,0];G.hist=[];G.readPop=false;startRound()}
+function startMatch(){G.parries=0;G.newAch=[];G.wins=G.train||(G.tour&&G.T&&G.T.surv)?[1,1]:[0,0];if(G.train)trainReset();G.round=1;G.breaks=[0,0];G.hist=[];G.readPop=false;startRound()}
 function startRound(){
   clearWorld();recReset();F[0].su=G.suit[0];F[1].su=G.mode===2||G.train?G.suit[1]:0;F[0].reset(WORLD/2-230,1,WEAPONS[G.sel[0]],G.chr[0]);F[1].reset(WORLD/2+230,-1,WEAPONS[G.sel[1]],G.chr[1]);
   if(G.tour&&G.T&&G.T.ladder[G.T.step].boss)makeBoss(F[1]);
+  const SV=G.tour&&G.T&&G.T.surv?G.T:null;if(SV){const L=SV.ladder[SV.step];if(L.extra){F[1].hp=F[1].maxHp=F[1].ghost=F[1].maxHp+L.extra}if(SV.hp!=null)F[0].hp=F[0].ghost=clamp(SV.hp,1,F[0].maxHp)}
   for(const e of edge)for(const k in e)e[k]=0;
-  G.timer=99;G.state='intro';G.introT=1.9;if(G.train){G.wins=[1,1];G.banner={txt:'Entrenamiento',t:0,d:1.05};SFX.bell();if(G.TR&&G.round===1&&!G.TR.said){G.TR.said=1;const c=TCH[G.TR.ch];say(`Entrenamiento. Reto 1: ${c.n}. ${TOUCH?c.kt:kx1(c.k)}.`)}}else{G.banner={txt:'Ronda '+G.round,t:0,d:1.05};SFX.bell();say(`Ronda ${G.round}. ${pname(0)} ${G.wins[0]}, ${pname(1)} ${G.wins[1]}.`)}
+  G.timer=99;G.state='intro';G.introT=1.9;if(G.train){G.wins=[1,1];G.banner={txt:'Entrenamiento',t:0,d:1.05};SFX.bell();if(G.TR&&G.round===1&&!G.TR.said){G.TR.said=1;const c=TCH[G.TR.ch];say(`Entrenamiento. Reto 1: ${c.n}. ${TOUCH?c.kt:kx1(c.k)}.`)}}else if(SV){G.banner={txt:'Oleada '+(SV.step+1),t:0,d:1.05};SFX.bell();say(`Oleada ${SV.step+1}.`)}else{G.banner={txt:'Ronda '+G.round,t:0,d:1.05};SFX.bell();say(`Ronda ${G.round}. ${pname(0)} ${G.wins[0]}, ${pname(1)} ${G.wins[1]}.`)}
 }
 function timeUp(){
   G.state='ko';G.koT=3.2;const w=F[0].hp===F[1].hp?-1:F[0].hp>F[1].hp?0:1;
@@ -2539,20 +2544,37 @@ function renderPick(i){renderChar(i);
 const ARN=['Luna','Ocaso','Tormenta','Mazmorra','Fragua'],DFN=['Fácil','Normal','Difícil'],VSF=[new Fighter(0),new Fighter(1)];
 function makeBoss(f){f.boss=true;f.look={...f.look,name:'Sombra',skin:'#4a4d5c',hair:f.look.hair?'#0c0b12':null,top:f.look.top===f.look.skin?'#4a4d5c':'#1b1824',arm:f.look.arm===f.look.skin?'#4a4d5c':'#1b1824',bracer:f.look.bracer?'#2a1f3d':null,pants:'#121019',feet:'#0a0910',belt:'#5a2fa0',team:'#8a4dff',teamD:'#4b2a8a'};f.col='#a070ff';f.dark='#4b2a8a';f.hp=f.maxHp=f.ghost=190;f.rageK=1.35}
 const tourRec=()=>{try{return JSON.parse(localStorage.getItem('huesos-rotos-torneo')||'{}')||{}}catch(e){return{}}};
-function renderLadder(){const L=[['Rival sorpresa',0,0],['Rival sorpresa',1,1],['Rival sorpresa',2,1],['la Sombra',3,2]];
+const TOUR_P=document.getElementById('ladp').innerHTML;
+const survRec=()=>{try{return JSON.parse(localStorage.getItem('huesos-rotos-superv')||'{}')||{}}catch(e){return{}}};
+function renderLadder(){if(G.modeSel===5){$('ladp').innerHTML='Rivales al azar, uno tras otro, en una sola ronda cada uno. Tu vida <b>no se recupera del todo</b> entre combates (+35) y cada oleada es más dura. Cada cinco oleadas vuelve <b>la Sombra</b>, más fuerte cada vez.';
+    $('lad').innerHTML=[['1–2','Fácil'],['3–5','Normal'],['6 en adelante','Difícil, y los rivales ganan vida']].map(([a,b])=>`<li>Oleadas ${a} · ${b}</li>`).join('')+'<li class="boss">Oleadas 5, 10, 15… · la Sombra</li>';
+    const r=survRec();$('best').textContent=r.best?`Tu récord: ${r.best} ${r.best===1?'oleada superada':'oleadas superadas'}.`:'';return}
+  $('ladp').innerHTML=TOUR_P;const L=[['Rival sorpresa',0,0],['Rival sorpresa',1,1],['Rival sorpresa',2,1],['la Sombra',3,2]];
   $('lad').innerHTML=L.map(([n,a,d],i)=>`<li${i===3?' class="boss"':''}>${n} · ${ARN[a]} · ${i===3?'jefe final':DFN[d]}</li>`).join('');
   const r=tourRec();$('best').textContent=r.champ?`Campeón ${r.champ} ${r.champ===1?'vez':'veces'}.`:r.best?`Tu mejor marca: ${r.best} ${r.best===1?'combate ganado':'combates ganados'}.`:''}
 function startTour(){const others=CHARS.map((_,i)=>i).filter(c=>c!==G.chr[0]).sort(()=>Math.random()-.5),rw=()=>Math.floor(Math.random()*WEAPONS.length);
   const keep=G.T&&G.T.keep||{sel1:G.sel[1],chr1:G.chr[1],arena:G.arena,diff:G.diff};
   G.T={step:0,keep,bones:0,done:false,ladder:[{ci:others[0],w:rw(),arena:0,diff:0},{ci:others[1],w:rw(),arena:1,diff:1},{ci:others[2],w:rw(),arena:2,diff:1},{ci:G.chr[0],w:rw(),arena:3,diff:2,boss:1}]};G.tour=true}
-function showVs(){const T=G.T,L=T.ladder[T.step];G.sel[1]=L.w;G.chr[1]=L.ci;G.arena=L.arena;G.diff=L.diff;
+function survWave(n){const boss=n%5===4,ci=boss?G.chr[0]:Math.floor(Math.random()*CHARS.length);return{ci,w:Math.floor(Math.random()*WEAPONS.length),arena:n%ARENAS.length,diff:n<2?0:n<5?1:2,boss:boss?1:0,extra:Math.max(0,n-5)*5+(boss?Math.floor(n/5)*15:0)}}
+function startSurv(){const keep=G.T&&G.T.keep||{sel1:G.sel[1],chr1:G.chr[1],arena:G.arena,diff:G.diff};G.T={surv:1,step:0,keep,bones:0,hp:null,done:false,ladder:[survWave(0)]};G.tour=true}
+function showVs(){const T=G.T;if(T.surv&&!T.ladder[T.step])T.ladder[T.step]=survWave(T.step);$('vsquit').textContent=T.surv?'Abandonar':'Abandonar torneo';const L=T.ladder[T.step];G.sel[1]=L.w;G.chr[1]=L.ci;G.arena=L.arena;G.diff=L.diff;
   portrait($('vsa'),VSF[0],G.sel[0],G.chr[0],false,1,G.suit[0]);portrait($('vsb'),VSF[1],L.w,L.ci,!!L.boss,-1);
-  const nm=L.boss?'Sombra':CHARS[L.ci].name;$('vstep').textContent=`Combate ${T.step+1} de ${T.ladder.length} · ${ARN[L.arena]}`;$('vstl').textContent=L.boss?'Jefe final':'Siguiente rival';
+  const nm=L.boss?'Sombra':CHARS[L.ci].name;$('vstep').textContent=T.surv?`Oleada ${T.step+1} · ${ARN[L.arena]}`+(T.hp!=null?` · tu vida: ${Math.round(T.hp)}`:''):`Combate ${T.step+1} de ${T.ladder.length} · ${ARN[L.arena]}`;$('vstl').textContent=L.boss?(T.surv?'Vuelve la Sombra':'Jefe final'):'Siguiente rival';
   $('vsan').innerHTML='';$('vsan').append(CHARS[G.chr[0]].name,Object.assign(document.createElement('small'),{textContent:WEAPONS[G.sel[0]].name}));
-  $('vsbn').innerHTML='';$('vsbn').append(nm,Object.assign(document.createElement('small'),{textContent:WEAPONS[L.w].name+(L.boss?' · más vida y Furia rápida':' · '+DFN[L.diff])}));
+  $('vsbn').innerHTML='';$('vsbn').append(nm,Object.assign(document.createElement('small'),{textContent:WEAPONS[L.w].name+(L.boss?' · más vida y Furia rápida':' · '+DFN[L.diff])+(L.extra&&!L.boss?` · +${L.extra} de vida`:'')}));
+  if(T.surv){const r=survRec();$('prog').innerHTML=`<li class="now">Oleada ${T.step+1}</li>`+(r.best?`<li class="done">Récord: ${r.best}</li>`:'');show('vs');say(`Oleada ${T.step+1}: ${nm} con ${WEAPONS[L.w].name}, en ${ARN[L.arena]}.`);return}
   $('prog').innerHTML=T.ladder.map((l,i)=>`<li class="${i<T.step?'done':i===T.step?'now':''}${l.boss?' boss':''}">${i+1}. ${l.boss?'Sombra':CHARS[l.ci].name}</li>`).join('');
   show('vs');say(`Combate ${T.step+1} de ${T.ladder.length}: ${nm} con ${WEAPONS[L.w].name}, en ${ARN[L.arena]}.`)}
-function tourEnd(w){const T=G.T;T.bones+=G.breaks[0];const r=tourRec();
+function survEnd(w){const T=G.T,r=survRec();T.bones+=G.breaks[0];
+  if(w===0){T.step++;T.hp=Math.min(F[0].maxHp,Math.max(1,F[0].hp)+35)}else T.done=true;
+  const best=Math.max(r.best||0,T.step),rec=T.step>(r.best||0);r.best=best;r.runs=(r.runs||0)+(T.done?1:0);try{localStorage.setItem('huesos-rotos-superv',JSON.stringify(r))}catch(e){}
+  if(T.step>(ST.surv||0)){ST.surv=T.step;achCheck()}
+  $('wtxt').textContent=w===0?`¡Oleada ${T.step} superada!`:'Has caído';$('wtxt').style.color=w===0?'#ff4b3e':'#c9a7ff';
+  const res=$('res');res.textContent='';const card=(t,a,b,c)=>{const d=document.createElement('div');d.style.setProperty('--c',c);d.append(Object.assign(document.createElement('b'),{textContent:t}),Object.assign(document.createElement('span'),{textContent:a}),Object.assign(document.createElement('span'),{textContent:b}));res.append(d)};
+  card('Supervivencia',`${T.step} ${T.step===1?'oleada superada':'oleadas superadas'}`,`${T.bones} huesos rotos en total`,'#ffd23f');
+  card(T.done?(rec&&T.step?'¡Nuevo récord!':'Récord'):'Tu vida',T.done?`${best} ${best===1?'oleada':'oleadas'}`:`${Math.round(T.hp)} de ${F[0].maxHp} (+35)`,T.done?(rec&&T.step?'Has superado tu mejor marca':'Inténtalo otra vez'):'Siguiente oleada: '+((T.step+1)%5===0?'¡la Sombra!':ARN[T.step%ARENAS.length]),T.done&&rec&&T.step?'#ffd23f':'#3ec7ff');
+  $('again').textContent=T.done?'Nuevo intento':'Siguiente oleada';$('tomenu').textContent='Salir'}
+function tourEnd(w){const T=G.T;if(T.surv)return survEnd(w);T.bones+=G.breaks[0];const r=tourRec();
   if(w===0){T.step++;r.best=Math.max(r.best||0,T.step);if(T.step>=T.ladder.length){T.done=true;r.champ=(r.champ||0)+1;ST.champ++;achCheck()}}
   try{localStorage.setItem('huesos-rotos-torneo',JSON.stringify(r))}catch(e){}
   $('wtxt').textContent=T.done?'¡Campeón del torneo!':w===0?'¡Victoria!':'Has caído';$('wtxt').style.color=T.done?'#ffd23f':w===0?'#ff4b3e':'#c9a7ff';
@@ -2567,7 +2589,7 @@ const group=(sel,attr,key,cb)=>{const gs=[...document.querySelectorAll(sel)];con
   for(const g of gs){const bs=[...g.querySelectorAll('button')];bs.forEach((b,k)=>{b.addEventListener('click',()=>{set(+b.dataset[attr]);save()});
     b.addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(d===undefined&&e.key!=='Home'&&e.key!=='End')return;e.preventDefault();e.stopPropagation();const n=e.key==='Home'?0:e.key==='End'?bs.length-1:(k+d+bs.length)%bs.length;bs[n].click();bs[n].focus()})})}
   return set};
-const setMode=group('#modes','mode','modeSel',()=>{G.mode=G.modeSel===2?2:1;G.train=G.modeSel===4;$('dumw').hidden=!G.train;if(G.picks)renderChar(1);const tr=G.modeSel===3;pls[1].classList.toggle('tour',tr);$('ladder').hidden=!tr;if(tr)renderLadder();const cpu=G.mode===1&&!tr;$('p2name').textContent=tr?'Torneo':G.train?'Muñeco':cpu?'CPU':'Jugador 2';$('diffw').style.visibility=cpu&&!G.train?'visible':'hidden';$('diffw').hidden=G.train;for(const b of pls[1].querySelectorAll('button:not(.suit)'))b.setAttribute('aria-label',b.getAttribute('aria-label').replace(/^[^:]+/,cpu?'CPU':'Jugador 2'))});
+const setMode=group('#modes','mode','modeSel',()=>{G.mode=G.modeSel===2?2:1;G.train=G.modeSel===4;$('dumw').hidden=!G.train;if(G.picks)renderChar(1);const tr=G.modeSel===3||G.modeSel===5;pls[1].classList.toggle('tour',tr);$('ladder').hidden=!tr;if(tr)renderLadder();const cpu=G.mode===1&&!tr;$('p2name').textContent=tr?(G.modeSel===5?'Supervivencia':'Torneo'):G.train?'Muñeco':cpu?'CPU':'Jugador 2';$('diffw').style.visibility=cpu&&!G.train?'visible':'hidden';$('diffw').hidden=G.train;for(const b of pls[1].querySelectorAll('button:not(.suit)'))b.setAttribute('aria-label',b.getAttribute('aria-label').replace(/^[^:]+/,cpu?'CPU':'Jugador 2'))});
 const setDiff=group('#diffs','d','diff');
 const setDummy=group('#dums','u','dummy');
 const setArena=group('#arenas','a','arena');
@@ -2581,12 +2603,12 @@ for(const b of document.querySelectorAll('.suit'))b.addEventListener('click',()=
 for(const b of document.querySelectorAll('.carr'))b.addEventListener('click',()=>{const p=+b.dataset.p;G.chr[p]=(G.chr[p]+ +b.dataset.d+CHARS.length)%CHARS.length;renderChar(p);save();sayPick(p,'c')});
 for(const b of document.querySelectorAll('.arr'))b.addEventListener('click',()=>{const p=+b.dataset.p;G.sel[p]=(G.sel[p]+ +b.dataset.d+WEAPONS.length)%WEAPONS.length;renderPick(p);save();sayPick(p,'w')});
 setMode(1);setDummy(0);setDiff(1);setArena(0);setGore(1);setMute(1);setSoft(RM0?1:0);setRpl(1);setAid(1);
-try{const s=JSON.parse(localStorage.getItem('huesos-rotos')||'null');if(s){if(Array.isArray(s.sel))G.sel=s.sel.map(v=>clamp(v|0,0,WEAPONS.length-1));if(Array.isArray(s.chr))G.chr=s.chr.map(v=>clamp(v|0,0,CHARS.length-1));setMode([2,3,4].includes(s.mode)?s.mode:1);if('dummy'in s)setDummy(clamp(s.dummy|0,0,3));setDiff(clamp(s.diff|0,0,2));setArena(clamp(s.arena|0,0,4));setGore(s.gore?1:0);if('mute'in s)setMute(s.mute?0:1);if('soft'in s)setSoft(s.soft?1:0);if('rpl'in s)setRpl(s.rpl?1:0);if('aid'in s)setAid(s.aid?1:0);if(Array.isArray(s.suit))G.suit=s.suit.slice(0,2).map(v=>clamp(v|0,0,SUITS.length-1))}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('huesos-rotos')||'null');if(s){if(Array.isArray(s.sel))G.sel=s.sel.map(v=>clamp(v|0,0,WEAPONS.length-1));if(Array.isArray(s.chr))G.chr=s.chr.map(v=>clamp(v|0,0,CHARS.length-1));setMode([2,3,4,5].includes(s.mode)?s.mode:1);if('dummy'in s)setDummy(clamp(s.dummy|0,0,3));setDiff(clamp(s.diff|0,0,2));setArena(clamp(s.arena|0,0,4));setGore(s.gore?1:0);if('mute'in s)setMute(s.mute?0:1);if('soft'in s)setSoft(s.soft?1:0);if('rpl'in s)setRpl(s.rpl?1:0);if('aid'in s)setAid(s.aid?1:0);if(Array.isArray(s.suit))G.suit=s.suit.slice(0,2).map(v=>clamp(v|0,0,SUITS.length-1))}}catch(e){}
 const fsOK=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
 const goFull=()=>{const el=document.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;if(!fsOK||!rq||document.fullscreenElement||document.webkitFullscreenElement)return;try{const p=rq.call(el,{navigationUI:'hide'});if(p&&p.then)p.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}catch(e){}};
 if(!fsOK)$('fs').remove();else $('fs').addEventListener('click',goFull);
-$('go').addEventListener('click',()=>{initAudio();if(TOUCH)goFull();if(G.modeSel===3){startTour();showVs()}else{show(null);startMatch()}});
-$('again').addEventListener('click',()=>{initAudio();if(G.tour){if(G.T.done)startTour();showVs()}else{show(null);startMatch()}});
+$('go').addEventListener('click',()=>{initAudio();if(TOUCH)goFull();if(G.modeSel===5){startSurv();showVs()}else if(G.modeSel===3){startTour();showVs()}else{show(null);startMatch()}});
+$('again').addEventListener('click',()=>{initAudio();if(G.tour){if(G.T.done){if(G.T.surv)startSurv();else startTour()}showVs()}else{show(null);startMatch()}});
 $('tomenu').addEventListener('click',()=>{endTour();G.state='menu';show('menu');startDemo()});
 $('vsgo').addEventListener('click',()=>{initAudio();show(null);startMatch()});
 $('vsquit').addEventListener('click',()=>{endTour();G.state='menu';show('menu');startDemo()});
