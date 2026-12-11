@@ -15,6 +15,7 @@ El primer modo del menú. Una campaña de seis capítulos con escenas dibujadas 
 - **Prólogo:** el Rey Hueso, un tirano que no quiso morir, vuelve a levantarse bajo el eclipse y su corona llama a los mejores guerreros. Cada luchador tiene su propio motivo para acudir.
 - **Seis capítulos:** *El umbral*, *Ocaso de sangre*, *La tormenta* (tres rivales), *Viejas cuentas* (tu rival personal: Kenji y Nyx, Valka/Tigre y Brakk), *Tu reflejo* (la Sombra) y *El trono de huesos*. Cada rival lleva su arma característica y cada pareja tiene su conversación.
 - **El Rey Hueso:** 235 de vida, a una sola ronda y sin reloj, con una maza de fémur y cráneo. Al bajar de la mitad **despierta**: se cura 15 puntos, te empuja, ataca un 15 % más fuerte y un 12 % más rápido, y hace brotar huesos del suelo bajo tus pies (una marca roja avisa antes). Suena su propio tema.
+- **Entre capítulos:** una escena de victoria con la frase de tu luchador y el mapa del viaje, que marca los capítulos superados y el siguiente, y se pasa sola al próximo capítulo.
 - **Continuar:** si caes, una cuenta atrás de 10 segundos te deja reintentar el combate.
 - **Finales:** cinco finales distintos, uno por luchador, y créditos. El récord guarda los continues y el tiempo.
 - La dificultad sube con cada capítulo y depende de la que elijas en el menú.

@@ -309,7 +309,7 @@ body.touch .keysonly{display:none}
   <section class="hpan" id="hp2" role="tabpanel" aria-labelledby="ht2" hidden><div class="hcols">
     <div>
       <h3>Historia</h3>
-      <p><b>La Corona de Hueso</b>: seis capítulos con escenas, diálogos y un final propio para cada luchador. Vences a tres rivales, a tu rival personal, a tu Sombra y al <b>Rey Hueso</b> en el Osario. Cuando le quede la mitad de vida despierta: se cura, pega más fuerte y hace brotar huesos del suelo, así que apártate al ver la marca roja. Si caes, tienes 10 segundos para <b>Continuar</b>. <span class="keysonly"><kbd>Intro</kbd> avanza el texto y <kbd>Esc</kbd> salta la escena.</span><span class="touchonly">Toca para avanzar o pulsa Saltar.</span></p>
+      <p><b>La Corona de Hueso</b>: seis capítulos con escenas, diálogos y un final propio para cada luchador. Vences a tres rivales, a tu rival personal, a tu Sombra y al <b>Rey Hueso</b> en el Osario. Cuando le quede la mitad de vida despierta: se cura, pega más fuerte y hace brotar huesos del suelo, así que apártate al ver la marca roja. Tras cada victoria, el mapa del viaje te lleva solo al siguiente capítulo. Si caes, tienes 10 segundos para <b>Continuar</b> o puedes rendirte. <span class="keysonly"><kbd>Intro</kbd> avanza el texto y <kbd>Esc</kbd> salta la escena.</span><span class="touchonly">Toca para avanzar o pulsa Saltar.</span></p>
       <h3>Torneo</h3>
       <p>Cuatro combates seguidos, cada uno más duro y en otra arena, hasta la <b>Sombra</b>: tu reflejo oscuro, con más vida y Furia rápida. Si caes, puedes reintentar ese combate.</p>
       <h3>Supervivencia</h3>
@@ -2038,7 +2038,7 @@ function padPoll(rdt){const gp=padList();if(gp.length!==PAD.n){PAD.n=gp.length;i
   if(open){const p=gp[0],ax=p.axes[0]||0,ay=p.axes[1]||0,st={u:B(p,12)||ay<-.6,d:B(p,13)||ay>.6,l:B(p,14)||ax<-.6,r:B(p,15)||ax>.6,a:B(p,0),b:B(p,1),s:B(p,9)},pv=PAD.menu;
     for(const k in held[0])held[0][k]=false;
     const dir=['u','d','l','r'].find(k=>st[k]);if(dir){if(!pv[dir]){PAD.navT=.38;padNav(open,dir)}else{PAD.navT-=rdt;if(PAD.navT<=0){PAD.navT=.11;padNav(open,dir)}}}
-    if(st.a&&!pv.a){const el=document.activeElement;if(el&&el.click&&$(open).contains(el))el.click();else{const f=$(firstFocus[open]);if(f)f.focus()}}
+    if(st.a&&!pv.a){const el=document.activeElement;if(el&&el.click&&$(open).contains(el))el.click();else{const f=$(firstFocus[open]);if(f){f.focus();if(document.activeElement!==f)f.click()}}}
     if(st.b&&!pv.b){if(open==='help')closeHelp();else if(open==='keys')closeKeys();else if(open==='opts')closeOpts();else if(open==='ach')$('aclose').click();else if(open==='pause')togglePause();else if(open==='vs')$('vsquit').click()}
     if(st.s&&!pv.s){const f={menu:'go',pause:'resume',over:'again',vs:'vsgo',keys:'kclose',help:'hclose',opts:'oclose',ach:'aclose'}[open];if(f)$(f).click()}
     PAD.menu=st;PAD.prev=null;return}
@@ -2265,7 +2265,7 @@ function endRound(){
     $('wtxt').style.color=w?'#3ec7ff':'#ff4b3e';
     const res=$('res');res.textContent='';
     for(const i of[0,1]){const d=document.createElement('div');d.style.setProperty('--c',F[i].col);if(i===w)d.className='win';const b=document.createElement('b');b.textContent=pname(i)+(i===w?' · gana':'');const r=document.createElement('span');r.textContent=`${F[i].look?F[i].look.name:CHARS[G.chr[i]].name} · ${F[i].w.name||WEAPONS[G.sel[i]].name}`;const t=document.createElement('span');t.textContent=`${G.wins[i]} ${G.wins[i]===1?'ronda':'rondas'} · ${G.breaks[i]} ${G.breaks[i]===1?'hueso roto':'huesos rotos'}`;d.append(b,r,t);res.append(d)}
-    if(G.tour&&tourEnd(w)==='scene')return;
+    if(G.tour){if(tourEnd(w)==='scene')return}
     else{$('again').textContent='Revancha';$('tomenu').textContent='Cambiar luchadores'}
     $('rpsave').hidden=!(G.lastRp&&canRecVid());$('rpout').hidden=true;$('rpout').textContent='';$('rpbtn').textContent='🎬 Guardar la repetición en vídeo';
     if(G.newAch&&G.newAch.length){const d=document.createElement('div');d.style.setProperty('--c','#ffd23f');d.style.gridColumn='1/-1';d.append(Object.assign(document.createElement('b'),{textContent:'🏆 '+(G.newAch.length>1?'Logros nuevos':'Logro nuevo')}),Object.assign(document.createElement('span'),{textContent:G.newAch.join(' · ')}));$('res').append(d)}
@@ -2765,7 +2765,7 @@ const say=t=>{const l=$('live');l.textContent='';setTimeout(()=>{l.textContent=t
 const pname=i=>i===0?'Jugador 1':G.train?'Muñeco':G.tour&&F[1].look?F[1].look.name:G.mode===1?'CPU':'Jugador 2';
 const focusables=el=>[...el.querySelectorAll('button,[href],summary,[tabindex]:not([tabindex="-1"])')].filter(b=>!b.disabled&&b.offsetParent!==null&&b.tabIndex>=0&&getComputedStyle(b).visibility!=='hidden');
 const firstFocus={menu:'go',pause:'resume',over:'again',help:'hclose',vs:'vsgo',keys:'kclose',ach:'aclose',opts:'oclose',story:'story'};
-const show=id=>{for(const o of OVS)$(o).hidden=o!==id;for(const k in held[0])held[0][k]=false;const play=!id;$('touch').classList.toggle('show',play);$('pbtn').classList.toggle('show',play);
+let showT=0;const show=id=>{showT=performance.now();for(const o of OVS)$(o).hidden=o!==id;for(const k in held[0])held[0][k]=false;const play=!id;$('touch').classList.toggle('show',play);$('pbtn').classList.toggle('show',play);
   $('c').setAttribute('aria-hidden',id?'true':'false');if(id){const f=$(firstFocus[id]);if(f&&!TOUCH)setTimeout(()=>f.focus({preventScroll:true}),30)}else if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()};
 const openHelp=()=>{helpFrom=OVS.find(o=>!$(o).hidden)||null;lastFocus=document.activeElement;show('help');$('help').scrollTop=0;setTimeout(()=>$('hclose').focus(),30)};
 const closeHelp=()=>{show(helpFrom);if(lastFocus&&lastFocus.focus)setTimeout(()=>lastFocus.focus(),30)};
@@ -2777,6 +2777,7 @@ document.querySelectorAll('.htabs [role=tab]').forEach((t,i,ts)=>{t.addEventList
 addEventListener('keydown',e=>{if(KLS)return;const open=OVS.find(o=>!$(o).hidden);if(!open)return;
   if(open==='story'){if(e.key==='Tab')return;if((e.key==='Enter'||e.key===' ')&&document.activeElement===$('skip'))return;e.preventDefault();e.stopPropagation();if(e.repeat)return;
     if(e.key==='Escape'){storySkip();return}const a=KM[0][e.code]||KM[1][e.code];if(e.key==='Enter'||e.key===' '||['light','heavy','up','sp'].includes(a))storyPress();return}
+  if((e.key==='Enter'||e.key===' ')&&['over','vs','pause'].includes(open)&&!$(open).contains(document.activeElement)){e.preventDefault();e.stopPropagation();if(!e.repeat&&performance.now()-showT>600)$(firstFocus[open]).click();return}
   if(e.key==='Escape'&&open==='help'){e.preventDefault();e.stopPropagation();closeHelp();return}
   if(e.key==='Escape'&&open==='ach'){e.preventDefault();e.stopPropagation();$('aclose').click();return}
   if(e.key==='Escape'&&open==='keys'){e.preventDefault();e.stopPropagation();closeKeys();return}
@@ -2910,6 +2911,11 @@ const STY={
     '43':[[1,'¿Tú eres la sombra que mata reyes? Te imaginaba más alta.'],[0,'Y yo a ti más listo. Los dos nos equivocamos.']],
     '41':[[1,'Hueles a sangre ajena.'],[0,'Y tú a nieve. Las dos cosas se limpian.']],
     '40':[[1,'Diez años buscándote, asesina.'],[0,'Y diez años viéndote buscar, ronin. Nunca fuiste discreto.'],[1,'Mataste a mi maestro.'],[0,'Me lo encargó el Rey Hueso. Por eso vengo a por él. Apártate o cae.']]},
+  win:[['Una espada sin propósito es solo hierro.','El ocaso tiñe la hoja. No es mi sangre.','La lluvia limpia el filo. Sigamos.','Mi maestro ya puede descansar. Tu amo es el siguiente.','Hasta mi sombra se arrodilla ante el acero.'],
+    ['Otro que confunde el frío con la debilidad.','El sol se pone. En mi aldea hace años que no sale.','¿Esto es una tormenta? En el norte lo llamamos primavera.','Vete, Brakk. Pero esta vez, mira atrás.','Mi reflejo duda. Yo no.'],
+    ['¡Uno, dos, tres! ¡Cuenta el árbitro!','¡Qué atardecer! Ideal para la foto de la victoria.','¡Bajo la lluvia también se gana! ¡Que suene la música!','¡Desempatado! Los críos del orfanato van a flipar.','¡Ni mi lado oscuro me aguanta tres asaltos!'],
+    ['¿Ya está? Ni he sudado.','Bonito atardecer. Mejor con huesos rotos.','¡Más truenos! ¡Que el cielo también pelee!','Ahora sí, máscara. Desempatado... y gano yo.','Por fin alguien que pegaba como yo. Lástima.'],
+    ['Ni lo has visto venir.','El ocaso es mi hora. La tuya ya ha pasado.','La lluvia borra las huellas. Las mías y las tuyas.','Sigues vivo, ronin. Considéralo un regalo.','Llevo toda la vida huyendo de mí. Hoy me he alcanzado.']],
   shadow:['Una sombra no puede sostener una espada.','Ni el invierno pudo conmigo. Tú tampoco.','¡Uy! Qué mal te sienta el negro.','¡Por fin un rival de mi tamaño!','Siempre me he llevado bien con las sombras. Hasta hoy.'],
   king:['Esa espada que cuelga de tu trono era de mi maestro. Vengo a por ella.','Quiero un verano para mi gente. Tu corona me lo va a dar.','¡Damas y caballeros, el combate estelar de la noche!','Dicen que nunca has perdido. Eso se acaba hoy.','Tengo un contrato con tu nombre. Nada personal.'],
   end:[
@@ -3059,7 +3065,7 @@ function syText(s,n,y,size=33,maxW=1040,col='#f3ead6',band=true){ctx.save();ctx.
   let left=n;ctx.shadowColor='rgba(0,0,0,.95)';ctx.shadowBlur=10;ctx.fillStyle=col;ctx.textAlign='left';
   lines.forEach((l,i)=>{const k=Math.max(0,Math.min(l.length,left));left-=l.length+1;if(k<=0)return;ctx.fillText(l.slice(0,k),W/2-ctx.measureText(l).width/2,y0+i*lh)});ctx.restore()}
 function syHint(x,y,col='#ffd23f'){ctx.save();ctx.globalAlpha=.45+.4*Math.sin(G.rt*5);ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x-9,y-9);ctx.lineTo(x+5,y);ctx.lineTo(x-9,y+9);ctx.closePath();ctx.fill();ctx.restore()}
-function playScene(shots,done){Object.assign(SYS,{sh:shots,i:0,t:0,ty:0,out:0,done});G.state='story';G.paused=false;G.talk=null;show('story')}
+function playScene(shots,done){Object.assign(SYS,{sh:shots,i:0,t:0,ty:0,out:0,done});$('skip').textContent=shots.length===1&&shots[0].skip?'Rendirse ›':'Saltar ›';G.state='story';G.paused=false;G.talk=null;show('story')}
 function syNext(){SYS.i++;SYS.t=0;SYS.ty=0;if(SYS.i>=SYS.sh.length){const d=SYS.done;SYS.done=null;SYS.sh=[];SYS.i=0;if(d)d()}}
 function syAdv(){if(SYS.out>0)return;SYS.out=.4}
 function storyUpdate(rdt){const s=SYS.sh[SYS.i];if(!s)return;
@@ -3116,10 +3122,7 @@ function storyCards(){const res=$('res');res.textContent='';$('rpsave').hidden=!
 function storyEnd(w){const T=G.T;T.bones+=G.breaks[0];
   if(w!==0){playScene([contShot()],null);return'scene'}
   T.step++;if(T.step>=T.ladder.length){T.done=true;storyWin();return'scene'}
-  const N=T.ladder[T.step],card=storyCards();$('wtxt').textContent=`¡Capítulo ${ROMAN[T.step-1]} superado!`;$('wtxt').style.color='#ffd23f';
-  card('Historia',`${T.step} de ${T.ladder.length} capítulos`,`${T.bones} huesos rotos en total`,'#ffd23f');
-  card('Siguiente',`Capítulo ${ROMAN[T.step]} · ${STY.title[T.step]}`,`${storyName(N)} · ${N.king?'Maza del Rey':WEAPONS[N.w].name} · ${ARN[N.arena]}`,N.king?'#ff3b4a':N.boss?'#a070ff':'#3ec7ff');
-  $('again').textContent='Siguiente capítulo';$('tomenu').textContent='Salir de la historia'}
+  playScene([winShot(T.step-1)],storyGo);return'scene'}
 function storyGameOver(){const T=G.T;SYS.sh=[];SYS.done=null;T.over=true;G.state='over';const card=storyCards();
   $('wtxt').textContent='Fin del juego';$('wtxt').style.color='#c9a7ff';
   card('Historia',`Has llegado al capítulo ${ROMAN[T.step]}`,`${STY.title[T.step]} · ${T.bones} huesos rotos`,'#c9a7ff');
@@ -3227,7 +3230,8 @@ function cardShot(step){const T=G.T,L=T.ladder[step],A=ARENAS[L.arena],nm=storyN
     ctx.save();ctx.translate(-(1-e)*W,0);ctx.fillStyle=L.king?'rgba(150,10,24,.94)':L.boss?'rgba(80,30,150,.92)':'rgba(176,16,28,.92)';ctx.beginPath();ctx.moveTo(0,H*.35);for(let x=0;x<=W*.7;x+=40)ctx.lineTo(x,H*.35-H32(x+step)*12);ctx.lineTo(W*.66,H*.65);for(let x=Math.floor(W*.66/40)*40;x>=0;x-=40)ctx.lineTo(x,H*.65+H32(x*3+step)*12);ctx.closePath();ctx.fill();ctx.restore();
     const lit=L.king?'#ff3b4a':L.boss?'#a070ff':`rgb(${A.edge})`;syDraw(s.f,W*.77+(1-e2)*320,H+60,3.1,{rim:lit,rimX:-7,shade:.3,shadeDir:-1,glow:1});
     ctx.globalAlpha=e;txt(`Capítulo ${ROMAN[step]}`,84,H*.41,32,'#ffd23f','left');txt(STY.title[step],84,H*.505,68,'#f4f1e6','left');
-    txt(`${nm} · ${wn}`,84,H*.6,26,'#f4f1e6','left');txt(`${ARN[L.arena]} · ${L.king?'jefe final':L.boss?'tu reflejo':L.rival?'tu rival de siempre':DFN[L.diff]}`,84,H*.715,22,'#d6dbe7','left');ctx.globalAlpha=1}}}
+    txt(`${nm} · ${wn}`,84,H*.6,26,'#f4f1e6','left');txt(`${ARN[L.arena]} · ${L.king?'jefe final':L.boss?'tu reflejo':L.rival?'tu rival de siempre':DFN[L.diff]}`,84,H*.715,22,'#d6dbe7','left');ctx.globalAlpha=1;
+    ctx.fillStyle='rgba(0,0,0,.4)';ctx.fillRect(0,46,W,104);syMap(t,step,false)}}}
 function shadowShots(ci){return[
   {txt:'La Corona te observa desde lo alto del Osario.',d:5,init(s){s.f=syFighter(0,ci,G.sel[0],{face:1,su:G.suit[0]});nz(2,'bandpass',600,120,.12)},upd(dt,s){syPose(s.f,dt)},p(t,s){
     sySky('#020103','#0a0510','#150a1e');syArches(0,0,H*.9,'150,90,255',.55);
@@ -3253,6 +3257,33 @@ function gateShot(ci){return{txt:'La Sombra se deshace en humo. Al fondo del Osa
   ctx.strokeStyle='#d9cfb2';ctx.lineWidth=10;arch();ctx.stroke();ctx.strokeStyle=OUT;ctx.lineWidth=3;ctx.stroke();
   ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=`rgba(255,70,40,${.22*o})`;ctx.beginPath();ctx.moveTo(cx-dw*(1-o*.2),bot);ctx.lineTo(cx+dw*(1-o*.2),bot);ctx.lineTo(cx+dw*2.4,H);ctx.lineTo(cx-dw*2.2,H);ctx.closePath();ctx.fill();ctx.restore();
   syDraw(s.f,W*.2,H*.97,2.3,{dark:'#050206',rim:'#ff6a4a',rimX:6,glow:1,rimA:.4+.6*o})}}}
+function syMap(t,done,flash){const n=STY.title.length,x0=W*.2,x1=W*.8,y=104;ctx.save();ctx.lineCap='round';
+  ctx.strokeStyle='rgba(255,255,255,.14)';ctx.lineWidth=4;ctx.setLineDash([2,12]);ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke();ctx.setLineDash([]);
+  const fe=clamp((t-.5)/.7,0,1),xs=i=>lerp(x0,x1,i/(n-1)),reach=done-1+ease(fe);
+  if(reach>0){ctx.strokeStyle='#ffd23f';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(lerp(x0,x1,Math.min(reach,n-1)/(n-1)),y);ctx.stroke()}
+  for(let i=0;i<n;i++){const x=xs(i),ok=i<done-1||(i===done-1&&(!flash||t>.5)),cur=!ok&&i===(flash&&t<=.5?done-1:done),king=i===n-1;
+    if(i===done-1&&flash){const k=clamp((t-.3)/.5,0,1);if(k<1)syGlow(x,y,60,'255,210,80',.8*(1-k))}
+    if(cur){const pu=.5+.5*Math.sin(G.rt*5);syGlow(x,y,44,king?'255,40,50':'255,90,60',.35+.3*pu)}
+    ctx.fillStyle=ok?'#2a1a08':'#0b0a10';ctx.strokeStyle=ok?'#ffd23f':cur?(king?'#ff3b4a':'#ff7a5a'):'rgba(255,255,255,.25)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,king?20:16,0,7);ctx.fill();ctx.stroke();
+    if(king){ctx.save();ctx.translate(x,y+7);ctx.scale(.6,.6);crownAt(15,t,ok||cur?1:0);ctx.restore()}else if(ok)skullS(x,y-1,8,'#f1e3b8','#2a1a08');else txt(ROMAN[i],x,y+1,13,cur?'#ffd9cc':'rgba(255,255,255,.35)');
+    ctx.globalAlpha=ok?.9:cur?.95:.4;txt(STY.title[i],x,y+36,13,ok?'#ffd23f':'#f4f1e6');ctx.globalAlpha=1}
+  ctx.restore()}
+function winShot(step){const T=G.T,L=T.ladder[step],A=ARENAS[L.arena],q=STY.win[T.pc][L.boss?4:L.rival?3:Math.min(step,2)];
+  return{txt:`«${q}»`,d:5.5,hold:2.2,say:`Capítulo ${step+1} superado. ${CHARS[T.pc].name}: ${q}`,
+  init(s){s.g=syFighter(0,T.pc,G.sel[0],{face:-1,su:G.suit[0]});s.f=syFighter(1,L.ci,L.w,{face:1,boss:L.boss,down:1});SFX.bell();tn(.5,'triangle',330,330,.1,.05);tn(.5,'triangle',415,415,.1,.2);tn(.9,'triangle',495,495,.12,.35)},
+  upd(dt,s){syPose(s.g,dt);syPose(s.f,dt)},
+  p(t,s){ctx.save();syZoom(1+t*.012,W*.55,H*.7);sySky(A.sky[0],A.sky[1],A.sky[2]);ctx.fillStyle='rgba(0,0,0,.38)';ctx.fillRect(0,0,W,H);
+    syRidge(11+step,H*.72,110,'rgba(0,0,0,.45)',t*4);
+    const gy=H*.86,fl=ctx.createLinearGradient(0,gy,0,H);fl.addColorStop(0,A.floor[0]);fl.addColorStop(1,A.floor[2]);ctx.fillStyle=fl;ctx.fillRect(-200,gy,W+400,H);
+    ctx.strokeStyle=`rgba(${A.edge},.45)`;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-200,gy);ctx.lineTo(W+200,gy);ctx.stroke();
+    syFog(gy,90,A.fog,.35);
+    syDraw(s.f,W*.3,gy+6,1.9,{dark:'#08050a',rim:`rgb(${A.edge})`,rimX:-4,rimA:.5});
+    syCone(W*.64,0,60,190,gy,A.edge,.10);
+    syDraw(s.g,W*.64,gy+8,2.5,{rim:`rgb(${A.edge})`,rimX:7,shade:.35,shadeDir:1,glow:1});
+    ctx.restore();syAsh(t,40,A.edge,.35);
+    ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,46,W,110);
+    txt(`¡Capítulo ${ROMAN[step]} superado!`,W/2,64,15,'#ffd23f');syMap(t,step+1,true);
+    const nm=CHARS[T.pc].name;txt(nm,W/2,H-180,20,F[0]&&F[0].col||'#ff4b3e')}}}
 function contShot(){const T=G.T;return{auto:false,say:'¿Continuar? Pulsa un botón antes de que llegue a cero. Escape para rendirte.',
   init(s){s.f=syFighter(0,T.pc,G.sel[0],{down:1,su:G.suit[0]});s.last=-1},
   upd(dt,s){syPose(s.f,dt);const n=Math.max(0,9-Math.floor(SYS.t));if(n!==s.last&&!s.gone){s.last=n;tn(.2,'sine',95,48,.55);tn(.12,'sine',80,45,.35,.22)}if(SYS.t>=10&&!s.gone){s.gone=1;storyGameOver()}},
