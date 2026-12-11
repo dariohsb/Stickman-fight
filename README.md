@@ -5,9 +5,21 @@ Juego de pelea 1 contra 1 con cinco luchadores y armas cuerpo a cuerpo, en un so
 - **Armas:** espada, katana, hacha, martillo, bate con clavos, lanza y dagas dobles.
 - **Huesos rotos:** los golpes fuertes rompen el hueso que tocan, con crujido, cámara lenta y rayos X. El miembro queda doblado y cambia cómo pelea el luchador.
 - **Sangre (Normal / Extrema):** chorros que laten, heridas en el cuerpo, niebla de sangre, salpicaduras en pantalla, charcos y amputaciones o decapitaciones en el K.O. con armas de filo.
-- **Arenas:** Luna, Ocaso, Tormenta (lluvia, rayos y suelo mojado con reflejos), Mazmorra (paredes con pinchos) y Fragua (rejillas que escupen fuego y hornos que queman).
-- **Modos:** contra la CPU (3 dificultades), 2 jugadores en el mismo teclado, Torneo, Supervivencia o Entrenamiento. Al mejor de 3 rondas, con 140 de vida por luchador.
+- **Arenas:** Luna, Ocaso, Tormenta (lluvia, rayos y suelo mojado con reflejos), Mazmorra (paredes con pinchos) Fragua (rejillas que escupen fuego y hornos que queman) y Osario (se desbloquea al completar la Historia).
+- **Modos:** Historia, contra la CPU (3 dificultades), 2 jugadores en el mismo teclado, Torneo, Supervivencia o Entrenamiento. Al mejor de 3 rondas, con 140 de vida por luchador.
 - **Móvil:** cruceta deslizable, botones grandes (Ligero, Fuerte, Dash y Técnica, que pasa a Furia con la barra llena), vibración en los impactos, pantalla completa y modo vertical con los controles bajo la arena.
+
+## Historia: la Corona de Hueso
+El primer modo del menú. Una campaña de seis capítulos con escenas dibujadas en directo (barras de cine, grano, viñeta, luz de contorno), texto que se escribe solo y diálogos antes de cada combate.
+
+- **Prólogo:** el Rey Hueso, un tirano que no quiso morir, vuelve a levantarse bajo el eclipse y su corona llama a los mejores guerreros. Cada luchador tiene su propio motivo para acudir.
+- **Seis capítulos:** *El umbral*, *Ocaso de sangre*, *La tormenta* (tres rivales), *Viejas cuentas* (tu rival personal: Kenji y Nyx, Valka/Tigre y Brakk), *Tu reflejo* (la Sombra) y *El trono de huesos*. Cada rival lleva su arma característica y cada pareja tiene su conversación.
+- **El Rey Hueso:** 235 de vida, a una sola ronda y sin reloj, con una maza de fémur y cráneo. Al bajar de la mitad **despierta**: se cura 15 puntos, te empuja, ataca un 15 % más fuerte y un 12 % más rápido, y hace brotar huesos del suelo bajo tus pies (una marca roja avisa antes). Suena su propio tema.
+- **Continuar:** si caes, una cuenta atrás de 10 segundos te deja reintentar el combate.
+- **Finales:** cinco finales distintos, uno por luchador, y créditos. El récord guarda los continues y el tiempo.
+- La dificultad sube con cada capítulo y depende de la que elijas en el menú.
+- **Controles:** `Intro`, `Espacio` o los botones de ataque avanzan; `Esc` salta la escena. En móvil, toca para avanzar o pulsa *Saltar*. Con mando: A avanza, B salta.
+- **Recompensas:** desbloquea la arena **Osario** y el traje **Real**, y tres logros.
 
 ## Luchadores
 
@@ -92,7 +104,7 @@ Elige **Entrenamiento** en el menú para practicar contra un muñeco, sin reloj 
 - **Controles:** desde el menú o la pausa, cambia cualquier tecla de los dos jugadores. Pulsa la acción y luego la tecla nueva (Esc cancela). Si la tecla ya estaba en uso, se la quita a la otra acción. Se guardan en el navegador, y la guía, la tabla de movimientos y los retos de entrenamiento muestran tus teclas. *Restaurar teclas* vuelve a las de siempre.
 
 ## Récords, logros y trajes
-El botón **Logros** del menú muestra tus récords (combates ganados, mejor combo, huesos rotos, ejecuciones por arma, Furias, decapitaciones, rondas perfectas y torneos) y 21 logros con su progreso. Cuentan los combates del Jugador 1, salvo en Entrenamiento (allí solo cuenta el logro de superar los retos). Al conseguir un logro aparece un aviso en pantalla y, al acabar el combate, sale en el resumen.
+El botón **Logros** del menú muestra tus récords (combates ganados, mejor combo, huesos rotos, ejecuciones por arma, Furias, decapitaciones, rondas perfectas y torneos) y 24 logros con su progreso. Cuentan los combates del Jugador 1, salvo en Entrenamiento (allí solo cuenta el logro de superar los retos). Al conseguir un logro aparece un aviso en pantalla y, al acabar el combate, sale en el resumen.
 
 | Logro | Cómo se consigue |
 |---|---|
@@ -112,6 +124,9 @@ El botón **Logros** del menú muestra tus récords (combates ganados, mejor com
 | Campeón | Gana el Torneo |
 | Superviviente · Imparable | Supera 5 y 10 oleadas en Supervivencia |
 | Alumno aplicado | Supera los 8 retos del Entrenamiento |
+| Leyenda del Osario | Completa la Historia |
+| Sin mirar atrás | Completa la Historia sin continuar |
+| Cinco coronas | Completa la Historia con los cinco luchadores |
 
 **Trajes:** cambian la ropa del luchador (el color del equipo sigue en las barras). Se eligen con el botón *Traje* de la ficha de cada luchador.
 
@@ -122,6 +137,7 @@ El botón **Logros** del menú muestra tus récords (combates ganados, mejor com
 | Carmesí | Masacre |
 | Verdugo | Maestro verdugo |
 | Sombra | Campeón |
+| Real | Leyenda del Osario |
 
 Todo se guarda en el navegador; *Borrar récords y logros* lo pone a cero.
 
@@ -216,6 +232,8 @@ El juego compone su propia música en directo, sin archivos de audio:
 
 - **Menú:** un tema lento y oscuro con acordes largos, un arpegio punteado y tambores graves.
 - **Combate:** bombo, caja y bajo a 134 pulsaciones con acordes cortantes. Cuando a alguno de los dos le queda menos del 60 % de vida entran los platillos y el bajo se dobla; por debajo del 30 % se acelera un 10 % y aparece un arpegio agudo.
+- **Historia:** un tema lento a 62 pulsaciones para las escenas y los diálogos.
+- **Rey Hueso:** un tema propio a 146 pulsaciones para el combate final.
 - Se apaga en la pausa (queda amortiguada), se ensordece durante la Furia y la repetición, y al acabar el combate suena un remate: en mayor si ganas y descendente si pierdes.
 - Se activa o desactiva en **Ajustes › Música**; *Sonido: No* lo apaga todo.
 
