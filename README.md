@@ -1,6 +1,6 @@
 # Huesos Rotos
 
-Juego de pelea 1 contra 1 con seis luchadores y armas cuerpo a cuerpo, en un solo archivo HTML (canvas + Web Audio, sin dependencias). Abre `index.html` en el navegador.
+Juego de pelea 1 contra 1 con siete luchadores y armas cuerpo a cuerpo, en un solo archivo HTML (canvas + Web Audio, sin dependencias). Abre `index.html` en el navegador.
 
 - **Armas:** espada, katana, hacha, martillo, bate con clavos, lanza y dagas dobles.
 - **Huesos rotos:** los golpes fuertes rompen el hueso que tocan, con crujido, cámara lenta y rayos X. El miembro queda doblado y cambia cómo pelea el luchador.
@@ -16,6 +16,7 @@ El primer modo del menú. Una campaña de seis capítulos con escenas dibujadas 
 - **Seis capítulos:** *El umbral*, *Ocaso de sangre*, *La tormenta* (tres rivales), *Viejas cuentas* (tu rival personal: Kenji y Nyx, Valka/Tigre y Brakk, Cuervo y Nyx), *Tu reflejo* (la Sombra) y *El trono de huesos*. Cada rival lleva su arma característica y cada pareja tiene su conversación.
 - **Cuervo**, el médico de la peste, sube al Osario a buscar el origen de la fiebre que vuelve de cristal los huesos de su ciudad. Todos los luchadores se cruzan con él en algún capítulo, y su final termina con un amanecer sin máscara.
 - **El Rey Hueso:** 235 de vida, a una sola ronda y sin reloj, con una maza de fémur y cráneo. Al bajar de la mitad **despierta**: se cura 15 puntos, te empuja, ataca un 15 % más fuerte y un 12 % más rápido, y hace brotar huesos del suelo bajo tus pies. Una marca roja avisa 1,3 segundos antes: basta con apartarte o saltar. Los huesos quitan 6 puntos y te lanzan un momento por los aires, pero el Rey no aprovecha para rematarte con un combo, y nunca salen mientras estás aturdido o en el suelo. Suena su propio tema.
+- **El Rey Hueso como luchador:** fuera de la Historia se puede elegir en todos los modos (1 y 2 jugadores, Torneo, Supervivencia, Entrenamiento y Tutorial) y también aparece como rival. En la Historia no se puede elegir, porque es el jefe final: al pasar a Historia, si lo tenías elegido, el menú vuelve a Kenji.
 - **Entre capítulos:** una escena de victoria con la frase de tu luchador y el mapa del viaje, que marca los capítulos superados y el siguiente, y se pasa sola al próximo capítulo.
 - **Continuar:** si caes, una cuenta atrás de 10 segundos te deja reintentar el combate.
 - **Finales:** seis finales distintos, uno por luchador, y créditos. El récord guarda los continues y el tiempo.
@@ -35,6 +36,7 @@ Elige luchador y arma por separado en el menú. Cada uno tiene cuerpo, cara y ro
 | Brakk | Bárbaro calvo con barba, correa de cuero y pinturas de guerra |
 | Nyx | Asesina encapuchada, con la cara tapada por un embozo y un tahalí de cuchillos al pecho |
 | Cuervo | Médico de la peste: máscara de pico con gafas redondas, sombrero de ala ancha, capa corta, abrigo largo con faldón, guantes de cuero y una bandolera con frascos de veneno |
+| Rey Hueso | El jefe final de la Historia, ahora jugable: esqueleto con corona de huesos, ojos rojos encendidos, manto carmesí (oscuro con tu color de equipo), brazales dorados y cinturón de oro |
 
 Las caras reaccionan: fruncen el ceño al atacar, abren la boca de dolor al recibir y quedan con los ojos en X al caer.
 
@@ -141,7 +143,7 @@ El botón **Logros** del menú muestra tus récords (combates ganados, mejor com
 | Sin cabeza | Decapita a un rival |
 | Intocable | Gana una ronda sin recibir daño |
 | Muro | 5 paradas perfectas en un combate |
-| Estilo propio | Acierta la técnica de los seis luchadores |
+| Estilo propio | Acierta la técnica de los siete luchadores |
 | Desde las sombras | Asesta 15 puñaladas con Nyx |
 | Pincho moruno | Clava al rival en los pinchos de la Mazmorra |
 | A la parrilla | Haz que el rival se coma un chorro de fuego en la Fragua |
@@ -150,7 +152,7 @@ El botón **Logros** del menú muestra tus récords (combates ganados, mejor com
 | Alumno aplicado | Supera los 8 retos del Entrenamiento |
 | Leyenda del Osario | Completa la Historia |
 | Sin mirar atrás | Completa la Historia sin continuar |
-| Seis coronas | Completa la Historia con los seis luchadores |
+| Seis coronas | Completa la Historia con sus seis luchadores |
 
 **Trajes:** cambian la ropa del luchador (el color del equipo sigue en las barras). Se eligen con el botón *Traje* de la ficha de cada luchador.
 
@@ -187,6 +189,7 @@ Elige **Supervivencia** en el menú: rivales al azar, uno tras otro, a una sola 
 | Brakk | Coloso: 148 de vida y recibe un 3 % menos de daño, pero es un 6 % más lento |
 | Nyx | Sombra: su dash gasta la mitad de aguante (7 en vez de 14) y, tras un dash hacia atrás, durante 1 s su siguiente golpe es una **puñalada** con un 30 % más de daño |
 | Cuervo | Toxina: cada golpe limpio (no bloqueado) añade una dosis de **veneno**, hasta 3. Cada dosis dura 4 s y quita 0,22 de vida por segundo (con 3 dosis, unos 2,6 puntos cada 4 s), pero el veneno **nunca remata** (deja al menos 1). El rival envenenado recupera un 12 % menos de aguante por dosis. Las dosis se ven como gotas verdes sobre su barra de vida y un halo verde a su alrededor. A cambio, Cuervo pega un 7 % más flojo |
+| Rey Hueso | Médula: cada hueso que rompe al rival le devuelve **8 de vida** (sin pasar de su máximo; aparece *+8 médula*). A cambio camina un 8 % más lento |
 
 ## Técnicas: un movimiento propio por luchador
 Cada luchador tiene una **técnica** en el botón de Furia (<kbd>H</kbd> / <kbd>J</kbd>, **B** en el mando, *Técnica* en el móvil) mientras la barra de Furia **no** está llena; con la barra llena, ese botón lanza la Furia. La técnica gasta aguante y se recarga en unos segundos: la barrita de color junto a la Furia se llena y se ilumina cuando está lista. Al lanzarla, el luchador grita su nombre, así que el rival tiene un instante para reaccionar. En la ficha de cada luchador del menú se explica su técnica.
@@ -199,8 +202,9 @@ Cada luchador tiene una **técnica** en el botón de Furia (<kbd>H</kbd> / <kbd>
 | Brakk | **Pisotón** | Levanta la pierna (aguantando golpes ligeros) y pisa con tal fuerza que tiembla el suelo: tumba a quien esté a menos de 270 px. **No se bloquea** | Saltar en el momento justo; Brakk tarda en recuperarse | 5,5 s |
 | Nyx | **Paso sombrío** | Se desvanece en humo, reaparece a la espalda del rival y lo apuñala **sin que pueda bloquear** (cuenta como puñalada, +30 %). Si el rival está contra la pared, aparece delante | Golpearla mientras se desvanece o apartarse antes de la puñalada | 6,5 s |
 | Cuervo | **Garfio** | Echa el brazo atrás y lanza un gancho con cadena a la altura del pecho que recorre hasta 620 px. Si engancha, hace un poco de daño, añade una dosis de veneno extra y **arrastra al rival hasta sus pies**, donde queda aturdido un instante: tiempo para empezar un combo. Si falla, la cadena vuelve y Cuervo queda vendido un momento | **Saltarlo**, bloquearlo de frente (rebota y deja a Cuervo vendido más tiempo) o golpear a Cuervo antes de que enganche, lo que corta la cadena | 8 s |
+| Rey Hueso | **Marea de huesos** | Golpea el suelo y una hilera de 8 grupos de pinchos de hueso brota uno tras otro avanzando hacia el rival, hasta unos 600 px. Si le pilla en el suelo, quita 8 de vida y lo **lanza por los aires** (*¡Empalado!*), listo para un combo | **No se bloquea**: saltarla o apartarse con un dash hacia atrás. Si falla, se queda un momento vendido | 8 s |
 
-Medido en 3.000 combates simulados de CPU contra CPU (1.500 en Normal y 1.500 en Difícil, todos contra todos), todos los luchadores ganan entre el 46 % y el 56 %.
+Medido en 4.200 combates simulados de CPU contra CPU (2.100 en Normal y 2.100 en Difícil, todos contra todos), todos los luchadores ganan entre el 43 % y el 57 %. El Rey Hueso gana el 46,5 % en Normal y el 48,5 % en Difícil.
 
 La CPU también usa las técnicas, cada una cuando mejor le va: Brakk y Valka contra un rival que se cubre, Kenji y Tigre a media distancia o tras un fallo tuyo, Nyx cuando te cubres o cargas un golpe, y Cuervo en cuanto te ve a media distancia. Cuando la CPU ve venir un garfio, intenta saltarlo o cubrirse.
 
@@ -213,6 +217,7 @@ Contra la CPU, el luchador rival tiene su propia personalidad además de la difi
 - **Brakk** se cubre menos y carga golpes fuertes enormes.
 - **Nyx** se aparta con un dash hacia atrás y vuelve al momento con una puñalada.
 - **Cuervo** se aleja para tenerte a tiro de garfio y, cuando ya te ha envenenado y va ganando, se cubre y deja que el veneno trabaje.
+- **Rey Hueso** lanza su marea de huesos a media distancia, sobre todo cuando caminas o te cubres. Contra él, la CPU salta la marea si la ve venir a tiempo (más a menudo en Difícil).
 
 ## Ayudas en pantalla
 Con **Ayudas: Sí** (en *Ajustes*, desde el menú o la pausa):
