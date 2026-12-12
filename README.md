@@ -38,6 +38,24 @@ Elige luchador y arma por separado en el menú. Cada uno tiene cuerpo, cara y ro
 | Cuervo | Médico de la peste: máscara de pico con gafas redondas, sombrero de ala ancha, capa corta, abrigo largo con faldón, guantes de cuero y una bandolera con frascos de veneno |
 | Rey Hueso | El jefe final de la Historia, ahora jugable: esqueleto con corona de huesos, ojos rojos encendidos, manto carmesí (oscuro con tu color de equipo), brazales dorados y cinturón de oro |
 
+### Entradas
+
+Antes del primer asalto, cada luchador sale a escena con su propia coreografía. La cámara se acerca a él, aparece un rótulo abajo con su nombre, su título y su arma, y suelta una frase. Primero sale el Jugador 1 y después el rival; luego llegan **Ronda 1** y **¡Pelea!**.
+
+| Luchador | Título | Entrada | Frase |
+|---|---|---|---|
+| Kenji | El ronin sin señor | Medita de rodillas en un remolino de pétalos, abre los ojos con un destello y desenvaina de un tajo que corta el aire y los pétalos | «Mi hoja no tiene amo.» |
+| Valka | La furia del norte | Salta desde detrás, cae como una avalancha (polvo, escarcha y onda en el suelo) y ruge al cielo echando vaho | «¡Por mis ancestros!» |
+| Tigre | El enmascarado | Doble mortal desde lo alto, aterrizaje con el puño en el suelo y pose de forzudo entre flashes de cámara y aplausos | «¡Que empiece el espectáculo!» |
+| Brakk | El bárbaro de la estepa | Llega andando y cada paso hace temblar la pantalla; se golpea el pecho dos veces y ruge tan fuerte que agrieta el suelo | «¡Te partiré en dos!» |
+| Nyx | La sombra | Un remolino de sombra violeta se cierra en un punto, estalla y ella aparece agachada, girando la hoja entre los dedos | «Ni me verás llegar.» |
+| Cuervo | El médico de la peste | Una bandada de cuervos gira entre miasma verde, sale volando de golpe y él queda tocándose el sombrero con una reverencia | «Vengo a curarte… de la vida.» |
+| Rey Hueso | El señor del Osario | El suelo se abre con una grieta roja, brotan pinchos de hueso y él sube de la tumba con los brazos en alto hasta que cae un rayo rojo | «Arrodíllate ante tu rey.» |
+
+- **Cuándo salen:** en el primer asalto de cada combate a 1 o 2 jugadores, Torneo y Supervivencia. En Torneo y Supervivencia, a partir del segundo rival solo sale el rival. No salen en la Historia (allí ya hay escenas y diálogos), ni en Entrenamiento ni en el Tutorial. La Sombra del Torneo surge de un remolino como Nyx.
+- **Saltarlas:** pulsa un ataque, la Técnica o saltar (también en el mando), o toca la pantalla, y empieza directamente la ronda. Con la pausa se congelan.
+- **Ajustes › Entradas:** Sí / No.
+
 Las caras reaccionan: fruncen el ceño al atacar, abren la boca de dolor al recibir y quedan con los ojos en X al caer.
 
 ## Heridas que se quedan
@@ -296,7 +314,7 @@ El sonido se prepara con tu primer toque o tecla en el menú, así el primer com
 
 ## Menús y accesibilidad
 - **Menú principal** ordenado de arriba abajo: modo de juego (1 jugador, 2 jugadores, Torneo, Supervivencia, Entrenamiento), las fichas enfrentadas de los dos luchadores (retrato, traje, arma, rasgos y estadísticas), los ajustes del combate (dificultad de la CPU o comportamiento del muñeco, y arena) y una barra fija abajo con **¡A pelear!**, *Tutorial*, *Cómo se juega*, *Controles*, *Logros*, *Ajustes*, *Pantalla completa* e *Instalar* (solo cuando se puede instalar). Solo se muestran las opciones que sirven en cada modo (en Torneo y Supervivencia, la arena y la dificultad van por la escalera). La barra siempre queda a la vista, también en el móvil; con el móvil en vertical solo muestra *¡A pelear!* y **Más opciones**, que despliega el resto, para que las fichas de los luchadores se vean enteras.
-- **Ajustes** en su propia ventana, desde el menú o la pausa: sangre, sonido, música, efectos (*Suaves* reduce temblores de cámara, destellos y vibración; se activa solo si el sistema pide menos movimiento), ayudas y repetición, cada uno con una frase que explica qué cambia. Se guardan al cerrar.
+- **Ajustes** en su propia ventana, desde el menú o la pausa: sangre, sonido, música, efectos (*Suaves* reduce temblores de cámara, destellos y vibración; se activa solo si el sistema pide menos movimiento), ayudas, entradas y repetición, cada uno con una frase que explica qué cambia. Se guardan al cerrar.
 - **Pausa** en lista: Continuar, Reiniciar combate, Pantalla completa, Ajustes, Controles, Cómo se juega y Salir al menú (en Entrenamiento, también Llenar Furia y Siguiente reto).
 - **Cómo se juega** en pestañas: Controles (teclas, mando y tabla de movimientos), Combate, Modos y Arenas y extras. El combate se pausa solo si cambias de pestaña o minimizas la ventana.
 - Todo se maneja con teclado y mando: el foco empieza en el botón principal, se queda dentro de cada ventana, las flechas cambian de opción o de pestaña, y Esc (o **B** en el mando) cierra la ventana y vuelve a la anterior.
