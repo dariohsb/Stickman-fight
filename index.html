@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#05070d">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,8 +18,8 @@
    COLOUR and TYPE: deep night tones, red vs cyan fighters, gold for fury; Bungee for shouts, Rubik for text
    LAYOUT: full-bleed 16:9 stage, overlays centred on it, touch pad along the bottom on phones */
 :root{color-scheme:dark;--bg:#05070d;--ink:#eef1f8;--p1:#ff4b3e;--p2:#3ec7ff;--bone:#f4f1e6;--gold:#ffd23f;--panel:rgba(8,12,26,.88)}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}
+html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-touch-callout:none;margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 #wrap{position:fixed;inset:0;display:grid;place-items:center;container-type:size;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #stage{position:relative;width:min(100cqw,calc(100cqh*16/9));aspect-ratio:16/9;background:#0b1022;overflow:hidden;touch-action:none}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -3497,6 +3497,12 @@ $('help').addEventListener('click',e=>{if(e.target===$('help'))closeHelp()});
 $('pbtn').addEventListener('click',()=>{if(G.state!=='menu'&&G.state!=='over')togglePause()});
 const redrawPicks=()=>{renderPick(0);renderPick(1)};
 redrawPicks();G.picks=true;if(document.fonts)document.fonts.ready.then(redrawPicks);
+/* never let the page zoom: pinch, iOS gestures, double tap and Ctrl + wheel */
+for(const ev of['gesturestart','gesturechange','gestureend'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1||(e.scale&&e.scale!==1))e.preventDefault()},{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','-','=','0'].includes(e.key))e.preventDefault()});
 resize();startDemo();show('menu');requestAnimationFrame(frame);
 }
 </script>
