@@ -229,6 +229,7 @@ En Normal y Difícil, la CPU recuerda tus últimos ataques. Si repites siempre e
 - **Imagen:** tono de color por arena, viñeta y un grano de película muy leve.
 - **Interfaz:** barras de vida biseladas con brillo, daño que se vacía con retardo y pulso rojo cuando queda poca vida, reloj en un medallón y gemas para las rondas ganadas.
 - **Ajustes › Gráficos:** *Altos* o *Básicos*. Con *Básicos* se quitan la luz y el volumen de los luchadores, las sombras suaves, los decorados extra, el grano y los halos, para móviles lentos.
+- **Pantalla completa:** botón *Pantalla completa* en el menú y en la pausa (vuelve a pulsarlo o `Esc` para salir). En **Ajustes › Pantalla completa**, *Al jugar* (por defecto) la activa sola al pulsar **¡A pelear!**; *Nunca* la deja como esté. Funciona en ordenador y Android; en iPhone Safari no lo permite, así que el botón no aparece: añade el juego a la pantalla de inicio para jugarlo sin barras.
 
 ## Repetición del golpe final
 
@@ -256,9 +257,9 @@ El juego compone su propia música en directo, sin archivos de audio:
 El sonido se prepara con tu primer toque o tecla en el menú, así el primer combate empieza sin tirones.
 
 ## Menús y accesibilidad
-- **Menú principal** ordenado de arriba abajo: modo de juego (1 jugador, 2 jugadores, Torneo, Supervivencia, Entrenamiento), las fichas enfrentadas de los dos luchadores (retrato, traje, arma, rasgos y estadísticas), los ajustes del combate (dificultad de la CPU o comportamiento del muñeco, y arena) y una barra fija abajo con **¡A pelear!**, *Cómo se juega*, *Controles*, *Logros* y *Ajustes*. Solo se muestran las opciones que sirven en cada modo (en Torneo y Supervivencia, la arena y la dificultad van por la escalera). La barra siempre queda a la vista, también en el móvil; con el móvil en vertical solo muestra *¡A pelear!* y **Más opciones**, que despliega el resto, para que las fichas de los luchadores se vean enteras.
+- **Menú principal** ordenado de arriba abajo: modo de juego (1 jugador, 2 jugadores, Torneo, Supervivencia, Entrenamiento), las fichas enfrentadas de los dos luchadores (retrato, traje, arma, rasgos y estadísticas), los ajustes del combate (dificultad de la CPU o comportamiento del muñeco, y arena) y una barra fija abajo con **¡A pelear!**, *Cómo se juega*, *Controles*, *Logros*, *Ajustes* y *Pantalla completa*. Solo se muestran las opciones que sirven en cada modo (en Torneo y Supervivencia, la arena y la dificultad van por la escalera). La barra siempre queda a la vista, también en el móvil; con el móvil en vertical solo muestra *¡A pelear!* y **Más opciones**, que despliega el resto, para que las fichas de los luchadores se vean enteras.
 - **Ajustes** en su propia ventana, desde el menú o la pausa: sangre, sonido, música, efectos (*Suaves* reduce temblores de cámara, destellos y vibración; se activa solo si el sistema pide menos movimiento), ayudas y repetición, cada uno con una frase que explica qué cambia. Se guardan al cerrar.
-- **Pausa** en lista: Continuar, Reiniciar combate, Ajustes, Controles, Cómo se juega y Salir al menú (en Entrenamiento, también Llenar Furia y Siguiente reto).
+- **Pausa** en lista: Continuar, Reiniciar combate, Pantalla completa, Ajustes, Controles, Cómo se juega y Salir al menú (en Entrenamiento, también Llenar Furia y Siguiente reto).
 - **Cómo se juega** en pestañas: Controles (teclas, mando y tabla de movimientos), Combate, Modos y Arenas y extras. El combate se pausa solo si cambias de pestaña o minimizas la ventana.
 - Todo se maneja con teclado y mando: el foco empieza en el botón principal, se queda dentro de cada ventana, las flechas cambian de opción o de pestaña, y Esc (o **B** en el mando) cierra la ventana y vuelve a la anterior.
 - Lector de pantalla: botones con nombre, estadísticas como medidores, avisos de cada cambio de luchador o arma, de las rondas, los K.O. y el ganador.
