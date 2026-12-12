@@ -3459,6 +3459,7 @@ function renderStoryLadder(){$('ladp').innerHTML='Seis capítulos con escenas, d
   const d=Object.keys(storyRec().done||{}).map(Number).filter(c=>CHARS[c]);$('best').textContent=d.length?`Historias completadas: ${d.map(c=>CHARS[c].name).join(', ')}.`:'Elige luchador: cada uno vive su propia historia.'}
 
 /* ---------- the Bone King: second phase and bone spikes ---------- */
+const SPK_W=1.3;/* seconds of red warning before the bones burst out */
 function makeKing(f){f.boss=true;f.king=true;f.p2=0;f.look={...f.look,name:'Rey Hueso',style:'king',skin:'#e6dcc2',hair:null,glove:'#e6dcc2',neckC:'#e6dcc2',top:'#3a0712',arm:'#e6dcc2',bracer:'#c9a24a',pants:'#1c0a0e',feet:'#120608',belt:'#c9a24a',team:'#7a0f22',teamD:'#3a0712'};
   f.col='#ff3b4a';f.dark='#7a0f22';f.hp=f.maxHp=f.ghost=235;f.rageK=1.4;f.w={...f.w,skin:'osea',name:'Maza del Rey'};f.cloth=null}
 function kingRise(Kf){Kf.p2=1;Kf.look.p2=1;G.kingT=0;const P=F[0],dir=Math.sign(P.x-Kf.x)||1;
@@ -3473,13 +3474,14 @@ function stepKing(dt){const Kf=F[1];if(!Kf||!Kf.king)return;const live=G.state==
   if(live&&!Kf.p2&&!Kf.rag&&Kf.hp>0&&Kf.hp<Kf.maxHp*.5&&!G.cine&&!G.super)kingRise(Kf);
   if(Kf.p2){G.kingT=(G.kingT||0)+dt;if(!Kf.rag&&Math.random()<dt*22){const J=Kf.J;parts.push({t:'sm',x:J.hip.x+rand(-26,26),y:J.hip.y+rand(-70,30),vx:rand(-20,20),vy:-rand(30,90),life:rand(.5,1),s:rand(5,11),c:'60,6,12'})}}
   const S=G.spk;if(!S)return;
-  if(live&&!Kf.rag){S.t-=dt;if(S.t<=0){const P=F[0],E=EDGE()+40,x0=clamp(P.x+P.vx*.3,E,WORLD-E);S.L.push({x:x0,t:0});if(Math.random()<.55)S.L.push({x:clamp(x0+rand(150,220)*(Math.random()<.5?-1:1),E,WORLD-E),t:-.3});S.t=rand(3,4.6)*(Kf.hp<Kf.maxHp*.25?.8:1);nz(.9,'lowpass',260,80,.35);tn(.8,'sawtooth',50,90,.06)}}
-  for(const s of S.L){s.t+=dt;if(s.t>.9&&!s.boom){s.boom=1;SFX.thud(.8);shake(8);for(let i=0;i<12;i++)parts.push({t:'d',x:s.x+rand(-40,40),y:GROUND,vx:rand(-160,160),vy:-rand(40,160),life:rand(.3,.6),s:rand(5,10)})}
-    if(s.t>.9&&s.t<1.16&&!s.hit&&live){const f=F[0];if(!f.rag&&Math.abs(f.x-s.x)<52&&f.feetY>GROUND-140&&!(f.inv>0)&&!f.special){s.hit=1;boneHit(f,s)}}}
-  S.L=S.L.filter(s=>s.t<1.75)}
-function boneHit(f,s){const a=F[1-f.i],dir=Math.sign(f.x-s.x)||(f.x<WORLD/2?1:-1),pt={x:f.x,y:f.J.hip.y},dmg=10*f.dmgTaken();
-  f.atk=null;f.state='hurt';f.hurtT=.9;f.vy=-720;f.vx=dir*200;f.ground=false;f.launched=true;f.flash=1;f.bstun=0;
-  f.wounds.push({seg:Math.random()<.5?'tF':'tB',t:rand(.3,.8),s:1,o:rand(-1,1),ty:'st',age:0});f.bleed=Math.max(f.bleed,2);
+  if(live&&!Kf.rag){S.t-=dt;const P=F[0];if(S.t<=0&&(P.rag||['hurt','down','stun'].includes(P.state)||S.L.some(s=>s.t<SPK_W+.3)))S.t=.6;/* never while you are reeling or another set is still up */
+    if(S.t<=0){const E=EDGE()+40,x0=clamp(P.x,E,WORLD-E);S.L.push({x:x0,t:0});if(Math.random()<.3)S.L.push({x:clamp(x0+rand(240,300)*(Math.random()<.5?-1:1),E,WORLD-E),t:-.4});S.t=rand(3.8,5.4)*(Kf.hp<Kf.maxHp*.25?.85:1);nz(.9,'lowpass',260,80,.35);tn(.8,'sawtooth',50,90,.06)}}
+  for(const s of S.L){s.t+=dt;if(s.t>SPK_W&&!s.boom){s.boom=1;SFX.thud(.8);shake(8);for(let i=0;i<12;i++)parts.push({t:'d',x:s.x+rand(-40,40),y:GROUND,vx:rand(-160,160),vy:-rand(40,160),life:rand(.3,.6),s:rand(5,10)})}
+    if(s.t>SPK_W&&s.t<SPK_W+.22&&!s.hit&&live){const f=F[0];if(!f.rag&&Math.abs(f.x-s.x)<44&&f.feetY>GROUND-80&&!(f.inv>0)&&!f.special){s.hit=1;boneHit(f,s)}}}
+  S.L=S.L.filter(s=>s.t<SPK_W+.85)}
+function boneHit(f,s){const a=F[1-f.i],dir=Math.sign(f.x-s.x)||(f.x<WORLD/2?1:-1),pt={x:f.x,y:f.J.hip.y},dmg=6*f.dmgTaken();
+  f.atk=null;f.state='hurt';f.hurtT=.5;f.vy=-560;f.vx=dir*200;if(a.ai)a.ai.t=Math.max(a.ai.t,.8);/* the King gloats instead of chaining a free combo */f.ground=false;f.launched=true;f.flash=1;f.bstun=0;
+  f.wounds.push({seg:Math.random()<.5?'tF':'tB',t:rand(.3,.8),s:1,o:rand(-1,1),ty:'st',age:0});f.bleed=Math.max(f.bleed,1);
   blood(pt.x,pt.y,dir,Math.round(26*GM()),1.1);for(let i=0;i<16;i++)parts.push({t:'k',x:s.x+rand(-30,30),y:GROUND-rand(0,90),vx:rand(-260,260),vy:-rand(200,600),life:rand(.6,1.2),rot:rand(0,6),vr:rand(-12,12),len:rand(7,14)});
   ring(pt.x,GROUND-40,8,150,'#efe6cc',6,.35);scream(f,true);SFX.thud(1);SFX.bonek(.8);shake(14);G.hitstop=.08;buzz([40,30,60]);
   pop('¡Empalado!',f.J.head.x,f.J.head.y-70,'#efe6cc',40,1.3);
@@ -3487,10 +3489,10 @@ function boneHit(f,s){const a=F[1-f.i],dir=Math.sign(f.x-s.x)||(f.x<WORLD/2?1:-1
   if(f.hp<=0&&G.state==='fight'){const sv=a.atk;a.atk=null;ko(f,a,pt,dir,1.2,'torso');a.atk=sv;if(G.banner)G.banner.sub='¡Atravesado por los huesos!'}}
 function spikeBone(x,y,h,w,lean=0){if(h<1)return;const tx=x+Math.sin(lean)*h,ty=y-h;ctx.fillStyle='#efe6cc';ctx.strokeStyle=OUT;ctx.lineWidth=2.4;ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(x-w,y);ctx.lineTo(tx,ty);ctx.lineTo(x+w,y);ctx.closePath();ctx.fill();ctx.stroke();ctx.strokeStyle='rgba(120,100,70,.6)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x-w*.3,y-2);ctx.lineTo(lerp(x,tx,.7),lerp(y,ty,.7));ctx.stroke()}
 function drawSpikes(front){const S=G.spk;if(!S)return;for(const s of S.L){const x=s.x;if(s.t<0)continue;
-  if(s.t<.9){if(front)continue;const k=s.t/.9,pu=.5+.5*Math.sin(G.rt*30);ctx.save();ctx.globalCompositeOperation='lighter';const g=ctx.createRadialGradient(x,GROUND+4,2,x,GROUND+4,80);g.addColorStop(0,`rgba(255,50,30,${.25+.55*k*pu})`);g.addColorStop(1,'rgba(255,40,20,0)');ctx.fillStyle=g;ctx.fillRect(x-80,GROUND-36,160,70);ctx.restore();
+  if(s.t<SPK_W){if(front)continue;const k=s.t/SPK_W,pu=.5+.5*Math.sin(G.rt*30);ctx.save();ctx.globalCompositeOperation='lighter';const g=ctx.createRadialGradient(x,GROUND+4,2,x,GROUND+4,80);g.addColorStop(0,`rgba(255,50,30,${.25+.55*k*pu})`);g.addColorStop(1,'rgba(255,40,20,0)');ctx.fillStyle=g;ctx.fillRect(x-80,GROUND-36,160,70);ctx.restore();
     ctx.strokeStyle=`rgba(255,80,50,${.4+.5*k})`;ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<7;i++){const a=i/7*Math.PI*2+1;ctx.moveTo(x,GROUND+3);ctx.lineTo(x+Math.cos(a)*54*k,GROUND+3+Math.sin(a)*7*k)}ctx.stroke();
     if(k>.55)for(let i=-2;i<=2;i++)spikeBone(x+i*16,GROUND+2,(k-.55)*30,4)}
-  else if(front){const u=s.t-.9,up=u<.12?ease(u/.12):u>.55?Math.max(0,1-(u-.55)/.25):1;for(let i=-2;i<=2;i++)spikeBone(x+i*18,GROUND+3,(150-Math.abs(i)*30)*up*(.9+.2*H32(i+7)),9-Math.abs(i),i*.12)}}}
+  else if(front){const u=s.t-SPK_W,up=u<.12?ease(u/.12):u>.55?Math.max(0,1-(u-.55)/.25):1;for(let i=-2;i<=2;i++)spikeBone(x+i*18,GROUND+3,(150-Math.abs(i)*30)*up*(.9+.2*H32(i+7)),9-Math.abs(i),i*.12)}}}
 
 /* ---------- the Osario arena ---------- */
 function drawOsario(A,gy,px){const Kf=F[1],red=Kf&&Kf.king&&Kf.p2?Math.min(1,(G.kingT||0)/1.5):0,t=G.rt;
