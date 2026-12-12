@@ -436,6 +436,19 @@ Si la Furia deja K.O. al rival en la ronda que decide el combate, empieza la **E
 | Dagas dobles | Mil agujeros | Lo sujeta del pelo y le clava la daga cuatro veces seguidas («¡Una!», «¡Dos!», «¡Tres!»…) entre chorros de sangre, y lo degüella |
 | Sin arma | Cuello roto | Lo coge del pelo con las dos manos, dos rodillazos en la cara (salen dientes), le parte el cuello (rayos X de las vértebras), lo suelta y le revienta la cabeza de un pisotón |
 
+### La Corona del Osario: la Ejecución del Rey Hueso
+
+Si el luchador que gana es el **Rey Hueso**, da igual el arma que lleve: su Ejecución es siempre **La Corona del Osario**, la más larga y salvaje del juego.
+- **Escena real:** el escenario se tiñe de rojo sangre, un eclipse rojo con corona de rayos aparece en lo alto y un foco carmesí cae sobre la víctima. Truena y suena un coro grave. El rótulo dice **EJECUCIÓN REAL**.
+- **1. «¡Levantaos, huesos!»:** el Rey alza la mano, sus ojos arden y los huesos del suelo se arrastran solos hacia la víctima.
+- **2. «¡El Osario despierta!»:** pisa y descarga la maza contra el suelo: abre un cráter con grietas rojas que brillan y brota una jaula de siete pinchos de hueso alrededor del rival.
+- **3. «¡EMPALADO!»:** un pincho gigante sale del suelo, atraviesa a la víctima por el torso (rayos X) y la levanta en el aire, con la sangre corriendo por el hueso.
+- **4. «¡Desmembrado!»:** cuatro pinchos en diagonal le arrancan los brazos y, un instante después, las piernas.
+- **5. «¡CORONADO!»:** el pincho central da un último estirón, la cabeza sale disparada hacia arriba entre un géiser de sangre y cae ensartada en la punta: **¡La corona del Osario!** Cierra con **¡LARGA VIDA AL REY!**
+- **Después:** el bosque de huesos se queda en el escenario con la cabeza clavada en lo alto durante todo el resumen.
+
+**Maza del Rey:** cuando el Rey Hueso lleva el **martillo**, el arma pasa a ser la *Maza del Rey*, la misma maza de fémur y cráneo que usa el jefe de la Historia. Se ve así en el combate y en la vista previa del menú; juega igual que el martillo.
+
 ## Claves de juego
 
 - Bloquear corta el combo del rival y lo deja más tiempo vulnerable: es tu turno de contraatacar.
