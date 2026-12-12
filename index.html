@@ -171,6 +171,8 @@ body.touch .keysonly{display:none}
 .moreb{display:none}
 /* settings dialog */
 .odlg{width:min(94cqw,640px);text-align:left}
+.tbtns{display:flex;flex-wrap:wrap;gap:.5em;justify-content:center;margin-top:.9em}
+#tbtn.new{border-color:#ffd23f;color:#ffd23f;animation:pulse .8s ease-in-out infinite alternate}
 .isteps{margin:.4em 0 .6em 1.3em;padding:0;line-height:1.6}.isteps li{margin:.25em 0}.ihint{opacity:.8}.ibtns{text-align:center;margin-top:.8em}
 .ishare{display:inline-block;width:.9em;height:1.05em;vertical-align:-.15em;border:2px solid currentColor;border-top:none;border-radius:0 0 .15em .15em;position:relative;margin:0 .1em}.ishare::before{content:"";position:absolute;left:50%;top:-.45em;width:2px;height:.85em;background:currentColor;transform:translateX(-50%)}.ishare::after{content:"";position:absolute;left:50%;top:-.45em;width:.35em;height:.35em;border-left:2px solid currentColor;border-top:2px solid currentColor;transform:translateX(-50%) rotate(45deg)}
 .odlg h2,.pdlg h2{text-align:center}
@@ -252,7 +254,7 @@ body.touch .keysonly{display:none}
   <div class="cta">
     <button id="go" class="go">¡A pelear!</button>
     <button id="moreb" class="ghost moreb" aria-expanded="false" aria-controls="morel">Más opciones</button>
-    <div class="more" id="morel"><button id="hbtn" class="ghost" aria-haspopup="dialog">Cómo se juega</button><button id="kbtn" class="ghost" aria-haspopup="dialog">Controles</button><button id="abtn" class="ghost" aria-haspopup="dialog">Logros</button><button id="obtn" class="ghost" aria-haspopup="dialog">Ajustes</button><button id="fs" class="ghost fsb">Pantalla completa</button><button id="inst" class="ghost" aria-haspopup="dialog" hidden>Instalar</button></div>
+    <div class="more" id="morel"><button id="tbtn" class="ghost">Tutorial</button><button id="hbtn" class="ghost" aria-haspopup="dialog">Cómo se juega</button><button id="kbtn" class="ghost" aria-haspopup="dialog">Controles</button><button id="abtn" class="ghost" aria-haspopup="dialog">Logros</button><button id="obtn" class="ghost" aria-haspopup="dialog">Ajustes</button><button id="fs" class="ghost fsb">Pantalla completa</button><button id="inst" class="ghost" aria-haspopup="dialog" hidden>Instalar</button></div>
   </div>
   <p class="keys keysonly" id="keyline"></p>
 </div></div>
@@ -318,6 +320,8 @@ body.touch .keysonly{display:none}
       <p>Cuatro combates seguidos, cada uno más duro y en otra arena, hasta la <b>Sombra</b>: tu reflejo oscuro, con más vida y Furia rápida. Si caes, puedes reintentar ese combate.</p>
       <h3>Supervivencia</h3>
       <p>Rivales al azar uno tras otro, a una sola ronda. Tu vida pasa al siguiente combate con solo 35 puntos de recuperación, las arenas van rotando y la CPU se endurece. Cada cinco oleadas vuelve la Sombra, cada vez con más vida. Se guarda tu récord.</p>
+      <h3>Tutorial</h3>
+      <p>El botón <b>Tutorial</b> del menú te enseña lo básico en diez lecciones contra el muñeco: moverse, saltar, golpe ligero, combo, golpe fuerte cargado, dash, bloquear, parada, técnica y Furia. Cada lección se supera al hacerla; el muñeco ataca despacio en las de defensa y el anillo de las ayudas marca cuándo parar. <span class="keysonly"><kbd>N</kbd> salta una lección.</span> Al acabar puedes ir a tu primer combate contra la CPU en Fácil.</p>
       <h3>Entrenamiento</h3>
       <p>Practica contra un muñeco que está quieto, bloquea, contraataca o pelea. La vida se recupera sola, verás el daño de cada golpe y tu mejor combo, y ocho retos se superan al hacerlos. <span class="keysonly"><kbd>R</kbd> reinicia, <kbd>T</kbd> llena la Furia y <kbd>N</kbd> cambia de reto.</span><span class="touchonly">En la pausa puedes llenar la Furia o cambiar de reto.</span></p>
     </div>
@@ -376,6 +380,10 @@ body.touch .keysonly{display:none}
   <div class="tw"><table class="ktab"><caption class="sr">Teclas de cada jugador</caption><thead><tr><th scope="col">Acción</th><th scope="col">Jugador 1</th><th scope="col">Jugador 2</th></tr></thead><tbody id="kbody"></tbody></table></div>
   <p class="tip" id="padinfo"></p>
   <div class="row"><button id="kreset">Restaurar teclas</button><button id="kclose" class="go">Listo</button></div></div></div>
+<div class="ov" id="tutd" role="dialog" aria-modal="true" aria-labelledby="ttl" hidden><div class="card dlg odlg"><h2 id="ttl">¡Tutorial completado!</h2>
+  <p>Ya sabes moverte, atacar, cargar golpes, defenderte, usar tu técnica y lanzar la Furia. Lo demás (barridos, agarres, lanzar el arma, combos aéreos) está en <b>Controles</b> y en los retos del <b>Entrenamiento</b>.</p>
+  <div class="tbtns"><button id="tfight" class="primary">Primer combate · CPU Fácil</button><button id="ttrain">Entrenamiento</button><button id="tmenu">Menú</button></div>
+</div></div>
 <div class="ov" id="instd" role="dialog" aria-modal="true" aria-labelledby="itl" hidden><div class="card dlg odlg"><h2 id="itl">Instalar Huesos Rotos</h2>
   <p>En iPhone y iPad el juego se instala desde Safari, en tres pasos:</p>
   <ol class="isteps"><li>Toca <b>Compartir</b> <span class="ishare" aria-hidden="true"></span> en la barra de Safari.</li><li>Elige <b>Añadir a pantalla de inicio</b> (si no lo ves, desliza la lista hacia abajo).</li><li>Pulsa <b>Añadir</b> y abre el juego desde el icono de la calavera.</li></ol>
@@ -986,7 +994,7 @@ function applyHitCore(a,o,seg,pt){
     if(a.pv){a.pv[6]-=14;a.pv[2]-=8;a.pv[4]-=8;a.pv[0]-=4;a.pv[1]-=5}
     if(a.armed&&!kick&&big&&Math.random()<(o.armed?.7:.4)){dropWeapon(a,-dir,1.3);pop('¡Desarmado!',a.J.head.x,a.J.head.y-130,'#ffd23f',38,1.6);SFX.clang();ring(pt.x,pt.y,8,150,'#ffd23f',6,.35);G.hitstop=.18;slowmo(.45,.5)}
     else if(a.armed&&!kick)wearW(a,.08,pt,-dir);
-    G.hitstop=Math.max(G.hitstop,.12);slowmo(.35,.4);o.rage=Math.min(100,o.rage+12);if(G.train&&o.i===0&&G.TR)G.TR.parries=(G.TR.parries||0)+1;if(o.i===0&&stOn())stat('parry');return;
+    G.hitstop=Math.max(G.hitstop,.12);slowmo(.35,.4);o.rage=Math.min(100,o.rage+12);if(G.train&&o.i===0&&G.TR)G.TR.parries=(G.TR.parries||0)+1;if(G.tut&&o.i===0)tutEv({blk:1,perfect:1});if(o.i===0&&stOn())stat('parry');return;
   }
   if(m.fx&&!blocked){trainEv(a,{fx:1});if(a.i===0&&stOn())stat('fury');beginCine(a,o);return}
   const zb=BONE_OF[seg],weak=!blocked&&!at.shock&&!!zb&&!o.special&&zd(o,zb)>=.8;if(weak){dmg*=1.3;bd*=1.4}
@@ -1043,7 +1051,7 @@ function applyHitCore(a,o,seg,pt){
     if(!a.special)a.rage=Math.min(100,a.rage+dmg*1.5*(a.rageK||1)*(1-.4*a.zk().torso));o.rage=Math.min(100,o.rage+dmg*1.2);
   }
   let cutR=LIMBR[seg]&&o.bones[BONE_OF[seg]].broken?LIMBR[seg]:null;if(!cutR&&(seg==='torso'||seg==='head'))cutR=o.bones.armF.broken?'uF':o.bones.armB.broken?'uB':null;if(cutR&&o.sev.includes(cutR))cutR=null;
-  trainEv(a,blocked?{blk:1,dmg,t:at.type}:{hit:1,dmg,t:at.type});
+  trainEv(a,blocked?{blk:1,dmg,t:at.type}:{hit:1,dmg,t:at.type});if(G.tut&&blocked&&o.i===0)tutEv({blk:1});
   o.hp=Math.max(0,o.hp-dmg);
   const bn=BONE_OF[bseg],bone=o.bones[bn];
   const wear=blocked||at.shock?0:dmg*.45;
@@ -1142,7 +1150,7 @@ function misHit(m,o,seg,pt){
   const a=m.owner,w=m.w,dir=Math.sign(m.vx)||m.face;
   if(o.state==='block'&&Math.sign(-dir)===o.face&&!o.special){
     const perfect=o.time-o.blockT0<.25;o.spend(perfect?0:10);if(perfect){o.st=Math.min(100,o.st+15);o.ripT=1}
-    o.bstun=perfect?0:.18;o.vx+=dir*160;jolt(o,'torso',dir,.7,true);if(o.armed)wearW(o,.04,pt,dir);deflect(m,pt,perfect?'¡Parada!':'Bloqueada');if(perfect)SFX.parry();return}
+    if(G.tut&&o.i===0)tutEv({blk:1,perfect});o.bstun=perfect?0:.18;o.vx+=dir*160;jolt(o,'torso',dir,.7,true);if(o.armed)wearW(o,.04,pt,dir);deflect(m,pt,perfect?'¡Parada!':'Bloqueada');if(perfect)SFX.parry();return}
   m.dead=true;
   const blade=w.blade,stab=blade&&(m.sp||Math.random()<.55)&&seg!=='head'&&!o.special&&!o.stuck,bone=BONE_OF[seg];
   let dmg=w.dmg*(m.sp?1.9:1.5)*o.dmgTaken()*(blade?1-.2*(w.nick||0):1),bd=(blade?14:34)*w.bone;
@@ -2024,10 +2032,13 @@ function sigWant(f,o,d,reach,opening,A,lv){if(f.sigCd>0||f.st<25||G.train||o.rag
 function aiThink(f,o,dt){
   const I=f.inp,A=f.ai||(f.ai={t:0,hold:0,blockT:0,combo:0,plunge:false,cm:null,ob:0});
   const lv=G.state==='menu'?1:G.train?0:G.diff;
-  if(G.train&&G.state!=='menu'&&G.dummy<3){A.t-=dt;I.left=I.right=I.heavy=I.up=false;if(G.dummy===0){I.down=false;return}
+  const dm=G.tut&&G.TU?TUT[G.TU.i].dum:G.dummy;
+  if(G.train&&G.state!=='menu'&&dm!==3){A.t-=dt;I.left=I.right=I.heavy=I.up=false;if(dm===0){I.down=false;return}
+    if(dm===4){I.down=false;if(f.atk||o.rag||['hurt','stun','down'].includes(f.state))return;const d=Math.abs(o.x-f.x);/* tutorial sparring: walks in and swings slowly so you can block */
+      if(d>165)I[o.x>f.x?'right':'left']=true;else if(A.t<=0){f.ed.light=.2;A.t=1.4+Math.random()*.7}return}
     const d=Math.abs(o.x-f.x),thr=o.atk&&o.atk.ph!=='rec'&&!o.atk.m.low&&d<(90+(o.armed?o.w.len*.9:55))+70;
     if(thr){A.blockT=.35}if(A.blockT>0)A.blockT-=dt;I.down=A.blockT>0&&!f.atk;
-    if(G.dummy===2&&!f.atk&&f.state!=='hurt'&&f.state!=='stun'&&f.state!=='down'&&o.atk&&o.atk.blocked&&o.atk.ph==='rec'&&A.cm!==o.atk&&d<(90+(f.armed?f.w.len*.9:55))){A.cm=o.atk;A.blockT=0;I.down=false;f.ed.light=.2}
+    if(dm===2&&!f.atk&&f.state!=='hurt'&&f.state!=='stun'&&f.state!=='down'&&o.atk&&o.atk.blocked&&o.atk.ph==='rec'&&A.cm!==o.atk&&d<(90+(f.armed?f.w.len*.9:55))){A.cm=o.atk;A.blockT=0;I.down=false;f.ed.light=.2}
     return}
   const D=[{react:.32,block:.25,aggr:.5,combo:.15,punish:.25},{react:.27,block:.28,aggr:.58,combo:.4,punish:.42},{react:.19,block:.45,aggr:.72,combo:.7,punish:.72}][lv];
   if(f.boss&&G.state!=='menu')Object.assign(D,{react:.24,block:.32,combo:.5,punish:.48});
@@ -2149,7 +2160,7 @@ addEventListener('keydown',e=>{if(G.state==='replay'&&!OVS.some(o=>!document.get
 addEventListener('pointerdown',e=>{if(G.state==='replay'&&!e.target.closest('.ov,#pbtn'))endReplay()});
 addEventListener('keydown',e=>{
   if(e.code==='Escape'||e.code==='KeyP'){if(G.state==='fight'||G.state==='intro'||G.state==='ko')togglePause();return}
-  if(G.train&&!G.paused&&(G.state==='fight'||G.state==='intro')&&!e.repeat&&!KM[0][e.code]&&!KM[1][e.code]){if(e.code==='KeyR'){startRound();return}if(e.code==='KeyT'){F[0].rage=100;return}if(e.code==='KeyN'){trainNext();return}}
+  if(G.train&&!G.paused&&(G.state==='fight'||G.state==='intro')&&!e.repeat&&!KM[0][e.code]&&!KM[1][e.code]){if(e.code==='KeyR'){startRound();return}if(e.code==='KeyT'){F[0].rage=100;return}if(e.code==='KeyN'){G.tut?tutNext():trainNext();return}}
   for(let p=0;p<2;p++){const a=KM[p][e.code];if(a){const tp=G.mode===1?0:p;held[tp][a]=true;if(!e.repeat)edge[tp][a]=BUF;if(G.state!=='menu')e.preventDefault()}}
 });
 addEventListener('keyup',e=>{for(let p=0;p<2;p++){const a=KM[p][e.code];if(a)held[G.mode===1?0:p][a]=false}});
@@ -2279,7 +2290,7 @@ const ACHS=[
   {id:'story5',n:'Seis coronas',d:'Completa la Historia con los seis luchadores',ic:'💀',v:S=>Object.keys(S.sd||{}).length,max:6},
   {id:'champ',n:'Campeón',d:'Gana el Torneo',ic:'🏆',v:S=>S.champ,max:1},
   {id:'student',n:'Alumno aplicado',d:'Supera los 8 retos del Entrenamiento',ic:'🎓',v:S=>S.train,max:1}];
-const ST0=()=>({wins:0,matches:0,wd:[0,0,0],bones:0,combo:0,comboD:0,fury:0,ex:{},sigs:{},decap:0,perfect:0,parryBest:0,spike:0,vent:0,stab:0,surv:0,champ:0,train:0,sd:{},sd0:0,got:{}});
+const ST0=()=>({wins:0,matches:0,wd:[0,0,0],bones:0,combo:0,comboD:0,fury:0,ex:{},sigs:{},decap:0,perfect:0,parryBest:0,spike:0,vent:0,stab:0,surv:0,champ:0,train:0,tut:0,sd:{},sd0:0,got:{}});
 let ST=ST0();
 try{const s=JSON.parse(localStorage.getItem('huesos-rotos-logros')||'null');if(s&&typeof s==='object'){const d=ST0();for(const k in d)if(k in s&&typeof s[k]===typeof d[k])d[k]=s[k];if(!Array.isArray(d.wd)||d.wd.length!==3)d.wd=[0,0,0];ST=d}}catch(e){}
 const stSave=()=>{try{localStorage.setItem('huesos-rotos-logros',JSON.stringify(ST))}catch(e){}};
@@ -2310,15 +2321,17 @@ const TCH=[
   {n:'Tu técnica',k:'H sin la barra de Furia llena',kt:'Botón Técnica (sin la Furia llena)',ok:e=>e.hit&&SIGT.includes(e.t)},
   {n:'Furia',k:'H con la barra llena (T la llena)',kt:'Furia con la barra llena (pausa › Llenar Furia)',ok:e=>e.fx}
 ];
+/* the training and tutorial panels sit under the HUD, and under the round pause button on touch screens */
+const panY=()=>TOUCH?24+62*G.hs+Math.max(67,61*G.hs):12+72*G.hs;
 function trainReset(){G.TR={last:0,lastB:false,lastT:-9,best:0,bestD:0,q:[],ch:0,done:TCH.map(()=>false),flash:0}}
-function trainEv(a,e){if(!G.train||a.i!==0||!G.TR)return;const T=G.TR;
+function trainEv(a,e){if(!G.train||a.i!==0||!G.TR)return;const T=G.TR;if(G.tut){if(e.hit&&a.atk&&a.atk.m.charge&&a.atk.charge>=.95)e.full=1;tutEv(e,a);return}
   if(e.hit||e.blk){T.last=e.dmg;T.lastB=!!e.blk;T.lastT=G.rt}
   if(e.hit){if(a.combo<=1)T.q=[];T.q.push(e.t);if(e.t==='klow')T.klowT=G.rt;if(a.combo>T.best||(a.combo===T.best&&a.comboDmg>T.bestD)){T.best=a.combo;T.bestD=a.comboDmg}}
   const c=TCH[T.ch];if(c&&!T.done[T.ch]&&c.ok(e,T.q,a)){T.done[T.ch]=true;T.flash=1;SFX.parry();pop('¡Reto superado!',a.J.head.x,a.J.head.y-30,'#7dff9a',34,1.4);say('Reto superado: '+c.n+'.');setTimeout(()=>{if(G.TR===T)trainNext()},1300);if(T.done.every(Boolean)&&!ST.train){ST.train=1;achCheck()}}}
 function trainNext(){const T=G.TR;if(!T)return;for(let i=1;i<=TCH.length;i++){const j=(T.ch+i)%TCH.length;if(!T.done[j]||T.done.every(Boolean)){T.ch=j;break}}T.flash=0;const c=TCH[T.ch];say(`Reto ${T.ch+1}: ${c.n}. ${TOUCH?c.kt:kx1(c.k)}.`)}
 function trainStep(dt){for(const f of F){if(f.rag)continue;if(f.__hp!=null&&f.hp<f.__hp-.01)f.regT=1.8;f.regT=(f.regT||0)-dt;if(f.regT<=0&&f.hp>0&&f.hp<f.maxHp){f.hp=Math.min(f.maxHp,f.hp+dt*70);f.ghost=Math.max(f.ghost,f.hp)}f.__hp=f.hp}
   if(G.TR&&G.TR.flash>0)G.TR.flash=Math.max(0,G.TR.flash-dt)}
-function drawTrain(){const T=G.TR;if(!T)return;const s=G.hs,c=TCH[T.ch],y0=12+62*s+10*s,w=Math.min(380*s,W*.3),h=84*s,x=W/2-w/2,all=T.done.every(Boolean);
+function drawTrain(){const T=G.TR;if(!T)return;const s=G.hs,c=TCH[T.ch],y0=panY(),w=Math.min(380*s,W*.3),h=84*s,x=W/2-w/2,all=T.done.every(Boolean);
   ctx.save();ctx.fillStyle='rgba(0,0,0,.62)';ctx.beginPath();ctx.roundRect(x,y0,w,h,10*s);ctx.fill();if(T.flash>0){ctx.strokeStyle=`rgba(125,255,154,${T.flash})`;ctx.lineWidth=3*s;ctx.stroke()}
     fitTxt(all?'¡Retos superados!':`Reto ${T.ch+1}/${TCH.length} · ${c.n}`,W/2,y0+15*s,16*s,T.done[T.ch]||all?'#7dff9a':'#ffd23f',w-20*s);
   ctx.font=`600 ${13*s}px Rubik, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#f4f1e6';
@@ -2329,6 +2342,51 @@ function drawTrain(){const T=G.TR;if(!T)return;const s=G.hs,c=TCH[T.ch],y0=12+62
   ctx.fillText(`${lt} · Mejor: ${T.best} golpes (${Math.round(T.bestD)})`,W/2,y0+71*s);
   if(!TOUCH){ctx.font=`600 ${12*s}px Rubik, sans-serif`;ctx.fillStyle='rgba(207,214,234,.75)';ctx.fillText('R reiniciar · T llenar Furia · N siguiente reto · Esc pausa',W/2,H-16*s)}
   ctx.restore()}
+/* ---------- tutorial: ten guided lessons on the training dummy ---------- */
+const TUT=[
+  {n:'Moverse',k:'Camina con A y D hasta el muñeco',kt:'Desliza la cruceta a los lados para caminar',tip:'El muñeco no se defiende: practica tranquilo.',dum:0,goal:320,poll:'move'},
+  {n:'Saltar',k:'Salta con W dos veces',kt:'Desliza la cruceta hacia arriba dos veces',tip:'En el aire esquivas barridos y golpes bajos.',dum:0,goal:2,poll:'jump'},
+  {n:'Golpe ligero',k:'Golpea al muñeco con F tres veces',kt:'Toca Ligero junto al muñeco tres veces',tip:'Rápido y seguro: es tu golpe básico.',dum:0,goal:3,ev:e=>e.hit&&['l1','l2','l3','air'].includes(e.t)},
+  {n:'Combo',k:'Pulsa F F F seguidos sin parar',kt:'Toca Ligero tres veces seguidas',tip:'El tercer golpe del combo puede romper huesos.',dum:0,goal:1,ev:(e,a)=>e.hit&&e.t==='l3'},
+  {n:'Golpe fuerte',k:'Mantén G hasta que destelle y suelta',kt:'Mantén Fuerte hasta que destelle y suelta',tip:'Cuanto más cargas, más lejos llega y más hueso rompe.',dum:0,goal:1,ev:e=>e.full},
+  {n:'Dash',k:'Pulsa dos veces seguidas A o D para hacer un dash (dos veces)',kt:'Toca Dash dos veces',tip:'Hacia atrás te aparta de un golpe; hacia el rival embiste.',dum:0,goal:2,poll:'dash'},
+  {n:'Bloquear',k:'El muñeco ataca: mantén S para bloquear tres golpes',kt:'El muñeco ataca: mantén la cruceta abajo para bloquear tres golpes',tip:'Bloquear corta su combo y gasta un poco de aguante.',dum:4,goal:3,ev:e=>e.blk&&!e.hit},
+  {n:'Parada',k:'Pulsa S justo cuando el anillo se vuelva dorado',kt:'Baja la cruceta justo cuando el anillo se vuelva dorado',tip:'La parada no gasta aguante y deja al rival vendido.',dum:4,goal:1,ev:e=>e.perfect},
+  {n:'Técnica',k:'Pulsa H para usar tu técnica',kt:'Toca Técnica',tip:'Cada luchador tiene la suya. Se recarga en unos segundos.',dum:0,goal:1,ev:e=>(e.hit||e.blk)&&SIGT.includes(e.t)},
+  {n:'Furia',k:'Tu Furia está llena: pulsa H junto al muñeco',kt:'Tu Furia está llena: toca Furia junto al muñeco',tip:'Se llena al pegar y al recibir. Si conecta, es un remate brutal.',dum:0,goal:1,ev:e=>e.fx}
+];
+const tutTxt=L=>TOUCH?L.kt:kx1(L.k);
+function tutSay(){const L=TUT[G.TU.i];say(`Lección ${G.TU.i+1} de ${TUT.length}: ${L.n}. ${tutTxt(L)}.`)}
+function tutEv(e,a){const U=G.TU;if(!U||U.ok||G.state!=='fight')return;const L=TUT[U.i];if(L.ev&&L.ev(e,a))tutAdd(1)}
+function tutAdd(n){const U=G.TU,L=TUT[U.i];U.c=Math.min(L.goal,U.c+n);U.flash=.5;if(U.c<L.goal){SFX.charge();return}
+  U.ok=true;U.flash=1;SFX.parry();const h=F[0].J.head;pop(U.i===TUT.length-1?'¡Lo tienes!':'¡Bien!',h.x,h.y-40,'#7dff9a',34,1.3);say('Lección superada: '+L.n+'.');
+  setTimeout(()=>{if(G.TU===U)tutNext()},1400)}
+function tutNext(){const U=G.TU;if(!U)return;if(U.i>=TUT.length-1){tutDone();return}U.i++;U.c=0;U.ok=false;U.flash=0;U.dist=0;
+  const L=TUT[U.i];if(L.n==='Furia')F[0].rage=100;if(L.n==='Técnica'){F[0].rage=Math.min(F[0].rage,60);F[0].sigCd=0}tutSay()}
+function tutStep(dt){const U=G.TU,f=F[0];if(!U)return;U.flash=Math.max(0,U.flash-dt);const L=TUT[U.i];
+  if(!U.ok&&G.state==='fight'&&!f.rag){
+    if(L.poll==='move'&&U.px!=null){U.dist+=Math.abs(f.x-U.px);if(U.dist>=L.goal){U.c=L.goal-1;tutAdd(1)}else U.c=Math.floor(U.dist)}
+    if(L.poll==='jump'&&U.pg&&!f.ground&&f.vy<0)tutAdd(1);
+    if(L.poll==='dash'&&f.state==='dash'&&U.ps!=='dash')tutAdd(1)}
+  if(L.n==='Furia'&&!U.ok&&f.rage<100&&!f.special&&!G.cine)f.rage=100;
+  if(L.n==='Técnica'&&f.rage>=100)f.rage=60;
+  U.px=f.x;U.pg=f.ground;U.ps=f.state}
+function startTut(){initAudio();if(G.fsA)goFull();$('tbtn').classList.remove('new');G.TUprev={train:G.train,mode:G.mode,arena:G.arena};
+  G.tut=true;G.train=true;G.mode=1;G.arena=0;G.TU={i:0,c:0,ok:false,flash:0,dist:0};show(null);startMatch()}
+function endTut(){if(!G.tut)return;const p=G.TUprev||{};G.tut=false;G.TU=null;G.train=!!p.train;G.mode=p.mode||1;if(p.arena!=null)G.arena=p.arena}
+function tutDone(){endTut();if(!ST.tut){ST.tut=1;stSave()}G.state='menu';startDemo();lastFocus=$('tbtn');show('tutd');say('Tutorial completado.');setTimeout(()=>$('tfight').focus(),30)}
+function tutWrap(t,mw){const w=t.split(' '),out=[];let l='';for(const x of w){const tt=l?l+' '+x:x;if(ctx.measureText(tt).width>mw&&l){out.push(l);l=x}else l=tt}if(l)out.push(l);return out}
+function drawTut(){const U=G.TU;if(!U)return;const s=G.hs,L=TUT[U.i],y0=panY(),w=Math.min(355*s,W*.275),x=W/2-w/2;
+  ctx.save();ctx.font=`600 ${15*s}px Rubik, sans-serif`;const lines=tutWrap(tutTxt(L),w-24*s).slice(0,3);ctx.font=`italic 400 ${12*s}px Rubik, sans-serif`;const tl0=tutWrap(L.tip,w-24*s).slice(0,2).length;ctx.font=`600 ${15*s}px Rubik, sans-serif`;const h=(66+19*lines.length+15*tl0)*s;
+  ctx.fillStyle='rgba(0,0,0,.66)';ctx.beginPath();ctx.roundRect(x,y0,w,h,10*s);ctx.fill();ctx.strokeStyle=U.flash>0?`rgba(125,255,154,${.4+.6*U.flash})`:'rgba(255,210,63,.35)';ctx.lineWidth=(U.flash>0?3:1.5)*s;ctx.stroke();
+  fitTxt(`Lección ${U.i+1}/${TUT.length} · ${L.n}`,W/2,y0+16*s,16*s,U.ok?'#7dff9a':'#ffd23f',w-20*s);
+  ctx.font=`600 ${15*s}px Rubik, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#f4f1e6';lines.forEach((t,k)=>ctx.fillText(t,W/2,y0+(37+19*k)*s));
+  let yy=y0+(37+19*lines.length)*s;ctx.font=`italic 400 ${12*s}px Rubik, sans-serif`;ctx.fillStyle='#b9c2da';const tl=tutWrap(L.tip,w-24*s).slice(0,2);tl.forEach((t,k)=>ctx.fillText(t,W/2,yy+(2+15*k)*s));
+  yy+=(5+15*tl.length)*s;if(L.goal>1){const bw=w*.5,p=U.c/L.goal;ctx.fillStyle='rgba(255,255,255,.15)';ctx.beginPath();ctx.roundRect(W/2-bw/2,yy-4*s,bw,8*s,4*s);ctx.fill();ctx.fillStyle=U.ok?'#7dff9a':'#ffd23f';if(p>0){ctx.beginPath();ctx.roundRect(W/2-bw/2,yy-4*s,bw*p,8*s,4*s);ctx.fill()}}
+  else{ctx.fillStyle=U.ok?'#7dff9a':'rgba(255,255,255,.3)';ctx.font=`700 ${12*s}px Rubik, sans-serif`;ctx.fillText(U.ok?'✓ Superada':'Pendiente',W/2,yy)}
+  yy+=16*s;for(let i=0;i<TUT.length;i++){ctx.fillStyle=i<U.i||(i===U.i&&U.ok)?'#7dff9a':i===U.i?'#ffd23f':'rgba(255,255,255,.22)';ctx.beginPath();ctx.arc(W/2+(i-(TUT.length-1)/2)*15*s,yy,4.5*s,0,7);ctx.fill()}
+  if(!TOUCH){ctx.font=`600 ${12*s}px Rubik, sans-serif`;ctx.fillStyle='rgba(207,214,234,.75)';ctx.fillText('N saltar lección · R reiniciar · Esc pausa',W/2,H-16*s)}
+  ctx.restore()}
 function startMatch(){G.parries=0;G.newAch=[];G.wins=G.train||(G.tour&&G.T&&(G.T.surv||G.T.ladder[G.T.step].king))?[1,1]:[0,0];if(G.train)trainReset();G.round=1;G.breaks=[0,0];G.hist=[];G.readPop=false;startRound()}
 function startRound(){
   clearWorld();recReset();F[0].su=G.suit[0];F[1].su=G.mode===2||G.train?G.suit[1]:0;F[0].reset(WORLD/2-230,1,WEAPONS[G.sel[0]],G.chr[0]);F[1].reset(WORLD/2+230,-1,WEAPONS[G.sel[1]],G.chr[1]);
@@ -2336,7 +2394,7 @@ function startRound(){
   if(G.tour&&G.T&&G.T.ladder[G.T.step].king)makeKing(F[1]);
   const SV=G.tour&&G.T&&G.T.surv?G.T:null;if(SV){const L=SV.ladder[SV.step];if(L.extra){F[1].hp=F[1].maxHp=F[1].ghost=F[1].maxHp+L.extra}if(SV.hp!=null)F[0].hp=F[0].ghost=clamp(SV.hp,1,F[0].maxHp)}
   for(const e of edge)for(const k in e)e[k]=0;
-  G.timer=99;G.state='intro';G.introT=1.9;if(G.train){G.wins=[1,1];G.banner={txt:'Entrenamiento',t:0,d:1.05};SFX.bell();if(G.TR&&G.round===1&&!G.TR.said){G.TR.said=1;const c=TCH[G.TR.ch];say(`Entrenamiento. Reto 1: ${c.n}. ${TOUCH?c.kt:kx1(c.k)}.`)}}else if(SV){G.banner={txt:'Oleada '+(SV.step+1),t:0,d:1.05};SFX.bell();say(`Oleada ${SV.step+1}.`)}else if(G.tour&&G.T&&G.T.story){if(G.round===1&&!G.T.talked[G.T.step]){G.T.talked[G.T.step]=1;startTalk(storyLines(G.T));return}storyBanner()}else{G.banner={txt:'Ronda '+G.round,t:0,d:1.05};SFX.bell();say(`Ronda ${G.round}. ${pname(0)} ${G.wins[0]}, ${pname(1)} ${G.wins[1]}.`)}
+  G.timer=99;G.state='intro';G.introT=1.9;if(G.train){G.wins=[1,1];G.banner={txt:G.tut?'Tutorial':'Entrenamiento',t:0,d:1.05};SFX.bell();if(G.tut){if(G.TU&&!G.TU.said){G.TU.said=1;tutSay()}}else if(G.TR&&G.round===1&&!G.TR.said){G.TR.said=1;const c=TCH[G.TR.ch];say(`Entrenamiento. Reto 1: ${c.n}. ${TOUCH?c.kt:kx1(c.k)}.`)}}else if(SV){G.banner={txt:'Oleada '+(SV.step+1),t:0,d:1.05};SFX.bell();say(`Oleada ${SV.step+1}.`)}else if(G.tour&&G.T&&G.T.story){if(G.round===1&&!G.T.talked[G.T.step]){G.T.talked[G.T.step]=1;startTalk(storyLines(G.T));return}storyBanner()}else{G.banner={txt:'Ronda '+G.round,t:0,d:1.05};SFX.bell();say(`Ronda ${G.round}. ${pname(0)} ${G.wins[0]}, ${pname(1)} ${G.wins[1]}.`)}
 }
 function timeUp(){
   G.state='ko';G.koT=3.2;const w=F[0].hp===F[1].hp?-1:F[0].hp>F[1].hp?0:1;
@@ -2375,6 +2433,7 @@ function step(dt){
   stepVents(dt);stepMissiles(dt);stepHook(dt);stepObjs(dt);for(const l of G.lights)l.t+=dt;if(G.lights.length)G.lights=G.lights.filter(l=>l.t<l.d);
   stepParts(dt);
   if(live&&G.train)trainStep(dt);
+  if(live&&G.tut)tutStep(dt);
   if(live&&!G.train&&!F[1].king){G.timer-=dt;if(G.timer<=0){G.timer=0;timeUp()}}
   if(F[1].king)stepKing(dt);
 }
@@ -2846,7 +2905,7 @@ function miniBody(x,y,f){
 const TN={l1:'el combo',l2:'el combo',l3:'el combo',heavy:'el golpe fuerte',hhigh:'el golpe alto',low:'el barrido',klow:'la patada baja',dash:'la embestida',air:'el aéreo',plunge:'el picado',push:'la patada frontal',back:'el tajo en retirada',up:'el lanzador',ctr:'el contraataque',grab:'el agarre',tiro:'lanzar el arma',otg:'el remate',iai:'el Iai',carga:'la carga',tigre:'el salto del tigre',pisoton:'el pisotón',sombra:'el paso sombrío',bstab:'la puñalada'};
 function readOf(){if(G.mode!==1||G.train||G.diff<1||G.hist.length<6)return null;let best=null;for(const t of new Set(G.hist)){const v=learn(t);if(v>0&&(!best||v>best.v))best={t,v}}return best}
 function hitIn(a){const at=a.atk;if(!at)return null;if(at.ph==='wind')return(at.wind-at.t)+at.str*.5;if(at.ph==='strike')return at.str*.5-at.t;return null}
-function drawCues(){if(!G.aid||G.state!=='fight'||G.cine||G.super||G.imp)return;
+function drawCues(){if(!(G.aid||G.tut)||G.state!=='fight'||G.cine||G.super||G.imp)return;
   for(const i of G.mode===2?[0,1]:[0]){const d=F[i],a=F[1-i],at=a.atk;if(d.rag||a.rag||!at||at.m.ctr||at.m.grab||at.m.throwW||(at.m.fx&&!a.special))continue;
     const reach=90+(a.armed?a.w.len*.9:55)+70;if(Math.abs(a.x-d.x)>reach||Math.sign(a.x-d.x)!==d.face&&d.state!=='block'&&Math.abs(a.x-d.x)>40)continue;
     const th=hitIn(a);if(th==null||th<-.02||th>.55)continue;
@@ -2896,7 +2955,7 @@ function drawHUD(){
   }
   {const cx=W/2,cy=12+th/2,R=th*.56,hot=G.timer<10&&!G.train&&!F[1].king;ctx.fillStyle='rgba(0,0,0,.6)';ctx.beginPath();for(let k=0;k<8;k++){const a=k*Math.PI/4+Math.PI/8;ctx.lineTo(cx+Math.cos(a)*(R+5),cy+Math.sin(a)*(R+5))}ctx.closePath();ctx.fill();const mg=ctx.createLinearGradient(0,cy-R,0,cy+R);mg.addColorStop(0,'#2c2236');mg.addColorStop(1,'#0c0910');ctx.fillStyle=mg;ctx.beginPath();for(let k=0;k<8;k++){const a=k*Math.PI/4+Math.PI/8;ctx.lineTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R)}ctx.closePath();ctx.fill();const rg=ctx.createLinearGradient(0,cy-R,0,cy+R);rg.addColorStop(0,hot?'#ff8a6a':'#f6dca0');rg.addColorStop(1,hot?'#8a1010':'#7a5a2a');ctx.strokeStyle=rg;ctx.lineWidth=2.4*s;ctx.stroke();if(hot){ctx.save();ctx.globalCompositeOperation='lighter';glowDot(cx,cy,R*2,'255,60,40',.25+.2*Math.sin(G.rt*8));ctx.restore()}}
   txt(G.train||F[1].king?'∞':String(Math.ceil(G.timer)),W/2,12+th/2+2*s,40*s,G.timer<10&&!G.train?'#ff4b3e':'#f4f1e6');
-  if(G.train&&(G.state==='fight'||G.state==='intro'))drawTrain();
+  if(G.train&&(G.state==='fight'||G.state==='intro'))G.tut?drawTut():drawTrain();
 }
 const toScreen=(x,y)=>({x:(x-cam.x)*cam.z+W/2,y:(y-cam.y)*cam.z+H/2});
 function drawCuts(){
@@ -3001,7 +3060,7 @@ function frame(now){
 
 /* ---------- menus ---------- */
 const $=id=>document.getElementById(id);
-const OVS=['menu','pause','over','help','vs','keys','ach','opts','story','instd'];let lastFocus=null,helpFrom=null;
+const OVS=['menu','pause','over','help','vs','keys','ach','opts','story','instd','tutd'];let lastFocus=null,helpFrom=null;
 const say=t=>{const l=$('live');l.textContent='';setTimeout(()=>{l.textContent=t},40)};
 const pname=i=>i===0?'Jugador 1':G.train?'Muñeco':G.tour&&F[1].look?F[1].look.name:G.mode===1?'CPU':'Jugador 2';
 const focusables=el=>[...el.querySelectorAll('button,[href],summary,[tabindex]:not([tabindex="-1"])')].filter(b=>!b.disabled&&b.offsetParent!==null&&b.tabIndex>=0&&getComputedStyle(b).visibility!=='hidden');
@@ -3020,6 +3079,7 @@ addEventListener('keydown',e=>{if(KLS)return;const open=OVS.find(o=>!$(o).hidden
     if(e.key==='Escape'){storySkip();return}const a=KM[0][e.code]||KM[1][e.code];if(e.key==='Enter'||e.key===' '||['light','heavy','up','sp'].includes(a))storyPress();return}
   if((e.key==='Enter'||e.key===' ')&&['over','vs','pause'].includes(open)&&!$(open).contains(document.activeElement)){e.preventDefault();e.stopPropagation();if(!e.repeat&&performance.now()-showT>600)$(firstFocus[open]).click();return}
   if(e.key==='Escape'&&open==='help'){e.preventDefault();e.stopPropagation();closeHelp();return}
+  if(e.key==='Escape'&&open==='tutd'){e.preventDefault();e.stopPropagation();$('tmenu').click();return}
   if(e.key==='Escape'&&open==='instd'){e.preventDefault();e.stopPropagation();$('iclose').click();return}
   if(e.key==='Escape'&&open==='ach'){e.preventDefault();e.stopPropagation();$('aclose').click();return}
   if(e.key==='Escape'&&open==='keys'){e.preventDefault();e.stopPropagation();closeKeys();return}
@@ -3028,7 +3088,7 @@ addEventListener('keydown',e=>{if(KLS)return;const open=OVS.find(o=>!$(o).hidden
   if(open==='keys'&&e.code==='KeyP'){e.stopPropagation();return}
   if(open==='help'&&e.code==='KeyP'){e.stopPropagation();return}
   if(e.key==='Tab'){const fs=focusables($(open));if(!fs.length)return;const a=fs[0],z=fs[fs.length-1];if(e.shiftKey&&(document.activeElement===a||!$(open).contains(document.activeElement))){e.preventDefault();z.focus()}else if(!e.shiftKey&&(document.activeElement===z||!$(open).contains(document.activeElement))){e.preventDefault();a.focus()}}},true);
-function togglePause(){G.paused=!G.paused;$('trow').hidden=!G.train;show(G.paused?'pause':null);say(G.paused?'Pausa':'Continúa el combate')}
+function togglePause(){G.paused=!G.paused;$('trow').hidden=!G.train;$('tfury').hidden=!!G.tut;$('tnext').textContent=G.tut?'Saltar lección':'Siguiente reto';show(G.paused?'pause':null);say(G.paused?'Pausa':'Continúa el combate')}
 const MOVES=[['Combo','F F F','K K K','3 golpes; el tercero puede romper huesos'],['Golpe fuerte','Mantén G','Mantén L','Cuanto más cargas, más rompe'],['Golpe alto','D + mantén G (hacia el rival)','→ + mantén L','Fuerte dirigido a la cabeza'],['Barrido bajo','S + G','↓ + L','A las piernas; no se bloquea'],['Patada baja','S + F','↓ + K','Zancadilla; no se bloquea'],['Dash','A A · D D','← ← · → →','Hacia atrás esquiva golpes'],['Embestida','F o G en dash','K o L en dash','Estocada a toda velocidad'],['Aéreo','F en el aire','K en el aire','Tajo en pleno salto'],['En picado','G en el aire','L en el aire','Onda expansiva al caer'],['Parada','S justo antes','↓ justo antes','Desvía y aturde al rival'],['Patada frontal','D + F (hacia el rival)','→ + K (hacia el rival)','Rompe la guardia y empuja'],['Tajo en retirada','A + F (alejándote)','← + K (alejándote)','Golpea mientras retrocedes'],['Lanzador','F y luego G','K y luego L','Si el primer golpe entra, lo lanza por los aires'],['Combo aéreo','W tras el lanzador, luego F F F','↑ tras el lanzador, luego K K K','Lo mantiene en el aire a golpes'],['Contraataque','A + G (alejándote)','← + L (alejándote)','Postura: si te atacan de frente, respondes con un golpe que rompe huesos'],['Agarre','F + G a la vez','K + L a la vez','De cerca: lo lanzas por encima y lo estampas contra el suelo'],['Lanzar el arma','F + G a la vez (lejos)','K + L a la vez (lejos)','A distancia: el arma vuela girando; la lanza y los filos pueden quedarse clavados'],['Recoger arma','Mantén S encima','Mantén ↓ encima','Recupera tu arma o la del rival'],['Remate en el suelo','S + G junto al caído','↓ + L junto al caído','Golpea al rival tumbado y lo hace rebotar'],['Técnica','H sin la Furia llena','J sin la Furia llena','Movimiento propio de cada luchador (Iai, Carga, Salto del tigre, Pisotón o Paso sombrío). Se recarga en unos segundos'],['Furia','H','J','Barra llena: si conecta, remate cinematográfico propio de cada arma que empala, desgarra y rompe huesos. Se puede bloquear o esquivar']];
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 const KBD=c=>`<kbd>${esc(keyName(c))}</kbd>`;
@@ -3679,13 +3739,19 @@ $('vsquit').addEventListener('click',()=>{endTour();G.state='menu';show('menu');
 $('resume').addEventListener('click',togglePause);
 $('rpbtn').addEventListener('click',saveReplay);
 $('tfury').addEventListener('click',()=>{F[0].rage=100;togglePause()});
-$('tnext').addEventListener('click',()=>{trainNext();togglePause()});
-$('quit').addEventListener('click',()=>{G.paused=false;endTour();G.state='menu';show('menu');startDemo()});
+$('tnext').addEventListener('click',()=>{G.tut?tutNext():trainNext();togglePause()});
+$('quit').addEventListener('click',()=>{G.paused=false;endTour();endTut();G.state='menu';show('menu');startDemo()});
 $('restart').addEventListener('click',()=>{G.paused=false;initAudio();show(null);if(G.train)startRound();else startMatch()});
+$('tbtn').addEventListener('click',startTut);
+$('tfight').addEventListener('click',()=>{setMode(1);setDiff(0);save();show(null);startMatch()});
+$('ttrain').addEventListener('click',()=>{setMode(4);save();show(null);startMatch()});
+$('tmenu').addEventListener('click',()=>{show('menu');redrawPicks();setTimeout(()=>$('tbtn').focus(),30)});
+$('tutd').addEventListener('click',e=>{if(e.target===$('tutd'))$('tmenu').click()});
 $('hbtn').addEventListener('click',openHelp);$('kbtn').addEventListener('click',openKeys);$('abtn').addEventListener('click',()=>{renderAch();lastFocus=document.activeElement;show('ach');$('ach').scrollTop=0;setTimeout(()=>$('aclose').focus(),30)});$('aclose').addEventListener('click',()=>{show('menu');redrawPicks();setTimeout(()=>$('abtn').focus(),30)});$('ach').addEventListener('click',e=>{if(e.target===$('ach'))$('aclose').click()});$('areset').addEventListener('click',()=>{if(!confirm('¿Borrar todos tus récords, logros y trajes desbloqueados?'))return;ST=ST0();stSave();G.suit=[0,0];save();renderAch();redrawPicks();say('Récords borrados.')});$('pkeys').addEventListener('click',openKeys);$('kclose').addEventListener('click',closeKeys);$('kreset').addEventListener('click',()=>{resetKeys();refreshKeys();$('khint').textContent='Teclas restauradas.';say('Teclas restauradas.')});$('phelp').addEventListener('click',openHelp);$('obtn').addEventListener('click',openOpts);$('moreb').addEventListener('click',()=>{const c=document.querySelector('.cta'),o=!c.classList.contains('open');c.classList.toggle('open',o);$('moreb').setAttribute('aria-expanded',o);$('moreb').textContent=o?'Menos':'Más opciones';if(o)setTimeout(()=>$('hbtn').focus(),20)});$('popts').addEventListener('click',openOpts);$('oclose').addEventListener('click',closeOpts);$('opts').addEventListener('click',e=>{if(e.target===$('opts'))closeOpts()});$('hclose').addEventListener('click',closeHelp);
 $('help').addEventListener('click',e=>{if(e.target===$('help'))closeHelp()});
 $('pbtn').addEventListener('click',()=>{if(G.state!=='menu'&&G.state!=='over')togglePause()});
 const redrawPicks=()=>{renderPick(0);renderPick(1)};
+try{if(!ST.tut&&!localStorage.getItem('huesos-rotos'))$('tbtn').classList.add('new')}catch(e){}
 redrawPicks();G.picks=true;if(document.fonts)document.fonts.ready.then(redrawPicks);
 /* never let the page zoom: pinch, iOS gestures, double tap and Ctrl + wheel */
 for(const ev of['gesturestart','gesturechange','gestureend'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});

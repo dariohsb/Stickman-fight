@@ -92,6 +92,27 @@ Cada choque, bloqueo y golpe contra hueso mella el arma: aparecen muescas en el 
 ## Sangre en el suelo
 La sangre que cae durante el combate forma charcos que crecen. Al pisarlos los pies se manchan y dejan **pisadas rojas**. Correr, aterrizar o recibir un golpe fuerte sobre un charco grande puede hacerte **resbalar** (¡Resbala!) y caer de espaldas. Solo pasa en charcos bastante grandes y con poca probabilidad (un 20 % al correr, un 15 % al recibir un golpe fuerte y un 13 % al aterrizar).
 
+## Tutorial
+El botón **Tutorial** del menú enseña a pelear en diez lecciones guiadas contra el muñeco, en la arena Luna y con tu luchador y arma:
+
+| Lección | Qué hay que hacer |
+|---|---|
+| Moverse | Caminar hasta el muñeco |
+| Saltar | Saltar dos veces |
+| Golpe ligero | Acertar tres golpes ligeros |
+| Combo | Encadenar los tres golpes del combo |
+| Golpe fuerte | Cargar el golpe fuerte hasta que destelle y acertar |
+| Dash | Hacer dos dash |
+| Bloquear | Bloquear tres golpes (aquí el muñeco ataca despacio) |
+| Parada | Bloquear justo a tiempo una vez, con el anillo de las ayudas como guía |
+| Técnica | Acertar con la técnica de tu luchador |
+| Furia | Lanzar la Furia, con la barra ya llena |
+
+- Un panel arriba muestra la lección, qué pulsar (con tus teclas o con los botones táctiles), un consejo y el progreso. Cada lección se supera sola al hacerla.
+- La vida se recupera como en Entrenamiento. <kbd>N</kbd> o *Saltar lección* en la pausa pasan a la siguiente.
+- Al terminar puedes ir a tu **primer combate contra la CPU en Fácil**, al Entrenamiento o al menú.
+- La primera vez que abres el juego, el botón *Tutorial* brilla en dorado.
+
 ## Entrenamiento
 Elige **Entrenamiento** en el menú para practicar contra un muñeco, sin reloj ni rondas.
 - **Muñeco:** *Quieto*, *Bloquea* (para todo lo que no sea bajo), *Contraataca* (bloquea y responde con un golpe rápido) o *Pelea* (la CPU en Fácil).
@@ -269,7 +290,7 @@ El juego compone su propia música en directo, sin archivos de audio:
 El sonido se prepara con tu primer toque o tecla en el menú, así el primer combate empieza sin tirones.
 
 ## Menús y accesibilidad
-- **Menú principal** ordenado de arriba abajo: modo de juego (1 jugador, 2 jugadores, Torneo, Supervivencia, Entrenamiento), las fichas enfrentadas de los dos luchadores (retrato, traje, arma, rasgos y estadísticas), los ajustes del combate (dificultad de la CPU o comportamiento del muñeco, y arena) y una barra fija abajo con **¡A pelear!**, *Cómo se juega*, *Controles*, *Logros*, *Ajustes*, *Pantalla completa* e *Instalar* (solo cuando se puede instalar). Solo se muestran las opciones que sirven en cada modo (en Torneo y Supervivencia, la arena y la dificultad van por la escalera). La barra siempre queda a la vista, también en el móvil; con el móvil en vertical solo muestra *¡A pelear!* y **Más opciones**, que despliega el resto, para que las fichas de los luchadores se vean enteras.
+- **Menú principal** ordenado de arriba abajo: modo de juego (1 jugador, 2 jugadores, Torneo, Supervivencia, Entrenamiento), las fichas enfrentadas de los dos luchadores (retrato, traje, arma, rasgos y estadísticas), los ajustes del combate (dificultad de la CPU o comportamiento del muñeco, y arena) y una barra fija abajo con **¡A pelear!**, *Tutorial*, *Cómo se juega*, *Controles*, *Logros*, *Ajustes*, *Pantalla completa* e *Instalar* (solo cuando se puede instalar). Solo se muestran las opciones que sirven en cada modo (en Torneo y Supervivencia, la arena y la dificultad van por la escalera). La barra siempre queda a la vista, también en el móvil; con el móvil en vertical solo muestra *¡A pelear!* y **Más opciones**, que despliega el resto, para que las fichas de los luchadores se vean enteras.
 - **Ajustes** en su propia ventana, desde el menú o la pausa: sangre, sonido, música, efectos (*Suaves* reduce temblores de cámara, destellos y vibración; se activa solo si el sistema pide menos movimiento), ayudas y repetición, cada uno con una frase que explica qué cambia. Se guardan al cerrar.
 - **Pausa** en lista: Continuar, Reiniciar combate, Pantalla completa, Ajustes, Controles, Cómo se juega y Salir al menú (en Entrenamiento, también Llenar Furia y Siguiente reto).
 - **Cómo se juega** en pestañas: Controles (teclas, mando y tabla de movimientos), Combate, Modos y Arenas y extras. El combate se pausa solo si cambias de pestaña o minimizas la ventana.
