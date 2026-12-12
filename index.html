@@ -171,6 +171,8 @@ body.touch .keysonly{display:none}
 .moreb{display:none}
 /* settings dialog */
 .odlg{width:min(94cqw,640px);text-align:left}
+.isteps{margin:.4em 0 .6em 1.3em;padding:0;line-height:1.6}.isteps li{margin:.25em 0}.ihint{opacity:.8}.ibtns{text-align:center;margin-top:.8em}
+.ishare{display:inline-block;width:.9em;height:1.05em;vertical-align:-.15em;border:2px solid currentColor;border-top:none;border-radius:0 0 .15em .15em;position:relative;margin:0 .1em}.ishare::before{content:"";position:absolute;left:50%;top:-.45em;width:2px;height:.85em;background:currentColor;transform:translateX(-50%)}.ishare::after{content:"";position:absolute;left:50%;top:-.45em;width:.35em;height:.35em;border-left:2px solid currentColor;border-top:2px solid currentColor;transform:translateX(-50%) rotate(45deg)}
 .odlg h2,.pdlg h2{text-align:center}
 .olist{display:grid;gap:.15em;margin:.3em 0 .6em}
 .orow{display:flex;align-items:center;justify-content:space-between;gap:.6em 1.2em;flex-wrap:wrap;padding:.55em .2em;border-bottom:1px solid rgba(255,255,255,.08)}
@@ -250,7 +252,7 @@ body.touch .keysonly{display:none}
   <div class="cta">
     <button id="go" class="go">¡A pelear!</button>
     <button id="moreb" class="ghost moreb" aria-expanded="false" aria-controls="morel">Más opciones</button>
-    <div class="more" id="morel"><button id="hbtn" class="ghost" aria-haspopup="dialog">Cómo se juega</button><button id="kbtn" class="ghost" aria-haspopup="dialog">Controles</button><button id="abtn" class="ghost" aria-haspopup="dialog">Logros</button><button id="obtn" class="ghost" aria-haspopup="dialog">Ajustes</button><button id="fs" class="ghost fsb">Pantalla completa</button></div>
+    <div class="more" id="morel"><button id="hbtn" class="ghost" aria-haspopup="dialog">Cómo se juega</button><button id="kbtn" class="ghost" aria-haspopup="dialog">Controles</button><button id="abtn" class="ghost" aria-haspopup="dialog">Logros</button><button id="obtn" class="ghost" aria-haspopup="dialog">Ajustes</button><button id="fs" class="ghost fsb">Pantalla completa</button><button id="inst" class="ghost" aria-haspopup="dialog" hidden>Instalar</button></div>
   </div>
   <p class="keys keysonly" id="keyline"></p>
 </div></div>
@@ -345,7 +347,8 @@ body.touch .keysonly{display:none}
       <p>Cada arena tiene cajas, barriles o ánforas: lanza al rival contra ellos, golpéalos con un ataque fuerte o tírales el arma para hacerlos pedazos.</p>
       <h3>Ajustes</h3>
       <p>En <b>Ajustes</b>, desde el menú o la pausa, eliges la sangre, el sonido, la música, la intensidad de los efectos, los gráficos, las ayudas y la repetición. Con <b>Gráficos: Básicos</b> se quitan la luz, el volumen y las sombras suaves de los luchadores, los decorados extra, el grano y los halos, para móviles lentos.</p>
-      <p><b>Pantalla completa:</b> el botón del menú o de la pausa la pone y la quita (también <kbd>Esc</kbd>). Con <b>Ajustes › Pantalla completa: Al jugar</b> entra sola al pulsar <b>¡A pelear!</b>. En iPhone, Safari no la permite: usa <i>Compartir › Añadir a pantalla de inicio</i> y abre el juego desde el icono.</p>
+      <p><b>Pantalla completa:</b> el botón del menú o de la pausa la pone y la quita (también <kbd>Esc</kbd>). Con <b>Ajustes › Pantalla completa: Al jugar</b> entra sola al pulsar <b>¡A pelear!</b>. En iPhone, Safari no la permite: instala el juego (abajo) y ábrelo desde el icono.</p>
+      <p><b>Instalar:</b> si juegas desde una web, el botón <b>Instalar</b> del menú añade el juego como app, con su icono de calavera. Se abre a pantalla completa y funciona sin conexión. En iPhone y iPad explica cómo hacerlo desde <i>Compartir › Añadir a pantalla de inicio</i>. Con conexión, la app carga siempre la versión más nueva.</p>
     </div>
   </div></section>
 </div></div>
@@ -373,6 +376,12 @@ body.touch .keysonly{display:none}
   <div class="tw"><table class="ktab"><caption class="sr">Teclas de cada jugador</caption><thead><tr><th scope="col">Acción</th><th scope="col">Jugador 1</th><th scope="col">Jugador 2</th></tr></thead><tbody id="kbody"></tbody></table></div>
   <p class="tip" id="padinfo"></p>
   <div class="row"><button id="kreset">Restaurar teclas</button><button id="kclose" class="go">Listo</button></div></div></div>
+<div class="ov" id="instd" role="dialog" aria-modal="true" aria-labelledby="itl" hidden><div class="card dlg odlg"><h2 id="itl">Instalar Huesos Rotos</h2>
+  <p>En iPhone y iPad el juego se instala desde Safari, en tres pasos:</p>
+  <ol class="isteps"><li>Toca <b>Compartir</b> <span class="ishare" aria-hidden="true"></span> en la barra de Safari.</li><li>Elige <b>Añadir a pantalla de inicio</b> (si no lo ves, desliza la lista hacia abajo).</li><li>Pulsa <b>Añadir</b> y abre el juego desde el icono de la calavera.</li></ol>
+  <p class="ihint">Desde el icono se juega a pantalla completa, sin las barras de Safari, y también sin conexión.</p>
+  <div class="ibtns"><button id="iclose" class="primary">Entendido</button></div>
+</div></div>
 <div class="ov" id="ach" role="dialog" aria-modal="true" aria-labelledby="atl" hidden><div class="help">
   <div class="hhead"><h2 id="atl">Récords y logros</h2><button id="aclose">Cerrar</button></div>
   <h3>Tus récords</h3><div class="recs" id="recs"></div>
@@ -2992,7 +3001,7 @@ function frame(now){
 
 /* ---------- menus ---------- */
 const $=id=>document.getElementById(id);
-const OVS=['menu','pause','over','help','vs','keys','ach','opts','story'];let lastFocus=null,helpFrom=null;
+const OVS=['menu','pause','over','help','vs','keys','ach','opts','story','instd'];let lastFocus=null,helpFrom=null;
 const say=t=>{const l=$('live');l.textContent='';setTimeout(()=>{l.textContent=t},40)};
 const pname=i=>i===0?'Jugador 1':G.train?'Muñeco':G.tour&&F[1].look?F[1].look.name:G.mode===1?'CPU':'Jugador 2';
 const focusables=el=>[...el.querySelectorAll('button,[href],summary,[tabindex]:not([tabindex="-1"])')].filter(b=>!b.disabled&&b.offsetParent!==null&&b.tabIndex>=0&&getComputedStyle(b).visibility!=='hidden');
@@ -3011,6 +3020,7 @@ addEventListener('keydown',e=>{if(KLS)return;const open=OVS.find(o=>!$(o).hidden
     if(e.key==='Escape'){storySkip();return}const a=KM[0][e.code]||KM[1][e.code];if(e.key==='Enter'||e.key===' '||['light','heavy','up','sp'].includes(a))storyPress();return}
   if((e.key==='Enter'||e.key===' ')&&['over','vs','pause'].includes(open)&&!$(open).contains(document.activeElement)){e.preventDefault();e.stopPropagation();if(!e.repeat&&performance.now()-showT>600)$(firstFocus[open]).click();return}
   if(e.key==='Escape'&&open==='help'){e.preventDefault();e.stopPropagation();closeHelp();return}
+  if(e.key==='Escape'&&open==='instd'){e.preventDefault();e.stopPropagation();$('iclose').click();return}
   if(e.key==='Escape'&&open==='ach'){e.preventDefault();e.stopPropagation();$('aclose').click();return}
   if(e.key==='Escape'&&open==='keys'){e.preventDefault();e.stopPropagation();closeKeys();return}
   if(e.key==='Escape'&&open==='opts'){e.preventDefault();e.stopPropagation();closeOpts();return}
@@ -3634,13 +3644,32 @@ if(Object.keys(ST.sd||{}).length)$('aosa').hidden=false;
 setMode(1);setDummy(0);setDiff(1);setArena(0);setGore(1);setMute(1);setMus(1);setSoft(RM0?1:0);setRpl(1);setFx(1);setAid(1);setFsA(1);
 try{const s=JSON.parse(localStorage.getItem('huesos-rotos')||'null');if(s){if(Array.isArray(s.sel))G.sel=s.sel.map(v=>clamp(v|0,0,WEAPONS.length-1));if(Array.isArray(s.chr))G.chr=s.chr.map(v=>clamp(v|0,0,CHARS.length-1));setMode([2,3,4,5,6].includes(s.mode)?s.mode:1);if('dummy'in s)setDummy(clamp(s.dummy|0,0,3));setDiff(clamp(s.diff|0,0,2));setArena(clamp(s.arena|0,0,5));setGore(s.gore?1:0);if('mute'in s)setMute(s.mute?0:1);if('mus'in s)setMus(s.mus?1:0);if('soft'in s)setSoft(s.soft?1:0);if('rpl'in s)setRpl(s.rpl?1:0);if('fx'in s)setFx(s.fx?1:0);if('fsA'in s)setFsA(s.fsA?1:0);if('aid'in s)setAid(s.aid?1:0);if(Array.isArray(s.suit))G.suit=s.suit.slice(0,2).map(v=>clamp(v|0,0,SUITS.length-1))}}catch(e){}
 if(G.arena===5&&$('aosa').hidden)setArena(0);
-const fsOK=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+const appFS=matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
+const fsOK=!appFS&&!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
 const goFull=()=>{const el=document.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;if(!fsOK||!rq||document.fullscreenElement||document.webkitFullscreenElement)return;try{const p=rq.call(el,{navigationUI:'hide'});if(p&&p.then)p.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}catch(e){}};
 const inFS=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
 const exitFull=()=>{const ex=document.exitFullscreen||document.webkitExitFullscreen;try{const p=ex&&ex.call(document);if(p&&p.catch)p.catch(()=>{})}catch(e){}};
 const fsLbl=()=>{const on=inFS();for(const b of document.querySelectorAll('.fsb')){b.textContent=on?'Salir de pantalla completa':'Pantalla completa';b.setAttribute('aria-pressed',on)}};
 if(!fsOK){for(const b of document.querySelectorAll('.fsb'))b.remove();$('fsrow').remove()}
 else{for(const b of document.querySelectorAll('.fsb'))b.addEventListener('click',()=>{initAudio();inFS()?exitFull():goFull()});document.addEventListener('fullscreenchange',fsLbl);document.addEventListener('webkitfullscreenchange',fsLbl);fsLbl()}
+/* installable app: only when the page is served from a site that also has the manifest and service worker */
+const inApp=()=>appFS||matchMedia('(display-mode: standalone)').matches;
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let instEv=null;const instBtn=$('inst');
+const instShow=()=>{instBtn.hidden=inApp()||!(instEv||isIOS)};
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;instShow()});
+window.addEventListener('appinstalled',()=>{instEv=null;instBtn.hidden=true;say('Huesos Rotos instalado.')});
+instBtn.addEventListener('click',()=>{initAudio();if(instEv){const e=instEv;instEv=null;e.prompt();(e.userChoice||Promise.resolve()).then(()=>instShow()).catch(()=>{});instShow();return}
+  lastFocus=document.activeElement;show('instd');setTimeout(()=>$('iclose').focus(),30)});
+$('iclose').addEventListener('click',()=>{show('menu');redrawPicks();setTimeout(()=>instBtn.focus(),30)});
+$('instd').addEventListener('click',e=>{if(e.target===$('instd'))$('iclose').click()});
+if(/^https?:$/.test(location.protocol)&&window.top===window&&!inApp())
+  fetch('manifest.webmanifest',{cache:'no-store'}).then(r=>{if(!r.ok||!/json|manifest/.test(r.headers.get('content-type')||'json'))throw 0;
+    const hd=document.head,ln=(rel,href,x)=>{const l=document.createElement('link');l.rel=rel;l.href=href;if(x)Object.assign(l,x);hd.appendChild(l)};
+    ln('manifest','manifest.webmanifest');ln('apple-touch-icon','apple-touch-icon.png');ln('icon','favicon.png',{type:'image/png'});
+    if(navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{});
+    instShow()}).catch(()=>{});
+else if(inApp()&&navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('go').addEventListener('click',()=>{initAudio();if(G.fsA)goFull();if(G.modeSel===6){startStory();storyGo()}else if(G.modeSel===5){startSurv();showVs()}else if(G.modeSel===3){startTour();showVs()}else{show(null);startMatch()}});
 $('again').addEventListener('click',()=>{initAudio();if(G.tour&&G.T.story){storyAgain();return}if(G.tour){if(G.T.done){if(G.T.surv)startSurv();else startTour()}showVs()}else{show(null);startMatch()}});
 $('story').addEventListener('pointerdown',e=>{if(e.target.closest('#skip'))return;e.preventDefault();storyPress()});$('skip').addEventListener('click',e=>{e.stopPropagation();storySkip()});

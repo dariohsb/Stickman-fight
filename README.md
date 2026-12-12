@@ -230,6 +230,18 @@ En Normal y Difícil, la CPU recuerda tus últimos ataques. Si repites siempre e
 - **Interfaz:** barras de vida biseladas con brillo, daño que se vacía con retardo y pulso rojo cuando queda poca vida, reloj en un medallón y gemas para las rondas ganadas.
 - **Ajustes › Gráficos:** *Altos* o *Básicos*. Con *Básicos* se quitan la luz y el volumen de los luchadores, las sombras suaves, los decorados extra, el grano y los halos, para móviles lentos.
 - **Pantalla completa:** botón *Pantalla completa* en el menú y en la pausa (vuelve a pulsarlo o `Esc` para salir). En **Ajustes › Pantalla completa**, *Al jugar* (por defecto) la activa sola al pulsar **¡A pelear!**; *Nunca* la deja como esté. Funciona en ordenador y Android; en iPhone Safari no lo permite, así que el botón no aparece: añade el juego a la pantalla de inicio para jugarlo sin barras.
+- **Instalar como app:** si el juego está en una web con HTTPS, el menú muestra el botón **Instalar**. En Android, Chrome y Edge abre el aviso de instalación del navegador; en iPhone y iPad explica los pasos (*Compartir › Añadir a pantalla de inicio*). La app lleva un icono de calavera con huesos cruzados, se abre a pantalla completa y funciona sin conexión tras la primera visita. Con conexión carga siempre la versión más nueva, así que basta con subir el `index.html` nuevo para actualizarla. Dentro de Claude, o abriendo el `index.html` suelto, no se puede instalar y el botón no aparece.
+
+### Archivos para instalarlo
+Para que se pueda instalar, sube a la misma carpeta de la web, junto a `index.html`:
+
+| Archivo | Para qué sirve |
+|---|---|
+| `manifest.webmanifest` | Nombre, colores, iconos y modo pantalla completa de la app |
+| `sw.js` | Guarda el juego para jugar sin conexión |
+| `icon-192.png`, `icon-512.png`, `icon-maskable.png` | Icono de la app (Android y ordenador) |
+| `apple-touch-icon.png` | Icono en iPhone y iPad |
+| `favicon.png` | Icono de la pestaña |
 
 ## Repetición del golpe final
 
@@ -257,7 +269,7 @@ El juego compone su propia música en directo, sin archivos de audio:
 El sonido se prepara con tu primer toque o tecla en el menú, así el primer combate empieza sin tirones.
 
 ## Menús y accesibilidad
-- **Menú principal** ordenado de arriba abajo: modo de juego (1 jugador, 2 jugadores, Torneo, Supervivencia, Entrenamiento), las fichas enfrentadas de los dos luchadores (retrato, traje, arma, rasgos y estadísticas), los ajustes del combate (dificultad de la CPU o comportamiento del muñeco, y arena) y una barra fija abajo con **¡A pelear!**, *Cómo se juega*, *Controles*, *Logros*, *Ajustes* y *Pantalla completa*. Solo se muestran las opciones que sirven en cada modo (en Torneo y Supervivencia, la arena y la dificultad van por la escalera). La barra siempre queda a la vista, también en el móvil; con el móvil en vertical solo muestra *¡A pelear!* y **Más opciones**, que despliega el resto, para que las fichas de los luchadores se vean enteras.
+- **Menú principal** ordenado de arriba abajo: modo de juego (1 jugador, 2 jugadores, Torneo, Supervivencia, Entrenamiento), las fichas enfrentadas de los dos luchadores (retrato, traje, arma, rasgos y estadísticas), los ajustes del combate (dificultad de la CPU o comportamiento del muñeco, y arena) y una barra fija abajo con **¡A pelear!**, *Cómo se juega*, *Controles*, *Logros*, *Ajustes*, *Pantalla completa* e *Instalar* (solo cuando se puede instalar). Solo se muestran las opciones que sirven en cada modo (en Torneo y Supervivencia, la arena y la dificultad van por la escalera). La barra siempre queda a la vista, también en el móvil; con el móvil en vertical solo muestra *¡A pelear!* y **Más opciones**, que despliega el resto, para que las fichas de los luchadores se vean enteras.
 - **Ajustes** en su propia ventana, desde el menú o la pausa: sangre, sonido, música, efectos (*Suaves* reduce temblores de cámara, destellos y vibración; se activa solo si el sistema pide menos movimiento), ayudas y repetición, cada uno con una frase que explica qué cambia. Se guardan al cerrar.
 - **Pausa** en lista: Continuar, Reiniciar combate, Pantalla completa, Ajustes, Controles, Cómo se juega y Salir al menú (en Entrenamiento, también Llenar Furia y Siguiente reto).
 - **Cómo se juega** en pestañas: Controles (teclas, mando y tabla de movimientos), Combate, Modos y Arenas y extras. El combate se pausa solo si cambias de pestaña o minimizas la ventana.
