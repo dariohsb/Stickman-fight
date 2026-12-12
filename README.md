@@ -221,13 +221,14 @@ En Normal y Difícil, la CPU recuerda tus últimos ataques. Si repites siempre e
 - **Sonido por material:** el filo en la carne, el golpe contra el hueso, la madera del bate, el metal contra el metal, la madera y el barro al romperse, el líquido derramado y los pasos sobre tierra, piedra, charcos o sangre suenan distinto.
 
 ## Gráficos
-- **Luz sobre los luchadores:** cada luchador lleva un borde de luz del color de la luz que le da: azul con la luna, naranja con el sol del Ocaso o las antorchas, fuego en la Fragua, blanco con los relámpagos y rojo junto al trono del Osario. Cambia de lado al moverse.
+- **Luz y volumen en los luchadores:** cada luchador se ilumina con el color de la luz que le da: azul con la luna, naranja con el sol del Ocaso o las antorchas, fuego en la Fragua, blanco con los relámpagos y rojo junto al trono del Osario. La luz cambia de lado cuando se mueve. El lado de la luz lleva un borde fino y un brillo suave; el lado contrario, una sombra de volumen dentro de cada brazo, pierna, torso y cabeza. Las capas, abrigos y cintas que ondean también se sombrean, y manos y botas tienen su brillo. En las escenas de la Historia se usa la misma iluminación.
+- **Sombras en el suelo:** una sombra suave y difusa bajo el cuerpo y otra bajo cada pie. Se encogen y aclaran al saltar. Además, cada luchador proyecta en el suelo una sombra suave y uniforme hacia el lado contrario de las antorchas, la luna, el sol o los relámpagos, que se aclara a medida que se aleja de los pies.
 - **Fondos con profundidad:** varias capas con desplazamiento propio. Luna tiene una fortaleza en ruinas con ventanas encendidas, pinos, luciérnagas y nubes que cruzan la luna; Ocaso, mesetas, árboles secos, pájaros y un sol rayado; Tormenta, acantilados con una torre de baliza y hierba; la Mazmorra, nichos, jaulas colgantes y haces de luz con polvo; la Fragua, brasas y calor.
 - **Suelos con material:** piedra con grietas y musgo, arena con ondas y pétalos, losas con charcos y gotas de lluvia, mugre y paja con huesos, y planchas de metal remachadas.
 - **Efectos:** estelas de arma con halo de color, chispas y brasas que brillan, destello en los impactos y polvo del color de la arena al hacer un dash o caer.
 - **Imagen:** tono de color por arena, viñeta y un grano de película muy leve.
 - **Interfaz:** barras de vida biseladas con brillo, daño que se vacía con retardo y pulso rojo cuando queda poca vida, reloj en un medallón y gemas para las rondas ganadas.
-- **Ajustes › Gráficos:** *Altos* o *Básicos*. Con *Básicos* se quitan la luz de contorno, los decorados extra, el grano y los halos, para móviles lentos.
+- **Ajustes › Gráficos:** *Altos* o *Básicos*. Con *Básicos* se quitan la luz y el volumen de los luchadores, las sombras suaves, los decorados extra, el grano y los halos, para móviles lentos.
 
 ## Repetición del golpe final
 
