@@ -354,6 +354,10 @@ En `covers/` están las tres carátulas para el formulario de CrazyGames, hechas
 | `broken-bones-landscape-1920x1080.png` | 1920 × 1080 (16:9) |
 | `broken-bones-portrait-800x1200.png` | 800 × 1200 (2:3) |
 | `broken-bones-square-800x800.png` | 800 × 800 (1:1) |
+| `broken-bones-preview-landscape-1920x1080.mp4` | vídeo 1920 × 1080, 18 s, sin sonido |
+| `broken-bones-preview-portrait-960x1440.mp4` | vídeo 960 × 1440 (2:3), 18 s, sin sonido |
+
+Los vídeos de vista previa montan seis momentos de cuatro combates entre la CPU (Osario, Tormenta, Forja y Mazmorra) grabados fotograma a fotograma con semilla fija, y cierran con la carátula.
 
 ### SDK de CrazyGames
 
