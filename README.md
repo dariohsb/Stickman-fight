@@ -312,6 +312,31 @@ El juego compone su propia música en directo, sin archivos de audio:
 
 El sonido se prepara con tu primer toque o tecla en el menú, así el primer combate empieza sin tirones.
 
+## Edición PEGI 12 (portales web como CrazyGames)
+
+Portales como CrazyGames solo aceptan juegos aptos para PEGI 12. El juego trae un interruptor que lo convierte en esa edición sin tocar la versión completa:
+
+- **Probarla:** abre el juego con `?pegi=12` al final de la dirección (por ejemplo `index.html?pegi=12`).
+- **Generar el archivo para subir:** `./tools/build-crazygames.sh` crea `dist/crazygames/index.html` (con la edición siempre activada) y `dist/huesos-rotos-crazygames.zip`, con el `index.html` en la raíz, listo para subir. La carpeta `dist/` no se guarda en el repositorio.
+
+Qué cambia en la edición PEGI 12:
+
+| Contenido | Edición completa | Edición PEGI 12 |
+|---|---|---|
+| Sangre | Chorros, charcos, salpicaduras en pantalla, ropa empapada, armas manchadas, pisadas | Ninguna. Los golpes fuertes sueltan unas chispas de impacto |
+| Heridas | Cortes, agujeros, huesos asomando, cara ensangrentada, dientes que saltan | Solo moratones y la silueta de daño por zonas. Los huesos rotos se notan en la postura, en la radiografía y en el aviso *¡CRACK!* |
+| Mutilación | Miembros cortados en combate y decapitación en el K.O. | Nunca: el rival cae noqueado entero |
+| Estocadas y lanzamientos | El arma atraviesa al rival o se le queda clavada | Golpe normal: el arma lanzada rebota |
+| Mazmorra | Ensarta al rival en los pinchos y lo deja colgado | Rebota contra la pared y se lleva el golpe |
+| Furia | Remates con empalamientos y cortes | Remates propios de cada arma a base de golpes, tajos y un último golpe que manda al rival por los aires |
+| Ejecución | Remate final cuando la Furia gana el combate | No hay: la Furia termina el combate con el K.O. |
+| Textos | *¡Empalado!*, *¡Desangrado!*, *¡Cráneo partido!*… | *¡Por los aires!*, *¡Agotado!*, *¡Al casco!*… La lanza llama a su Furia *Lanza veloz*. Brakk dice «¡Te voy a aplastar!» y Cuervo «Te receto una buena paliza.» |
+| Ajustes | Sangre: Normal / Extrema | Sin opción de sangre |
+| Logros | 24 | 21: salen *Verdugo*, *Maestro verdugo* y *Sin cabeza*. *Primera sangre* pasa a *Primera victoria*, *Masacre* a *Avalancha* y *Pincho moruno* a *Contra la pared*. El traje *Verdugo* pasa a ser *Nocturno* y se gana con el logro *Muro* |
+| Ayuda | Habla de sangre, cortes y Ejecuciones | Textos adaptados |
+
+Medido en 70 combates de CPU contra CPU en Difícil, con todos los luchadores y armas y la mitad en la Mazmorra: ningún corte, ni una mancha de sangre, ningún charco y ningún texto sangriento.
+
 ## Menús y accesibilidad
 - **Menú principal** ordenado de arriba abajo: modo de juego (1 jugador, 2 jugadores, Torneo, Supervivencia, Entrenamiento), las fichas enfrentadas de los dos luchadores (retrato, traje, arma, rasgos y estadísticas), los ajustes del combate (dificultad de la CPU o comportamiento del muñeco, y arena) y una barra fija abajo con **¡A pelear!**, *Tutorial*, *Cómo se juega*, *Controles*, *Logros*, *Ajustes*, *Pantalla completa* e *Instalar* (solo cuando se puede instalar). Solo se muestran las opciones que sirven en cada modo (en Torneo y Supervivencia, la arena y la dificultad van por la escalera). La barra siempre queda a la vista, también en el móvil; con el móvil en vertical solo muestra *¡A pelear!* y **Más opciones**, que despliega el resto, para que las fichas de los luchadores se vean enteras.
 - **Ajustes** en su propia ventana, desde el menú o la pausa: sangre, sonido, música, efectos (*Suaves* reduce temblores de cámara, destellos y vibración; se activa solo si el sistema pide menos movimiento), ayudas, entradas y repetición, cada uno con una frase que explica qué cambia. Se guardan al cerrar.
