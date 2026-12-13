@@ -317,7 +317,7 @@ El sonido se prepara con tu primer toque o tecla en el menú, así el primer com
 Portales como CrazyGames solo aceptan juegos aptos para PEGI 12. El juego trae un interruptor que lo convierte en esa edición sin tocar la versión completa:
 
 - **Probarla:** abre el juego con `?pegi=12` al final de la dirección (por ejemplo `index.html?pegi=12`).
-- **Generar el archivo para subir:** `./tools/build-crazygames.sh` crea `dist/crazygames/index.html` (con la edición siempre activada) y `dist/huesos-rotos-crazygames.zip`, con el `index.html` en la raíz, listo para subir. La carpeta `dist/` no se guarda en el repositorio.
+- **Generar el archivo para subir:** `./tools/build-crazygames.sh` crea `dist/crazygames/index.html` (con la edición PEGI 12 y el SDK de CrazyGames siempre activados, y las fuentes metidas dentro del archivo) y `dist/huesos-rotos-crazygames.zip`, con el `index.html` en la raíz, listo para subir. La carpeta `dist/` no se guarda en el repositorio.
 
 Qué cambia en la edición PEGI 12:
 
@@ -336,6 +336,21 @@ Qué cambia en la edición PEGI 12:
 | Ayuda | Habla de sangre, cortes y Ejecuciones | Textos adaptados |
 
 Medido en 70 combates de CPU contra CPU en Difícil, con todos los luchadores y armas y la mitad en la Mazmorra: ningún corte, ni una mancha de sangre, ningún charco y ningún texto sangriento.
+
+### SDK de CrazyGames
+
+La build del portal carga el SDK v3 de CrazyGames (`crazygames-sdk-v3.js`). En la versión normal no se carga nada; para probarlo en cualquier sitio, abre el juego con `?cg=1`. Si el SDK no carga o dice que está desactivado, el juego sigue igual que siempre, sin anuncios.
+
+| Qué | Cómo |
+|---|---|
+| Carga | Avisa al portal al empezar y al terminar de cargar (`loadingStart` / `loadingStop`) |
+| Partida en curso | `gameplayStart` mientras hay un combate en pantalla sin pausa ni ventanas abiertas; `gameplayStop` en menús, pausa, pantalla de resultados, historia, repeticiones y al cambiar de pestaña |
+| Anuncio entre combates | Al pulsar *Revancha*, *Siguiente combate*, *Cambiar luchadores*, *Salir* o equivalentes en la pantalla de resultados. Nunca durante un combate, nunca en los 3 primeros minutos y como mucho uno cada 3 minutos. Mientras dura, el juego está quieto y en silencio. Si no hay anuncio, se sigue sin esperar |
+| Anuncio con premio | Solo en Supervivencia, al caer: **Revivir con toda la vida** repite la oleada con la vida llena. Una vez por partida |
+| Sonido | Respeta el botón de silencio del portal (`muteAudio`) |
+| Momentos felices | `happytime` al ganar un torneo, completar la Historia o batir el récord de Supervivencia |
+| Partidas guardadas | Ajustes, logros, récords, Historia y teclas se copian en `SDK.data` unos segundos después de cada cambio, para que un jugador con cuenta en CrazyGames los tenga en cualquier equipo. Al abrir el juego, si la copia del portal es distinta de la del navegador, manda la del portal (el juego se recarga una vez para empezar con ella) |
+| Fuentes | Bungee y Rubik (licencia SIL OFL) van metidas en el archivo, en `tools/fonts/`; la build no pide nada a Google Fonts |
 
 ## Menús y accesibilidad
 - **Menú principal** ordenado de arriba abajo: modo de juego (1 jugador, 2 jugadores, Torneo, Supervivencia, Entrenamiento), las fichas enfrentadas de los dos luchadores (retrato, traje, arma, rasgos y estadísticas), los ajustes del combate (dificultad de la CPU o comportamiento del muñeco, y arena) y una barra fija abajo con **¡A pelear!**, *Tutorial*, *Cómo se juega*, *Controles*, *Logros*, *Ajustes*, *Pantalla completa* e *Instalar* (solo cuando se puede instalar). Solo se muestran las opciones que sirven en cada modo (en Torneo y Supervivencia, la arena y la dificultad van por la escalera). La barra siempre queda a la vista, también en el móvil; con el móvil en vertical solo muestra *¡A pelear!* y **Más opciones**, que despliega el resto, para que las fichas de los luchadores se vean enteras.

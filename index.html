@@ -12,6 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
+[hidden]{display:none!important}
 /* VOICE: brutal arcade duel at night, loud but tidy
    IDEA: an arcade cabinet screen; the canvas is the whole picture
    PICTURE: five arenas (moon, sunset, storm, spiked dungeon, fire-vent forge), two cartoon fighters in red and blue outfits, bone-white and blood-red impacts
@@ -372,7 +373,7 @@ body.touch .keysonly{display:none}
     <button id="quit" class="quit">Salir al menú</button>
   </div>
 </div></div>
-<div class="ov" id="over" role="dialog" aria-modal="true" aria-labelledby="wtxt" hidden><div class="card dlg"><h2 id="wtxt">¡Gana el Jugador 1!</h2><div class="res" id="res"></div><div class="row"><button id="again" class="go">Revancha</button><button id="tomenu">Cambiar luchadores</button></div><div class="row" id="rpsave" hidden><button id="rpbtn" class="ghost">🎬 Guardar la repetición en vídeo</button></div><div id="rpout" class="rpout" hidden></div><div hidden></div></div></div>
+<div class="ov" id="over" role="dialog" aria-modal="true" aria-labelledby="wtxt" hidden><div class="card dlg"><h2 id="wtxt">¡Gana el Jugador 1!</h2><div class="res" id="res"></div><div class="row"><button id="again" class="go">Revancha</button><button id="tomenu">Cambiar luchadores</button></div><div class="row" id="rpsave" hidden><button id="rpbtn" class="ghost">🎬 Guardar la repetición en vídeo</button></div><div id="rpout" class="rpout" hidden></div><div class="row" id="cgrev" hidden><button id="cgrevb" class="ghost">❤️ Revivir con toda la vida (ver un anuncio)</button></div></div></div>
 <div class="ov story" id="story" tabindex="-1" role="region" aria-label="Escena de la historia. Pulsa Enter para seguir o Escape para saltar." hidden><button type="button" class="skip" id="skip">Saltar ›</button></div>
 <div class="ov" id="vs" role="dialog" aria-modal="true" aria-labelledby="vstl" hidden><div class="card dlg vsc"><p class="vstep" id="vstep"></p><h2 id="vstl">Combate</h2>
   <div class="vsrow"><figure><canvas id="vsa" width="240" height="300" aria-hidden="true"></canvas><figcaption id="vsan"></figcaption></figure><div class="vs" aria-hidden="true">VS</div><figure><canvas id="vsb" width="240" height="300" aria-hidden="true"></canvas><figcaption id="vsbn"></figcaption></figure></div>
@@ -408,6 +409,8 @@ body.touch .keysonly{display:none}
 /* PEGI 12 edition (portals such as CrazyGames): no blood, no cuts or impalements, no executions, softer words. On with ?pegi=12 or when a build sets ED12_BUILD */
 const ED12=/[?&]pegi=12(&|$)/.test(location.search)||false;
 if(ED12)document.documentElement.classList.add('ed12');
+/* CrazyGames build: the portal build sets CGB to true; ?cg=1 tries the SDK anywhere (it stays off when it cannot load) */
+const CGB=/[?&]cg=1(&|$)/.test(location.search)||false;
 const cv=document.getElementById('c');let ctx=cv.getContext('2d');
 const W=1280,H=720,GROUND=600,WORLD=1800,STEP=1/120,GRAV=2000,BUF=.22;
 const L={torso:64,neck:7,head:15,up:33,fo:31,th:42,sh:42};
@@ -3357,7 +3360,7 @@ function updCam(rdt){
 /* ---------- loop ---------- */
 let REAL_DT=0,last=performance.now(),acc=0,spReady=false;const spBtn=document.querySelector('.acts [data-k=sp]');
 function frame(now){
-  const rdt=Math.min(.05,(now-last)/1000);last=now;G.rt+=rdt;REAL_DT=rdt;padPoll(rdt);
+  const rdt=Math.min(.05,(now-last)/1000);last=now;G.rt+=rdt;REAL_DT=rdt;padPoll(rdt);cgTick();
   if(G.state==='replay'){if(!G.paused)stepReplay(rdt);if(G.state==='replay'){render();requestAnimationFrame(frame);return}}
   if(G.state==='story'){storyUpdate(rdt);if(G.state==='story'){storyDraw();requestAnimationFrame(frame);return}}
   if(!G.paused&&G.state!=='over'){
@@ -3395,7 +3398,7 @@ const say=t=>{const l=$('live');l.textContent='';setTimeout(()=>{l.textContent=t
 const pname=i=>i===0?'Jugador 1':G.train?'Muñeco':G.tour&&F[1].look?F[1].look.name:G.mode===1?'CPU':'Jugador 2';
 const focusables=el=>[...el.querySelectorAll('button,[href],summary,[tabindex]:not([tabindex="-1"])')].filter(b=>!b.disabled&&b.offsetParent!==null&&b.tabIndex>=0&&getComputedStyle(b).visibility!=='hidden');
 const firstFocus={menu:'go',pause:'resume',over:'again',help:'hclose',vs:'vsgo',keys:'kclose',ach:'aclose',opts:'oclose',story:'story'};
-let showT=0;const show=id=>{showT=performance.now();for(const o of OVS)$(o).hidden=o!==id;for(const k in held[0])held[0][k]=false;const play=!id;$('touch').classList.toggle('show',play);$('pbtn').classList.toggle('show',play);
+let showT=0;const show=id=>{showT=performance.now();if(id==='over')cgOver();for(const o of OVS)$(o).hidden=o!==id;for(const k in held[0])held[0][k]=false;const play=!id;$('touch').classList.toggle('show',play);$('pbtn').classList.toggle('show',play);
   $('c').setAttribute('aria-hidden',id?'true':'false');if(id){const f=$(firstFocus[id]);if(f&&!TOUCH)setTimeout(()=>f.focus({preventScroll:true}),30)}else if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()};
 const openHelp=()=>{helpFrom=OVS.find(o=>!$(o).hidden)||null;lastFocus=document.activeElement;show('help');$('help').scrollTop=0;setTimeout(()=>$('hclose').focus(),30)};
 const closeHelp=()=>{show(helpFrom);if(lastFocus&&lastFocus.focus)setTimeout(()=>lastFocus.focus(),30)};
@@ -3488,14 +3491,14 @@ function showVs(){const T=G.T;if(T.surv&&!T.ladder[T.step])T.ladder[T.step]=surv
 function survEnd(w){const T=G.T,r=survRec();T.bones+=G.breaks[0];
   if(w===0){T.step++;T.hp=Math.min(F[0].maxHp,Math.max(1,F[0].hp)+35)}else T.done=true;
   const best=Math.max(r.best||0,T.step),rec=T.step>(r.best||0);r.best=best;r.runs=(r.runs||0)+(T.done?1:0);try{localStorage.setItem('huesos-rotos-superv',JSON.stringify(r))}catch(e){}
-  if(T.step>(ST.surv||0)){ST.surv=T.step;achCheck()}
+  if(T.step>(ST.surv||0)){ST.surv=T.step;achCheck()}if(T.done&&rec&&T.step)cgHappy();
   $('wtxt').textContent=w===0?`¡Oleada ${T.step} superada!`:'Has caído';$('wtxt').style.color=w===0?'#ff4b3e':'#c9a7ff';
   const res=$('res');res.textContent='';const card=(t,a,b,c)=>{const d=document.createElement('div');d.style.setProperty('--c',c);d.append(Object.assign(document.createElement('b'),{textContent:t}),Object.assign(document.createElement('span'),{textContent:a}),Object.assign(document.createElement('span'),{textContent:b}));res.append(d)};
   card('Supervivencia',`${T.step} ${T.step===1?'oleada superada':'oleadas superadas'}`,`${T.bones} huesos rotos en total`,'#ffd23f');
   card(T.done?(rec&&T.step?'¡Nuevo récord!':'Récord'):'Tu vida',T.done?`${best} ${best===1?'oleada':'oleadas'}`:`${Math.round(T.hp)} de ${F[0].maxHp} (+35)`,T.done?(rec&&T.step?'Has superado tu mejor marca':'Inténtalo otra vez'):'Siguiente oleada: '+((T.step+1)%5===0?'¡la Sombra!':ARN[T.step%ARENAS.length]),T.done&&rec&&T.step?'#ffd23f':'#3ec7ff');
   $('again').textContent=T.done?'Nuevo intento':'Siguiente oleada';$('tomenu').textContent='Salir'}
 function tourEnd(w){const T=G.T;if(T.story)return storyEnd(w);if(T.surv)return survEnd(w);T.bones+=G.breaks[0];const r=tourRec();
-  if(w===0){T.step++;r.best=Math.max(r.best||0,T.step);if(T.step>=T.ladder.length){T.done=true;r.champ=(r.champ||0)+1;ST.champ++;achCheck()}}
+  if(w===0){T.step++;r.best=Math.max(r.best||0,T.step);if(T.step>=T.ladder.length){T.done=true;r.champ=(r.champ||0)+1;ST.champ++;achCheck();cgHappy()}}
   try{localStorage.setItem('huesos-rotos-torneo',JSON.stringify(r))}catch(e){}
   $('wtxt').textContent=T.done?'¡Campeón del torneo!':w===0?'¡Victoria!':'Has caído';$('wtxt').style.color=T.done?'#ffd23f':w===0?'#ff4b3e':'#c9a7ff';
   const res=$('res');res.textContent='';const card=(t,a,b,c)=>{const d=document.createElement('div');d.style.setProperty('--c',c);d.append(Object.assign(document.createElement('b'),{textContent:t}),Object.assign(document.createElement('span'),{textContent:a}),Object.assign(document.createElement('span'),{textContent:b}));res.append(d)};
@@ -3778,7 +3781,7 @@ function storyWin(){const T=G.T,ci=T.pc,r=storyRec(),secs=Math.round((Date.now()
   r.done[ci]={cont:pv?Math.min(pv.cont,T.cont):T.cont,t:pv?Math.min(pv.t,secs):secs};try{localStorage.setItem('huesos-rotos-historia',JSON.stringify(r))}catch(e){}
   ST.sd=ST.sd||{};ST.sd[ci]=1;if(!T.cont)ST.sd0=1;achCheck();T.secs=secs;const a=$('aosa');if(a)a.hidden=false;
   playScene(endShots(ci).concat([creditsShot(ci)]),storyResults)}
-function storyResults(){const T=G.T,card=storyCards(),m=Math.floor(T.secs/60),s=T.secs%60;G.state='over';
+function storyResults(){cgHappy();const T=G.T,card=storyCards(),m=Math.floor(T.secs/60),s=T.secs%60;G.state='over';
   $('wtxt').textContent='¡Historia completada!';$('wtxt').style.color='#ffd23f';
   card('Final',`La historia de ${CHARS[T.pc].name}`,'La Corona de Hueso','#ffd23f');
   card(T.cont?'Continuaciones':'Sin continuar',T.cont?`${T.cont} ${T.cont===1?'vez':'veces'}`:'¡Ni una sola vez!',`${T.bones} huesos rotos · ${m}:${String(s).padStart(2,'0')}`,T.cont?'#3ec7ff':'#ffd23f');
@@ -4087,6 +4090,46 @@ $('hbtn').addEventListener('click',openHelp);$('kbtn').addEventListener('click',
 $('help').addEventListener('click',e=>{if(e.target===$('help'))closeHelp()});
 $('pbtn').addEventListener('click',()=>{if(G.state!=='menu'&&G.state!=='over')togglePause()});
 const redrawPicks=()=>{renderPick(0);renderPick(1)};
+/* CrazyGames SDK v3. Only when the portal build turns CGB on (or ?cg=1 for testing). Every call is guarded: without the SDK the game runs exactly the same */
+const CG={on:false,sdk:null,play:null,ad:false,mute:false,last:performance.now(),q:{},qt:0,rev:false};
+const cgTry=(f,...a)=>{try{const r=f(...a);if(r&&r.catch)r.catch(()=>{});return r}catch(e){}};
+const CG_KEYS=['huesos-rotos','huesos-rotos-logros','huesos-rotos-torneo','huesos-rotos-superv','huesos-rotos-historia','huesos-rotos-teclas'];
+const cgFlush=()=>{const S=CG.sdk;CG.qt=0;if(!S||!S.data)return;for(const k in CG.q){cgTry(()=>S.data.setItem(k,CG.q[k]))}CG.q={}};
+/* keep the cloud copy (players signed in on CrazyGames) in step with the local saves, a few seconds behind */
+function cgMirror(){const ST_=Storage.prototype,o=ST_.setItem;ST_.setItem=function(k,v){o.call(this,k,v);if(CG.on&&this===window.localStorage&&CG_KEYS.includes(k)){CG.q[k]=String(v);if(!CG.qt)CG.qt=setTimeout(cgFlush,4000)}};
+  addEventListener('pagehide',cgFlush);document.addEventListener('visibilitychange',()=>{if(document.hidden)cgFlush()})}
+/* gameplay = a fight on screen, not paused, no dialog open, tab visible */
+function cgTick(){if(!CG.on)return;const S=CG.sdk;
+  const p=!CG.ad&&!document.hidden&&!G.paused&&(G.state==='intro'||G.state==='fight'||G.state==='ko')&&!OVS.some(o=>!$(o).hidden);
+  if(p!==CG.play){CG.play=p;cgTry(()=>p?S.game.gameplayStart():S.game.gameplayStop())}
+  if(MG){const g=CG.mute||CG.ad?0:.55;if(MG.gain.value!==g)MG.gain.value=g}}
+/* a full-screen ad: never during a fight, at most one every 3 minutes, never in the first 3 minutes; the game is silent and still while it plays */
+function cgAd(kind,done,fail){const S=CG.sdk;if(!CG.on||CG.ad){(fail||done)();return}
+  let st=0,end=0;CG.ad=true;cgTick();
+  const fin=ok=>{if(end)return;end=1;CG.ad=false;CG.last=performance.now();for(const e of edge)for(const k in e)e[k]=0;cgTick();(ok||!fail?done:fail)()};
+  setTimeout(()=>{if(!st)fin(false)},8000);
+  try{S.ad.requestAd(kind,{adStarted:()=>{st=1},adFinished:()=>fin(true),adError:()=>fin(false)})}catch(e){fin(false)}}
+const cgDue=()=>CG.on&&performance.now()-CG.last>180000;
+function cgHappy(){if(CG.on)cgTry(()=>CG.sdk.game.happytime())}
+/* the over screen's buttons go through an ad first when one is due */
+function cgButtons(){let pass=false;
+  for(const id of['again','tomenu'])$(id).addEventListener('click',e=>{if(pass)return;if(CG.ad||cgDue()){e.stopImmediatePropagation();e.preventDefault();if(CG.ad)return;cgAd('midgame',()=>{pass=true;try{$(id).click()}finally{pass=false}})}},true);
+  /* Survival: one revival per run for watching an ad */
+  $('cgrevb').addEventListener('click',()=>{const T=G.T;if(!CG.on||CG.ad||!T||!T.surv||!T.done||T.rev)return;
+    cgAd('rewarded',()=>{T.rev=1;T.done=false;T.hp=F[0].maxHp;$('cgrev').hidden=true;say('Has vuelto a la vida.');showVs()},()=>{$('cgrevb').textContent='No hay anuncios ahora mismo';$('cgrevb').disabled=true})})}
+function cgOver(){if(!CG.on)return;const T=G.T,r=$('cgrev'),b=$('cgrevb');r.hidden=!(G.tour&&T&&T.surv&&T.done&&!T.rev);b.disabled=false;b.textContent='❤️ Revivir con toda la vida (ver un anuncio)'}
+async function cgInit(){if(!CGB)return;
+  try{await new Promise((ok,no)=>{if(window.CrazyGames&&window.CrazyGames.SDK)return ok();const s=document.createElement('script');s.src='https://sdk.crazygames.com/crazygames-sdk-v3.js';s.onload=ok;s.onerror=no;document.head.append(s)});
+    const S=window.CrazyGames.SDK;await S.init();if(S.environment==='disabled')return;
+    CG.sdk=S;CG.on=true;cgTry(()=>S.game.loadingStart());
+    const sm=()=>{try{CG.mute=!!(S.game.settings&&S.game.settings.muteAudio)}catch(e){}};sm();cgTry(()=>S.game.addSettingsChangeListener(sm));
+    /* saves: the cloud copy wins when it differs (a player signed in on another device); reload once to start from it */
+    let ch=false;for(const k of CG_KEYS){let v=null;try{v=S.data.getItem(k)}catch(e){}const l=localStorage.getItem(k);
+      if(v!=null&&v!==l){try{localStorage.setItem(k,v);ch=true}catch(e){}}else if(v==null&&l!=null)CG.q[k]=l}
+    cgMirror();cgFlush();cgButtons();
+    if(ch&&!sessionStorage.getItem('hr-cg-sync')){sessionStorage.setItem('hr-cg-sync','1');location.reload();return}
+    cgTry(()=>S.game.loadingStop());cgTick()}
+  catch(e){CG.on=false}}
 try{if(!ST.tut&&!localStorage.getItem('huesos-rotos'))$('tbtn').classList.add('new')}catch(e){}
 if(ED12)ed12Init();
 redrawPicks();G.picks=true;if(document.fonts)document.fonts.ready.then(redrawPicks);
@@ -4097,6 +4140,7 @@ document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','-','=','0'].includes(e.key))e.preventDefault()});
 resize();startDemo();show('menu');requestAnimationFrame(frame);
+cgInit();
 }
 </script>
 </body>
