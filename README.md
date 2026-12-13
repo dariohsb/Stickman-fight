@@ -345,6 +345,16 @@ La build de CrazyGames sale en inglés, con el título *Broken Bones*; la versi�
 - `en-*.txt`: los textos del código, uno por línea, con sus comillas: `'Revancha' ⇒ 'Rematch'`. Si un texto en español ya no existe en el código, la build también se para.
 - Nombres: Tigre pasa a *Tiger*, Cuervo a *Crow* y el Rey Hueso a *Bone King*; Kenji, Valka, Brakk y Nyx no cambian. Las armas, arenas, logros, trajes, la Historia entera y los avisos para lectores de pantalla están traducidos.
 
+### Carátulas
+
+En `covers/` están las tres carátulas para el formulario de CrazyGames, hechas con fotogramas reales del juego (Kenji contra el Rey Hueso en el Osario, edición PEGI 12, sin interfaz) y el título *Broken Bones* en Bungee:
+
+| Archivo | Tamaño |
+|---|---|
+| `broken-bones-landscape-1920x1080.png` | 1920 × 1080 (16:9) |
+| `broken-bones-portrait-800x1200.png` | 800 × 1200 (2:3) |
+| `broken-bones-square-800x800.png` | 800 × 800 (1:1) |
+
 ### SDK de CrazyGames
 
 La build del portal carga el SDK v3 de CrazyGames (`crazygames-sdk-v3.js`). En la versión normal no se carga nada; para probarlo en cualquier sitio, abre el juego con `?cg=1`. Si el SDK no carga o dice que está desactivado, el juego sigue igual que siempre, sin anuncios.
