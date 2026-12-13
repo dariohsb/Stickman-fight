@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the CrazyGames edition (PEGI 12 + CrazyGames SDK v3, fonts embedded):
+# Builds the CrazyGames edition (in English, PEGI 12, CrazyGames SDK v3, fonts embedded):
 #   dist/crazygames/index.html  (PEGI 12 switch and SDK switch always on, no external fonts)
 #   dist/huesos-rotos-crazygames.zip  (index.html at the root, ready to upload)
 set -euo pipefail
@@ -25,6 +25,8 @@ rep('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n','')
 rep('<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">',css)
 open('dist/crazygames/index.html','w',encoding='utf-8').write(src)
 PY
+# English: the portal edition is in English (tools/i18n)
+python3 tools/i18n/apply.py < "$out/index.html" > "$out/en.html" && mv "$out/en.html" "$out/index.html"
 rm -f dist/huesos-rotos-crazygames.zip
 (cd "$out" && python3 -c "import zipfile;z=zipfile.ZipFile('../huesos-rotos-crazygames.zip','w',zipfile.ZIP_DEFLATED);z.write('index.html');z.close()")
 echo "Listo: $out/index.html y dist/huesos-rotos-crazygames.zip"

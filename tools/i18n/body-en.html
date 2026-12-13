@@ -1,0 +1,182 @@
+<body>
+<div id="wrap"><div id="stage">
+<canvas id="c" aria-label="Fighting arena"></canvas>
+<button id="pbtn" aria-label="Pause">❚❚</button>
+</div>
+<div id="touch" aria-hidden="true"><p id="tiph">Turn your phone sideways to see the arena in full screen.</p>
+<div id="pad"><i style="left:50%;top:13%">▲</i><i style="left:13%;top:50%">◀</i><i style="left:87%;top:50%">▶</i><i style="left:50%;top:87%">■</i><div id="knob"></div></div>
+<div class="acts"><button data-k="light">Light</button><button data-k="heavy">Heavy</button><button data-k="sp">Fury</button><button data-k="dash">Dash</button></div>
+</div>
+
+<div class="ov" id="menu" role="dialog" aria-modal="true" aria-labelledby="ttl"><div class="card menu">
+  <header class="mhead"><h1 id="ttl">Broken Bones</h1><p class="sub">A 1v1 duel to the death. Chain combos, charge heavy hits and hear the bones crack.</p></header>
+  <div class="seg modes" id="modes" role="radiogroup" aria-label="Game mode"><button role="radio" data-mode="6" class="hist">Story<small>the Bone Crown</small></button><button role="radio" data-mode="1">1 player<small>against the CPU</small></button><button role="radio" data-mode="2">2 players<small>keyboard or controllers</small></button><button role="radio" data-mode="3">Tournament<small>4 fights and a boss</small></button><button role="radio" data-mode="5">Survival<small>endless waves</small></button><button role="radio" data-mode="4">Training<small>dummy and challenges</small></button></div>
+  <div class="pick">
+    <section class="pl p1" aria-labelledby="p1name"><h2 class="ph" id="p1name">Player 1</h2>
+      <div class="chr"><button class="carr" data-p="0" data-d="-1" aria-label="Player 1: previous fighter">‹</button><canvas class="cprev" width="240" height="300" aria-hidden="true"></canvas><div class="cinfo"><b class="cname"></b><small class="cdesc"></small><small class="ctrait"></small><small class="csig"></small><button class="suit" data-p="0"></button></div><button class="carr" data-p="0" data-d="1" aria-label="Player 1: next fighter">›</button></div>
+      <div class="wsel"><button class="arr" data-p="0" data-d="-1" aria-label="Player 1: previous weapon">‹</button><canvas class="wprev" width="440" height="128" aria-hidden="true"></canvas><button class="arr" data-p="0" data-d="1" aria-label="Player 1: next weapon">›</button></div>
+      <b class="wname"></b><small class="wdesc"></small><div class="stats"></div>
+    </section>
+    <div class="vs" aria-hidden="true">VS</div>
+    <section class="pl p2" aria-labelledby="p2name"><h2 class="ph" id="p2name">CPU</h2><div class="ladder" id="ladder" hidden><p id="ladp">Four fights in a row, each in a different arena and tougher than the last. At the end <b>the Shadow</b> awaits, a dark reflection of yourself.</p><ol id="lad"></ol><p class="best" id="best"></p></div>
+      <div class="chr"><button class="carr" data-p="1" data-d="-1" aria-label="Rival: previous fighter">‹</button><canvas class="cprev" width="240" height="300" aria-hidden="true"></canvas><div class="cinfo"><b class="cname"></b><small class="cdesc"></small><small class="ctrait"></small><small class="csig"></small><button class="suit" data-p="1"></button></div><button class="carr" data-p="1" data-d="1" aria-label="Rival: next fighter">›</button></div>
+      <div class="wsel"><button class="arr" data-p="1" data-d="-1" aria-label="Rival: previous weapon">‹</button><canvas class="wprev" width="440" height="128" aria-hidden="true"></canvas><button class="arr" data-p="1" data-d="1" aria-label="Rival: next weapon">›</button></div>
+      <b class="wname"></b><small class="wdesc"></small><div class="stats"></div>
+    </section>
+  </div>
+  <div class="setup">
+    <div class="opt" id="diffw"><span id="lbd">CPU</span><div class="seg" id="diffs" role="radiogroup" aria-labelledby="lbd"><button role="radio" data-d="0">Easy</button><button role="radio" data-d="1">Normal</button><button role="radio" data-d="2">Hard</button></div></div>
+    <div class="opt" id="dumw" hidden><span id="lbm">Dummy</span><div class="seg" id="dums" role="radiogroup" aria-labelledby="lbm"><button role="radio" data-u="0">Still</button><button role="radio" data-u="1">Blocks</button><button role="radio" data-u="2">Counters</button><button role="radio" data-u="3">Fights</button></div></div>
+    <div class="opt" id="arw"><span id="lba">Arena</span><div class="seg" id="arenas" role="radiogroup" aria-labelledby="lba"><button role="radio" data-a="0">Moon</button><button role="radio" data-a="1">Dusk</button><button role="radio" data-a="2">Storm</button><button role="radio" data-a="3">Dungeon</button><button role="radio" data-a="4">Forge</button><button role="radio" data-a="5" id="aosa" hidden>Ossuary</button></div></div>
+  </div>
+  <div class="cta">
+    <button id="go" class="go">Fight!</button>
+    <button id="moreb" class="ghost moreb" aria-expanded="false" aria-controls="morel">More options</button>
+    <div class="more" id="morel"><button id="tbtn" class="ghost">Tutorial</button><button id="hbtn" class="ghost" aria-haspopup="dialog">How to play</button><button id="kbtn" class="ghost" aria-haspopup="dialog">Controls</button><button id="abtn" class="ghost" aria-haspopup="dialog">Achievements</button><button id="obtn" class="ghost" aria-haspopup="dialog">Settings</button><button id="fs" class="ghost fsb">Full screen</button><button id="inst" class="ghost" aria-haspopup="dialog" hidden>Install</button></div>
+  </div>
+  <p class="keys keysonly" id="keyline"></p>
+</div></div>
+
+<div class="ov" id="opts" role="dialog" aria-modal="true" aria-labelledby="otl" hidden><div class="card dlg odlg"><h2 id="otl">Settings</h2>
+  <div class="olist">
+    <div class="orow"><div class="otx"><b id="lbg">Blood</b><small>Extreme: more spurts, pools and on-screen splatter.</small></div><div class="seg" id="gores" role="radiogroup" aria-labelledby="lbg"><button role="radio" data-g="0">Normal</button><button role="radio" data-g="1">Extreme</button></div></div>
+    <div class="orow"><div class="otx"><b id="lbs">Sound</b><small>All sound: hits, cracks, shouts, ambience and music.</small></div><div class="seg snd" role="radiogroup" aria-labelledby="lbs"><button role="radio" data-s="1">On</button><button role="radio" data-s="0">Off</button></div></div>
+    <div class="orow"><div class="otx"><b id="lbmu">Music</b><small>Menu and fight themes; it speeds up when someone is low on health.</small></div><div class="seg mus" role="radiogroup" aria-labelledby="lbmu"><button role="radio" data-m="1">On</button><button role="radio" data-m="0">Off</button></div></div>
+    <div class="orow"><div class="otx"><b id="lbf">Effects</b><small>Soft: less camera shake and fewer flashes.</small></div><div class="seg sft" role="radiogroup" aria-labelledby="lbf"><button role="radio" data-f="0">Intense</button><button role="radio" data-f="1">Soft</button></div></div>
+    <div class="orow"><div class="otx"><b id="lbh">Assists</b><small>A ring that tells you when to parry and a meter of how well the CPU has read you.</small></div><div class="seg aid" role="radiogroup" aria-labelledby="lbh"><button role="radio" data-h="1">On</button><button role="radio" data-h="0">Off</button></div></div>
+    <div class="orow"><div class="otx"><b id="lbx">Graphics</b><small>High: light, volume and soft shadows on the fighters, film grain and cinematic color. Basic: for slow phones.</small></div><div class="seg gfx" role="radiogroup" aria-labelledby="lbx"><button role="radio" data-x="1">High</button><button role="radio" data-x="0">Basic</button></div></div>
+    <div class="orow" id="fsrow"><div class="otx"><b id="lbz">Full screen</b><small>When playing: turns on by itself when you press Fight!. Esc or the pause button turn it off.</small></div><div class="seg fsa" role="radiogroup" aria-labelledby="lbz"><button role="radio" data-z="1">When playing</button><button role="radio" data-z="0">Never</button></div></div>
+    <div class="orow"><div class="otx"><b id="lbe">Entrances</b><small>Before the first round each fighter makes their own entrance. Press an attack to skip them.</small></div><div class="seg entr" role="radiogroup" aria-labelledby="lbe"><button role="radio" data-e="1">On</button><button role="radio" data-e="0">Off</button></div></div>
+    <div class="orow"><div class="otx"><b id="lbr">Replay</b><small>Replays the fight-winning blow in slow motion.</small></div><div class="seg rpl" role="radiogroup" aria-labelledby="lbr"><button role="radio" data-r="1">On</button><button role="radio" data-r="0">Off</button></div></div>
+  </div>
+  <div class="row"><button id="oclose" class="go">Done</button></div>
+</div></div>
+
+<div class="ov" id="help" role="dialog" aria-modal="true" aria-labelledby="htl" hidden><div class="help">
+  <div class="hhead"><h2 id="htl">How to play</h2><button id="hclose">Close</button></div>
+  <div class="htabs" role="tablist" aria-label="Help sections"><button role="tab" id="ht0" aria-controls="hp0" aria-selected="true">Controls</button><button role="tab" id="ht1" aria-controls="hp1" aria-selected="false" tabindex="-1">Combat</button><button role="tab" id="ht2" aria-controls="hp2" aria-selected="false" tabindex="-1">Modes</button><button role="tab" id="ht3" aria-controls="hp3" aria-selected="false" tabindex="-1">Arenas and extras</button></div>
+  <section class="hpan" id="hp0" role="tabpanel" aria-labelledby="ht0">
+    <div class="hcols"><div>
+      <h3>Keyboard</h3>
+      <p class="keysonly" id="hk1"></p>
+      <p class="keysonly" id="hk2"></p>
+      <p class="touchonly">On a phone: slide the pad to move (up jumps, down blocks; down + Heavy is the sweep). Hold Heavy to charge. Dash moves you back, or rams if you hold toward the rival. Fury glows when it is ready.</p>
+    </div><div>
+      <h3>Controller</h3>
+      <p id="hpad">Stick or d-pad to move, <b>A</b> jumps, <b>X</b> light, <b>Y</b> heavy, <b>B</b> Fury or technique, <b>LB</b>/<b>LT</b> block, <b>RB</b>/<b>RT</b> dash and <b>Start</b> pauses. In menus, the d-pad moves, <b>A</b> accepts and <b>B</b> goes back. Keys can be changed in <b>Controls</b>.</p>
+    </div></div>
+    <h3>Moves</h3>
+    <div class="tw"><table><caption class="sr">Move list with each player's controls</caption><thead><tr><th scope="col">Move</th><th scope="col">Player 1</th><th scope="col">Player 2</th><th scope="col">Effect</th></tr></thead><tbody id="mvt"></tbody></table></div>
+  </section>
+  <section class="hpan" id="hp1" role="tabpanel" aria-labelledby="ht1" hidden><div class="hcols">
+    <div>
+      <h3>Defense</h3>
+      <p>Blocking cuts the rival's combo and leaves them open. Block right as the hit arrives to <b>parry</b>: you regain stamina and your riposte is faster and stronger. Parrying a heavy hit can <b>disarm</b>. Attacks with a red ring cannot be blocked: jump or get out of the way. Dashing does not make you invulnerable.</p>
+      <p>With <b>Assists</b> on, a ring over your head closes in until the impact: block when it turns gold (<b>Parry!</b>).</p>
+      <h3>Weapons</h3>
+      <p>Each weapon has its own trait, its Fury and its Execution. Away from the rival, light + heavy <b>throws the weapon</b>: it can stick in. Unarmed you fight with kicks; hold <b>down</b> over a weapon on the ground to pick it up. Weapons get chipped in clashes and some snap. The <b>twin daggers</b> are short but blazing fast: every grounded hit cuts twice and leaves the rival bleeding.</p>
+      <h3>Techniques</h3>
+      <p>Each fighter has their own technique on the Fury button while the bar is not full. It costs stamina and recharges in a few seconds; the small bar next to the Fury shows when it is ready.</p>
+      <p><b>Kenji · Iai:</b> dashes through the rival with a lightning slash. <b>Valka · Northern Charge:</b> rams through light hits and breaks the guard. <b>Tiger · Tiger Leap:</b> a flying kick that knocks down. <b>Brakk · Stomp:</b> shrugs off light hits and knocks down anyone nearby; it cannot be blocked, jump. <b>Nyx · Shadow Step:</b> appears behind you and stabs before you can block. <b>Crow · Hook:</b> throws a chained hook that poisons you and drags you to him, stunned; block it facing it or jump it. <b>Bone King · Bone Tide:</b> strikes the ground and a row of spikes races toward you and launches you into the air; it cannot be blocked: jump it or dash away.</p>
+      <h3>Fury and Execution</h3>
+      <p>With a full Fury bar you unleash a finisher unique to your weapon: every hit lands with a whiplash and breaks bones. If that Fury wins the fight, the <b>Execution</b> follows, a different finisher: Final Judgment, Kaishaku, The Executioner, Pulp, To the Moon, Impaled Alive, Thousand Holes or Broken Neck. The <b>Bone King</b> uses none of them: his Execution is always <b>The Ossuary Crown</b>. With the hammer, the Bone King wields the <b>King's Mace</b>, the femur-and-skull mace from the Story.</p>
+    </div>
+    <div>
+      <h3>Bones and wounds</h3>
+      <p>Heavy hits, the third hit of the combo, the dash attack, the dive and the Fury break bones. Broken arm: you switch hands. Leg: you limp. Skull: stunned. Ribs: you take more damage.</p>
+      <p>Each zone wears down before it breaks, and the silhouette next to your bar shows it. Hitting a critical zone deals more damage. A heavy slash on a broken limb severs it clean off.</p>
+      <h3>Stamina and blood</h3>
+      <p>The thin bar under the health is your <b>stamina</b>: attacking, running, jumping and blocking spend it. Exhausted, you are slower and an empty guard breaks. Blood on the floor leaves footprints and can make you slip: on the ground you can be finished off.</p>
+      <h3>The CPU learns</h3>
+      <p>It remembers your last 14 attacks. If you repeat one a lot, it will see it coming: when it <i>has you figured out</i> it reacts sooner to that hit, blocks it much more, counters and even guards in advance. Switch attacks to empty the meter (on Normal it learns half as much).</p>
+    </div>
+  </div></section>
+  <section class="hpan" id="hp2" role="tabpanel" aria-labelledby="ht2" hidden><div class="hcols">
+    <div>
+      <h3>Story</h3>
+      <p><b>The Bone Crown</b>: six chapters with scenes, dialogue and a unique ending for each fighter. You defeat three rivals, your personal rival, your Shadow and the <b>Bone King</b> in the Ossuary. At half health he awakens: he heals, hits harder and makes bones burst from the ground, so move away when you see the red mark. The Bone King cannot be picked here, because he is the final boss; in every other mode he can. After each win, the journey map takes you to the next chapter on its own. If you fall, you have 10 seconds to <b>Continue</b>, or you can give up. <span class="keysonly"><kbd>Enter</kbd> advances the text and <kbd>Esc</kbd> skips the scene.</span><span class="touchonly">Tap to advance or press Skip.</span></p>
+      <h3>Tournament</h3>
+      <p>Four fights in a row, each tougher and in a different arena, up to the <b>Shadow</b>: your dark reflection, with more health and fast Fury. If you fall, you can retry that fight.</p>
+      <h3>Survival</h3>
+      <p>Random rivals one after another, one round each. Your health carries over to the next fight with only 35 points recovered, the arenas rotate and the CPU gets tougher. Every five waves the Shadow returns, each time with more health. Your record is saved.</p>
+      <h3>Tutorial</h3>
+      <p>The <b>Tutorial</b> button in the menu teaches you the basics in ten lessons against the dummy: moving, jumping, light hit, combo, charged heavy hit, dash, blocking, parry, technique and Fury. Each lesson is cleared by doing it; the dummy attacks slowly in the defense lessons and the assist ring shows when to parry. <span class="keysonly"><kbd>N</kbd> skips a lesson.</span> At the end you can go to your first fight against the CPU on Easy.</p>
+      <h3>Training</h3>
+      <p>Practice against a dummy that stands still, blocks, counters or fights. Health recovers by itself, you see the damage of every hit and your best combo, and eight challenges are cleared by doing them. <span class="keysonly"><kbd>R</kbd> resets, <kbd>T</kbd> fills the Fury and <kbd>N</kbd> switches challenge.</span><span class="touchonly">From the pause menu you can fill the Fury or switch challenge.</span></p>
+    </div>
+    <div>
+      <h3>Fighters</h3>
+      <p>Each one has a trait and a technique: Kenji is swift, Valka tireless, Tiger agile, Brakk a colossus and Nyx a shadow: her dash costs half the stamina and, after a backward dash, her next hit is a stab. Crow poisons: every clean hit adds a dose (up to 3, the green drops over the health bar) that drains health little by little and slows stamina, though it never finishes; in exchange he hits a bit softer. The Bone King feeds on marrow: every bone he breaks gives him back 8 health, though he walks a little slower.</p>
+      <p>Against the CPU, each one fights their own way: Kenji waits and punishes, Valka never stops pressing, Tiger jumps all over you, Brakk charges huge hits, Nyx backs off to come back from behind, Crow keeps his distance to hook you and then guards while the poison works, and the Bone King throws his bone tide the moment you walk or guard. The CPU jumps the tide if it sees it coming in time.</p>
+      <h3>Entrances</h3>
+      <p>Before the first round each fighter makes their own entrance, with the camera close, their name, title and a line: Kenji meditates among petals and draws his blade in one slash, Valka drops from the sky and roars, Tiger arrives with a double flip, Brakk makes the ground shake, Nyx emerges from a swirl of shadow, Crow appears among a flock of crows and the Bone King rises from the grave among bone spikes. Press an attack, jump or tap the screen to skip them, or turn them off in <b>Settings</b>.</p>
+      <h3>Replay</h3>
+      <p>When you win the fight you see the final blow in slow motion; press any key or tap to skip it, or turn it off in <b>Settings</b>. Afterwards you can save it as a video.</p>
+      <h3>Achievements and outfits</h3>
+      <p>In <b>Achievements</b> you can see your records and achievements. Some unlock new outfits that you pick on each fighter's card.</p>
+    </div>
+  </div></section>
+  <section class="hpan" id="hp3" role="tabpanel" aria-labelledby="ht3" hidden><div class="hcols">
+    <div>
+      <h3>Moon, Dusk and Storm</h3>
+      <p>Open arenas. In the Storm it rains, lightning strikes and the wet floor reflects the fighters.</p>
+      <h3>Dungeon</h3>
+      <p>The walls are covered in spikes: throw the rival against them and you skewer them.</p>
+      <h3>Forge</h3>
+      <p>The floor grates glow red-hot and then spit a column of fire: get out of the way or push the rival onto it. The walls are furnaces that burn.</p>
+      <h3>Ossuary</h3>
+      <p>The Bone King's crypt, under a blood eclipse. Unlocked by completing the Story.</p>
+    </div>
+    <div>
+      <h3>Objects</h3>
+      <p>Each arena has crates, barrels or amphoras: throw the rival into them, hit them with a heavy attack or throw your weapon at them to smash them to pieces.</p>
+      <h3>Settings</h3>
+      <p>In <b>Settings</b>, from the menu or the pause screen, you choose the blood, the sound, the music, the effects intensity, the graphics, the assists, the entrances and the replay. <b>Graphics: Basic</b> removes the light, volume and soft shadows on the fighters, the extra scenery, the grain and the glows, for slow phones.</p>
+      <p><b>Full screen:</b> the button in the menu or the pause screen turns it on and off (so does <kbd>Esc</kbd>). With <b>Settings › Full screen: When playing</b> it turns on by itself when you press <b>Fight!</b>. On iPhone, Safari does not allow it: install the game (below) and open it from the icon.</p>
+      <p><b>Install:</b> if you play from a website, the <b>Install</b> button in the menu adds the game as an app, with its skull icon. It opens in full screen and works offline. On iPhone and iPad it explains how to do it from <i>Share › Add to Home Screen</i>. When online, the app always loads the newest version.</p>
+    </div>
+  </div></section>
+</div></div>
+
+<div class="ov" id="pause" role="dialog" aria-modal="true" aria-labelledby="ptl" hidden><div class="card dlg pdlg"><h2 id="ptl">Paused</h2>
+  <div class="plist">
+    <button id="resume" class="go">Continue</button>
+    <div class="ptr" id="trow" hidden><button id="tfury">Fill Fury</button><button id="tnext">Next challenge</button></div>
+    <button id="restart">Restart fight</button>
+    <button id="pfs" class="fsb">Full screen</button>
+    <button id="popts" aria-haspopup="dialog">Settings</button>
+    <button id="pkeys" aria-haspopup="dialog" class="keysonly">Controls</button>
+    <button id="phelp" aria-haspopup="dialog">How to play</button>
+    <button id="quit" class="quit">Quit to menu</button>
+  </div>
+</div></div>
+<div class="ov" id="over" role="dialog" aria-modal="true" aria-labelledby="wtxt" hidden><div class="card dlg"><h2 id="wtxt">Player 1 wins!</h2><div class="res" id="res"></div><div class="row"><button id="again" class="go">Rematch</button><button id="tomenu">Change fighters</button></div><div class="row" id="rpsave" hidden><button id="rpbtn" class="ghost">🎬 Save the replay as video</button></div><div id="rpout" class="rpout" hidden></div><div class="row" id="cgrev" hidden><button id="cgrevb" class="ghost">❤️ Revive with full health (watch an ad)</button></div></div></div>
+<div class="ov story" id="story" tabindex="-1" role="region" aria-label="Story scene. Press Enter to continue or Escape to skip." hidden><button type="button" class="skip" id="skip">Skip ›</button></div>
+<div class="ov" id="vs" role="dialog" aria-modal="true" aria-labelledby="vstl" hidden><div class="card dlg vsc"><p class="vstep" id="vstep"></p><h2 id="vstl">Fight</h2>
+  <div class="vsrow"><figure><canvas id="vsa" width="240" height="300" aria-hidden="true"></canvas><figcaption id="vsan"></figcaption></figure><div class="vs" aria-hidden="true">VS</div><figure><canvas id="vsb" width="240" height="300" aria-hidden="true"></canvas><figcaption id="vsbn"></figcaption></figure></div>
+  <ol class="prog" id="prog" aria-label="Tournament progress"></ol>
+  <div class="row"><button id="vsgo" class="go">Fight!</button><button id="vsquit">Leave tournament</button></div></div></div>
+<div class="ov" id="keys" role="dialog" aria-modal="true" aria-labelledby="ktl" hidden><div class="card dlg kdlg"><h2 id="ktl">Controls</h2>
+  <p class="sub" id="khint">Pick an action and press the new key. <kbd>Esc</kbd> cancels.</p>
+  <div class="tw"><table class="ktab"><caption class="sr">Each player's keys</caption><thead><tr><th scope="col">Action</th><th scope="col">Player 1</th><th scope="col">Player 2</th></tr></thead><tbody id="kbody"></tbody></table></div>
+  <p class="tip" id="padinfo"></p>
+  <div class="row"><button id="kreset">Restore keys</button><button id="kclose" class="go">Done</button></div></div></div>
+<div class="ov" id="tutd" role="dialog" aria-modal="true" aria-labelledby="ttl" hidden><div class="card dlg odlg"><h2 id="ttl">Tutorial complete!</h2>
+  <p>You now know how to move, attack, charge hits, defend, use your technique and unleash the Fury. Everything else (sweeps, grabs, weapon throws, air combos) is in <b>Controls</b> and in the <b>Training</b> challenges.</p>
+  <div class="tbtns"><button id="tfight" class="primary">First fight · Easy CPU</button><button id="ttrain">Training</button><button id="tmenu">Menu</button></div>
+</div></div>
+<div class="ov" id="instd" role="dialog" aria-modal="true" aria-labelledby="itl" hidden><div class="card dlg odlg"><h2 id="itl">Install Broken Bones</h2>
+  <p>On iPhone and iPad the game is installed from Safari, in three steps:</p>
+  <ol class="isteps"><li>Tap <b>Share</b> <span class="ishare" aria-hidden="true"></span> in the Safari bar.</li><li>Choose <b>Add to Home Screen</b> (if you don't see it, scroll the list down).</li><li>Tap <b>Add</b> and open the game from the skull icon.</li></ol>
+  <p class="ihint">From the icon you play in full screen, without the Safari bars, and offline too.</p>
+  <div class="ibtns"><button id="iclose" class="primary">Got it</button></div>
+</div></div>
+<div class="ov" id="ach" role="dialog" aria-modal="true" aria-labelledby="atl" hidden><div class="help">
+  <div class="hhead"><h2 id="atl">Records and achievements</h2><button id="aclose">Close</button></div>
+  <h3>Your records</h3><div class="recs" id="recs"></div>
+  <h3>Achievements <span id="acnt"></span></h3><ul class="achl" id="achl"></ul>
+  <h3>Outfits</h3><p class="tip">Unlock outfits with achievements and pick them on each fighter's card, under their description.</p><ul class="achl" id="suitl"></ul>
+  <div class="row"><button id="areset" class="ghost">Erase records and achievements</button></div>
+</div></div>
+<p id="live" class="sr" aria-live="polite"></p>
+</div>

@@ -317,7 +317,7 @@ El sonido se prepara con tu primer toque o tecla en el menú, así el primer com
 Portales como CrazyGames solo aceptan juegos aptos para PEGI 12. El juego trae un interruptor que lo convierte en esa edición sin tocar la versión completa:
 
 - **Probarla:** abre el juego con `?pegi=12` al final de la dirección (por ejemplo `index.html?pegi=12`).
-- **Generar el archivo para subir:** `./tools/build-crazygames.sh` crea `dist/crazygames/index.html` (con la edición PEGI 12 y el SDK de CrazyGames siempre activados, y las fuentes metidas dentro del archivo) y `dist/huesos-rotos-crazygames.zip`, con el `index.html` en la raíz, listo para subir. La carpeta `dist/` no se guarda en el repositorio.
+- **Generar el archivo para subir:** `./tools/build-crazygames.sh` crea `dist/crazygames/index.html` (**en inglés**, con la edición PEGI 12 y el SDK de CrazyGames siempre activados, y las fuentes metidas dentro del archivo) y `dist/huesos-rotos-crazygames.zip`, con el `index.html` en la raíz, listo para subir. La carpeta `dist/` no se guarda en el repositorio.
 
 Qué cambia en la edición PEGI 12:
 
@@ -336,6 +336,14 @@ Qué cambia en la edición PEGI 12:
 | Ayuda | Habla de sangre, cortes y Ejecuciones | Textos adaptados |
 
 Medido en 70 combates de CPU contra CPU en Difícil, con todos los luchadores y armas y la mitad en la Mazmorra: ningún corte, ni una mancha de sangre, ningún charco y ningún texto sangriento.
+
+### Versión en inglés (*Broken Bones*)
+
+La build de CrazyGames sale en inglés, con el título *Broken Bones*; la versión normal sigue en español. La traducción está en `tools/i18n/` y la aplica la propia build:
+
+- `body-en.html`: todo el HTML (menús, ajustes, ayuda, pausa, resultados) en inglés. `body-es.sha256` guarda la huella del HTML en español del que se tradujo: si cambias algún menú o la ayuda en español, la build se para y avisa de que hay que actualizar la traducción.
+- `en-*.txt`: los textos del código, uno por línea, con sus comillas: `'Revancha' ⇒ 'Rematch'`. Si un texto en español ya no existe en el código, la build también se para.
+- Nombres: Tigre pasa a *Tiger*, Cuervo a *Crow* y el Rey Hueso a *Bone King*; Kenji, Valka, Brakk y Nyx no cambian. Las armas, arenas, logros, trajes, la Historia entera y los avisos para lectores de pantalla están traducidos.
 
 ### SDK de CrazyGames
 

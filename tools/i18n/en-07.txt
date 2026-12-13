@@ -1,0 +1,27 @@
+'¡Iai!' ⇒ 'Iai!'
+'¡CRACK!' ⇒ 'CRACK!'
+'✔ Guardado' ⇒ '✔ Saved'
+'🏆 Logro: ' ⇒ '🏆 Achievement: '
+`${ST.matches} jugados` ⇒ `${ST.matches} played`
+'ejecuciones' ⇒ 'executions'
+'decapitaciones' ⇒ 'decapitations'
+`(${achN()} de ${ACHS.length})` ⇒ `(${achN()} of ${ACHS.length})`
+` · ${v}/${a.max}` ⇒ ` · ${v}/${a.max}`
+`${lt} · Mejor: ${T.best} golpes (${Math.round(T.bestD)})` ⇒ `${lt} · Best: ${T.best} hits (${Math.round(T.bestD)})`
+'✓ Superada' ⇒ '✓ Cleared'
+'JUGADOR 1' ⇒ 'PLAYER 1'
+'JUGADOR 2' ⇒ 'PLAYER 2'
+' · gana' ⇒ ' · wins'
+' (rota)' ⇒ ' (broken)'
+' (mellada)' ⇒ ' (chipped)'
+' golpes' ⇒ ' hits'
+` &nbsp;|&nbsp; 🎮 ${PAD.n} mando${PAD.n>1?'s':''}` ⇒ ` &nbsp;|&nbsp; 🎮 ${PAD.n} controller${PAD.n>1?'s':''}`
+`${pname(i)}: traje ${q.n}.` ⇒ `${pname(i)}: outfit ${q.n}.`
+`${pname(p)}: traje ${SUITS[n].n}.` ⇒ `${pname(p)}: outfit ${SUITS[n].n}.`
+`<li>Oleadas ${a} · ${b}</li>` ⇒ `<li>Waves ${a} · ${b}</li>`
+`${best} ${best===1?'oleada':'oleadas'}` ⇒ `${best} ${best===1?'wave':'waves'}`
+`${Math.round(T.hp)} de ${F[0].maxHp} (+35)` ⇒ `${Math.round(T.hp)} of ${F[0].maxHp} (+35)`
+`${T.cont} ${T.cont===1?'vez':'veces'}` ⇒ `${T.cont} ${T.cont===1?'time':'times'}`
+`huesos-rotos-repeticion.${ext}` ⇒ `broken-bones-replay.${ext}`
+'J1' ⇒ 'P1'
+'J2' ⇒ 'P2'
