@@ -1,7 +1,7 @@
 'use strict';
 // ===== Interfaz: perfil, menús, contratos, planificación, tienda, resultados y ajustes =====
 const SAVE_KEY = 'golpeMaestro.v1';
-const DEFAULT_SETTINGS = { sfx: 0.8, music: 0.45, view: 'fp', sens: '1', cones: true, hud: 'm', shake: true, hints: true, coach: true, aimAssist: true, vibrate: true, touchSize: 'n' };
+const DEFAULT_SETTINGS = { sfx: 0.8, music: 0.45, view: 'fp', gfx: 'auto', sens: '1', cones: true, hud: 'm', shake: true, hints: true, coach: true, aimAssist: true, vibrate: true, touchSize: 'n' };
 function defaultProfile() { return { cash: 2500, xp: 0, up: {}, weapons: ['pistola'], mask: 'payaso', contracts: [], stats: { heists: 0, wins: 0, ghost: 0, best: 0, total: 0 }, settings: { ...DEFAULT_SETTINGS }, lastLoadout: null, seenHelp: false }; }
 let Profile = (() => {
   try {
@@ -453,6 +453,7 @@ function showSettings(back) {
     <div class="set-row">${icon('volume')}<label for="sfx">Efectos</label><input type="range" min="0" max="1" step="0.05" id="sfx" value="${S.sfx}"></div>
     <div class="set-row">${icon('volume')}<label for="mus">Música</label><input type="range" min="0" max="1" step="0.05" id="mus" value="${S.music}"></div>
     <div class="set-row">${icon('eye')}<span class="lab">Vista<small>Primera persona en 3D o vista cenital clásica</small></span>${pick('view', [['fp', '1.ª persona'], ['top', 'Cenital']])}</div>
+    <div class="set-row">${icon('bulb')}<span class="lab">Calidad gráfica<small>Baja si el juego va a tirones en tu dispositivo</small></span>${pick('gfx', [['auto', 'Auto'], ['alta', 'Alta'], ['baja', 'Baja']])}</div>
     <div class="set-row">${icon('target')}<span class="lab">Sensibilidad de la vista<small>Velocidad al girar con el ratón o el dedo</small></span>${pick('sens', [['0.6', 'Baja'], ['1', 'Media'], ['1.6', 'Alta']])}</div>
     <div class="set-row">${icon('eyeoff')}<span class="lab">Conos de visión<small>Marca en el suelo lo que ven guardias y cámaras</small></span>${tog('cones', 'Conos de visión')}</div>
     <div class="set-row">${icon('hud')}<span class="lab">Tamaño de la interfaz<small>Textos y paneles durante el golpe</small></span>${pick('hud', [['s', 'S'], ['m', 'M'], ['l', 'L']])}</div>

@@ -13,7 +13,8 @@ function resize() {
 const SAFE = { l: 0, r: 0, t: 0, b: 0 };
 function readSafe() { const cs = getComputedStyle(document.documentElement); for (const [k, v] of [['l', '--sal'], ['r', '--sar'], ['t', '--sat'], ['b', '--sab']]) SAFE[k] = parseFloat(cs.getPropertyValue(v)) || 0; }
 addEventListener('resize', () => { resize(); readSafe(); }); resize(); readSafe();
-cv.addEventListener('mousemove', e => { Input.mx = e.clientX; Input.my = e.clientY; if (typeof FP !== 'undefined' && (FP.locked || FP.st.lockFailed)) { Input.lookDX += e.movementX || 0; Input.lookDY += e.movementY || 0; } });
+cv.addEventListener('mouseleave', () => { Input.mouseIn = false; });
+cv.addEventListener('mousemove', e => { Input.mouseIn = true; Input.mx = e.clientX; Input.my = e.clientY; if (typeof FP !== 'undefined' && (FP.locked || FP.st.lockFailed)) { Input.lookDX += e.movementX || 0; Input.lookDY += e.movementY || 0; } });
 document.addEventListener('mousemove', e => { if (e.target !== cv && typeof FP !== 'undefined' && FP.locked) { Input.lookDX += e.movementX || 0; Input.lookDY += e.movementY || 0; } });
 cv.addEventListener('mousedown', e => { Sound.init(); if (typeof FP !== 'undefined' && fpOn() && !FP.locked && !FP.st.lockFailed && !W.minigame && !W.ended && !Game.paused && !Input.touchMode) { FP.lock(); return; } if (e.button === 0) { Input.mdown = true; Input.mclick = true; } if (e.button === 2) Input.mrclick = true; Input.mx = e.clientX; Input.my = e.clientY; });
 addEventListener('mouseup', e => { if (e.button === 0) Input.mdown = false; });
@@ -47,6 +48,8 @@ function updatePlayer(dt) {
     FP.st.pitch = clamp(FP.st.pitch - Input.lookDY * 0.0018 * sens * zoom * (Input.touchMode ? 2.4 : 1), -0.6, 0.5);
     Input.lookDX = Input.lookDY = 0;
     if (Input.down('ArrowLeft')) p.ang -= 2.4 * dt * zoom; if (Input.down('ArrowRight')) p.ang += 2.4 * dt * zoom;
+    // sin bloqueo del puntero (p. ej. dentro de un marco que no lo permite): girar acercando el ratón a los bordes
+    if (!Input.touchMode && FP.st.lockFailed && !W.showMap && Input.mouseIn) { const ex = Input.mx / innerWidth; if (ex < 0.07) p.ang -= 2.6 * dt * zoom * (1 - ex / 0.07); else if (ex > 0.93) p.ang += 2.6 * dt * zoom * ((ex - 0.93) / 0.07); }
     if (Input.touchMode && Input.touchAim.active) { const x = Input.touchAim.x; p.ang += Math.sign(x) * Math.min(1, x * x * 1.3) * 3.1 * dt * zoom; }
     // ayuda al apuntar en táctil: la mira se acerca sola al enemigo que tengas casi delante
     W.aimLock = null;
@@ -137,8 +140,11 @@ function updatePlayer(dt) {
 }
 function aimPoint(p) {
   // punto a ~7 casillas en la dirección de apuntado, recortado contra las paredes
-  let d = 220; const ca = Math.cos(p.ang), sa = Math.sin(p.ang);
-  for (let k = 16; k <= 220; k += 16) { if (!losClear(p.x, p.y, p.x + ca * k, p.y + sa * k)) { d = k - 16; break; } }
+  // en primera persona la distancia sale de hacia dónde miras: mirando al suelo, cerca; al frente, lejos
+  let maxD = 220;
+  if (typeof fpOn === 'function' && fpOn()) { const pt = FP.st.pitch; maxD = pt < -0.06 ? clamp(FP.st.eye / Math.tan(-pt), 40, 340) : 340; }
+  let d = maxD; const ca = Math.cos(p.ang), sa = Math.sin(p.ang);
+  for (let k = 16; k <= maxD; k += 16) { if (!losClear(p.x, p.y, p.x + ca * k, p.y + sa * k)) { d = k - 16; break; } }
   return { x: p.x + ca * Math.max(24, d), y: p.y + sa * Math.max(24, d) };
 }
 function shout() {
@@ -535,7 +541,7 @@ function render() {
   }
   if (typeof FP !== 'undefined') FP.hide();
   const L = W.L, z = ZOOM, p = W.player;
-  const shOn = W.shake && !(W.profile.settings && W.profile.settings.shake === false); const shx = shOn ? rnd.range(-W.shake, W.shake) : 0, shy = shOn ? rnd.range(-W.shake, W.shake) : 0;
+  const shOn = W.shake && !(W.profile.settings && W.profile.settings.shake === false); const shx = shOn ? (Math.random() * 2 - 1) * W.shake : 0, shy = shOn ? (Math.random() * 2 - 1) * W.shake : 0;
   const cx = W.cam.x + shx / z, cy = W.cam.y + shy / z;
   const vw = VW / z, vh = VH / z;
   const wt = () => ctx.setTransform(z * DPR, 0, 0, z * DPR, -cx * z * DPR, -cy * z * DPR);
