@@ -15,8 +15,9 @@ function createWorld(contract, loadout, profile, demo) {
     stats: { kills: 0, kos: 0, tied: 0, civHurt: 0, shots: 0, detections: 0 }, seen: new Uint8Array(L.N), mapDirty: true, mapT: 0,
     shake: 0, hurtFlash: 0, slowmo: 0, banner: null, inter: null, interProg: 0, minigame: null, sniperMode: false,
     ended: false, endT: 0, result: null, nextId: 1, evidence: [], hintsShown: {}, shiftDone: false, shiftT: has('turno') ? rnd.range(110, 170) : -1,
-    cam: { x: 0, y: 0 }, visPoly: [], escapeT: 0
+    cam: { x: 0, y: 0 }, visPoly: [], escapeT: 0, impacts: [], grenades: [], winVer: 0, blindT: 0, flashCD: rnd.range(10, 16)
   };
+  L.winBroken = new Uint8Array(L.N);
   W = w;
   w.st = buildStatic(L);
   w.lightOn = buildLightCanvas(L, true); w.lightOff = null;
@@ -201,7 +202,7 @@ function banner(text, sub, col = '#ff3b4e', dur = 3) { W.banner = { text, sub, c
 function floatText(x, y, text, col = '#6fdc8c') { W.texts.push({ x, y, text, col, t: 1.6, max: 1.6 }); }
 function say(n, text, dur = 2.4) { n.speech = text; n.speechT = dur; }
 function hint(key, text) { if (W.hintsShown[key] || W.demo) return; if (W.profile && W.profile.settings && W.profile.settings.hints === false) return; W.hintsShown[key] = true; msg(text, '#9fe6ff', 7, 'bulb'); }
-function part(x, y, o) { if (W.particles.length > 900) return; W.particles.push({ x, y, vx: o.vx || 0, vy: o.vy || 0, life: o.life || 0.6, max: o.life || 0.6, size: o.size || 2, col: o.col || '#fff', type: o.type || 'dot', drag: o.drag ?? 2, g: o.g || 0, rot: o.rot || 0, vr: o.vr || 0 }); }
+function part(x, y, o) { if (W.particles.length > 900) return; W.particles.push({ x, y, vx: o.vx || 0, vy: o.vy || 0, life: o.life || 0.6, max: o.life || 0.6, size: o.size || 2, col: o.col || '#fff', type: o.type || 'dot', drag: o.drag ?? 2, g: o.g || 0, rot: o.rot || 0, vr: o.vr || 0, h: o.h }); }
 function sparks(x, y, n, col = '#ffd27a', spd = 220) { for (let k = 0; k < n; k++) { const a = rnd.range(0, TAU), s = rnd.range(0.3, 1) * spd; part(x, y, { vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rnd.range(0.15, 0.45), size: rnd.range(1, 2.2), col, type: 'spark', drag: 4 }); } }
 function lightFlash(x, y, r, life = 0.08, col = '#ffd890') { W.flashes.push({ x, y, r, t: life, max: life, col }); }
 
@@ -306,6 +307,8 @@ function npcSeesPlayer(n) {
   if (behindCover(n) && d > 60) return 0;
   return 1 - d / (range + 1);
 }
+// cuánto suenan los pasos según el suelo
+function floorNoise(x, y) { const L = W.L, [tx, ty] = tileOf(x, y); if (!L.inB(tx, ty)) return 1; const f = L.floor[L.idx(tx, ty)]; return f === FL.CARPET || f === FL.CARPET2 || f === FL.CASINO ? 0.55 : f === FL.GRASS ? 0.6 : f === FL.MARBLE ? 1.35 : f === FL.TILE || f === FL.VAULT ? 1.2 : f === FL.WOOD ? 1.05 : 1; }
 function inBuilding(x, y) { const L = W.L; return x > L.bx * T && y > L.by * T && x < (L.bx + L.bw) * T && y < (L.by + L.bh) * T; }
 
 // ---------- evidencias ----------
@@ -314,8 +317,9 @@ function collectEvidence() {
   for (const n of W.npcs) if ((n.down || n.tied || n.dead) && !n.hidden && !n.carried) ev.push({ x: n.x, y: n.y, kind: n.tied ? 'tied' : 'body', ref: n });
   for (const b of W.bags) if (!b.flying || b.z < 4) ev.push({ x: b.x, y: b.y, kind: 'bag', ref: b });
   for (const d of W.drills) if (!d.done) ev.push({ x: d.x, y: d.y, kind: d.kind, ref: d });
+  if (W.brokenWins) for (const b of W.brokenWins) ev.push({ x: b.x, y: b.y, kind: 'glass', ref: b });
 }
-const ALERT_TXT = { player: 'Un guardia te ha visto', body: 'Un guardia encontró un cuerpo', tied: 'Un guardia encontró a un rehén atado', bag: 'Un guardia vio una bolsa de botín', drill: 'Un guardia descubrió el taladro', thermite: 'Un guardia vio la termita', gun: 'Un guardia oyó disparos', trespass: 'Un guardia te pilló donde no debías', report: 'Un empleado avisó a seguridad' };
+const ALERT_TXT = { glass: 'Un guardia vio una ventana rota', player: 'Un guardia te ha visto', body: 'Un guardia encontró un cuerpo', tied: 'Un guardia encontró a un rehén atado', bag: 'Un guardia vio una bolsa de botín', drill: 'Un guardia descubrió el taladro', thermite: 'Un guardia vio la termita', gun: 'Un guardia oyó disparos', trespass: 'Un guardia te pilló donde no debías', report: 'Un empleado avisó a seguridad' };
 
 // ---------- guardias ----------
 function guardAlert(n, x, y, kind) {
@@ -430,10 +434,19 @@ function combatAI(n, dt) {
   n.pathT += dt; n.fireT -= dt; n.percT -= dt;
   if (n.percT <= 0) { n.percT = 0.15; const vis = !p.downed && dist(n.x, n.y, p.x, p.y) < 650 && losClear(n.x, n.y, p.x, p.y); if (vis && !n.seesPlayer) n.reactT = 0.35 + rnd.range(0, 0.3); n.seesPlayer = vis; if (vis) n.lastSeen = { x: p.x, y: p.y }; }
   n.reactT -= dt;
+  if (n.hitT > 0) n.fireT = Math.max(n.fireT, 0.18); // se tambalea al recibir un impacto
   const d = dist(n.x, n.y, p.x, p.y);
+  if (n.flank) { // rodeando al jugador: avanza disparando si tiene tiro limpio
+    n.flank.t -= dt;
+    if (n.seesPlayer) { n.aimLock = true; n.ang += angDiff(n.ang, Math.atan2(p.y - n.y, p.x - n.x)) * Math.min(1, dt * 9); if (n.reactT <= 0 && n.fireT <= 0 && rnd.chance(0.5)) enemyFire(n); else if (n.fireT <= 0) n.fireT = 0.3; }
+    else n.aimLock = false;
+    if (followPath(n, dt, n.speed * 1.05) || n.flank.t <= 0) { n.flank = null; n.pathT = 0; }
+    return;
+  }
   if (n.seesPlayer) {
     n.aimLock = true; n.ang += angDiff(n.ang, Math.atan2(p.y - n.y, p.x - n.x)) * Math.min(1, dt * 9);
     if (n.reactT <= 0 && n.fireT <= 0) enemyFire(n);
+    if ((n.blockedShots || 0) >= 3 && (n.type === 'cop' || n.type === 'swat') && !n.flank) tryFlank(n);
     const pref = n.type === 'heavy' ? 90 : n.type === 'swat' ? 200 : 240;
     if (d > pref + 60) { if ((!n.path && n.pathT > 0.4) || n.pathT > 0.9) { setPath(n, p.x, p.y); n.pathT = 0; } followPath(n, dt, n.speed * 0.75); }
     else if (d < pref - 80) { const a = Math.atan2(n.y - p.y, n.x - p.x); moveEnt(n, Math.cos(a) * n.speed * 0.5 * dt, Math.sin(a) * n.speed * 0.5 * dt, true); n.moving = true; n.walk += dt * 6; }
@@ -456,15 +469,21 @@ function enemyFire(n) {
   const mx = n.x + Math.cos(base) * 18, my = n.y + Math.sin(base) * 18;
   n.flashT = 0.06; lightFlash(mx, my, 90, 0.06);
   Sound.at(n.type === 'heavy' ? 'shotgun' : 'enemyShot', n.x, n.y, 1100, 0.7);
+  // apuntan al centro del cuerpo: si estás agachado tras un mueble bajo, las balas dan en él
+  const sh = n.type === 'heavy' ? 46 : 43, th = p.crouch ? 21 : 40, dP = Math.max(20, dist(mx, my, p.x, p.y)), sl0 = (th - sh) / dP;
   for (let k = 0; k < n.pellets; k++) {
     const a = base + rnd.range(-1, 1) * spr;
-    const dx = Math.cos(a), dy = Math.sin(a);
-    const wd = castRay(mx, my, dx, dy, 900, bulletBlockAt);
+    const dx = Math.cos(a), dy = Math.sin(a), sl = sl0 + rnd.range(-1, 1) * spr * 0.3;
+    const r = shotRay(mx, my, sh, sl, dx, dy, 900);
     let t = rayCircle(mx, my, dx, dy, p.x, p.y, p.r);
     let blocked = false;
     for (const s of W.smokes) if (s.t > 1 && segDist(s.x, s.y, mx, my, p.x, p.y) < s.r * 0.8 && rnd.chance(0.7)) blocked = true;
-    if (t >= 0 && t < wd && !blocked) { hurtPlayer(n.dmg * W.diff.dmg, n); W.tracers.push({ x0: mx, y0: my, x1: mx + dx * t, y1: my + dy * t, t: 0.07, col: '255,200,120' }); }
-    else { const e = Math.min(wd, 900); W.tracers.push({ x0: mx, y0: my, x1: mx + dx * e, y1: my + dy * e, t: 0.07, col: '255,200,120' }); if (e < 900) sparks(mx + dx * e, my + dy * e, 3); }
+    const hh = sh + sl * t, top = p.crouch ? 38 : 70;
+    if (t >= 0 && t < r.t && !blocked && hh <= top && hh >= 0) { hurtPlayer(n.dmg * W.diff.dmg, n); W.tracers.push({ x0: mx, y0: my, x1: mx + dx * t, y1: my + dy * t, h0: sh, h1: hh, t: 0.07, col: '255,200,120' }); }
+    else {
+      W.tracers.push({ x0: mx, y0: my, x1: mx + dx * r.t, y1: my + dy * r.t, h0: sh, h1: r.h, t: 0.07, col: '255,200,120' }); bulletImpact(mx + dx * r.t, my + dy * r.t, r);
+      if (r.kind === 'prop' && t >= 0 && r.t < t && dist(mx + dx * r.t, my + dy * r.t, p.x, p.y) < 70) { n.blockedShots = (n.blockedShots || 0) + 1; if (dist(p.x, p.y, mx + dx * r.t, my + dy * r.t) < 50) { W.coverHits = (W.coverHits || 0) + 1; if (W.coverHits === 3) hint('cover', 'El mueble te cubre: agachado [C] tras mostradores y mesas, las balas no te alcanzan. Pero te rodearán.'); } }
+    }
   }
 }
 function hurtPlayer(dmg, src) {
@@ -475,6 +494,88 @@ function hurtPlayer(dmg, src) {
   W.shake = Math.max(W.shake, 4);
   if (src) W.hitDirs = (W.hitDirs || []).concat([{ a: Math.atan2(src.y - p.y, src.x - p.x), t: 1 }]).slice(-6);
   if (p.hp <= 0) { p.hp = 0; p.downed = true; p.carry && dropBody(); endHeist(false, 'Te han abatido. La policía te detiene.'); }
+}
+
+// ---------- flanqueo y granadas cegadoras ----------
+function tryFlank(n) {
+  const p = W.player, base = Math.atan2(n.y - p.y, n.x - p.x), th = p.crouch ? 21 : 40;
+  for (const off of [1.1, -1.1, 1.7, -1.7, 0.6, -0.6]) for (const R of [170, 130, 220]) {
+    const a = base + off, cx = p.x + Math.cos(a) * R, cy = p.y + Math.sin(a) * R;
+    const [tx, ty] = tileOf(cx, cy); if (!walkableFor(tx, ty, n)) continue;
+    if (!losClear(cx, cy, p.x, p.y, false)) continue;
+    const d = dist(cx, cy, p.x, p.y), r = shotRay(cx, cy, 43, (th - 43) / d, (p.x - cx) / d, (p.y - cy) / d, d, true);
+    if (r.t < d - p.r - 2) continue;
+    if (setPath(n, cx, cy) && n.path.length < 32) {
+      n.flank = { t: 5.5, x: cx, y: cy }; n.blockedShots = 0;
+      say(n, rnd.pick(['¡Te rodeo!', '¡Flanqueando!', '¡Cubridme, voy por el lado!', '¡Está tras el mueble!']), 1.4);
+      if (!W.flankHint) { W.flankHint = true; hint('flank', 'La policía te está rodeando: cambia de cobertura o tendrás que salir a la vista.'); }
+      return true;
+    }
+  }
+  n.blockedShots = 0; return false;
+}
+function throwFlash(n, tx, ty) {
+  const d = Math.min(380, dist(n.x, n.y, tx, ty)), a = Math.atan2(ty - n.y, tx - n.x);
+  const hit = castRay(n.x, n.y, Math.cos(a), Math.sin(a), d, solidAtFlying);
+  const L = Math.max(30, hit - 14), fly = 0.65 + L / 900;
+  W.grenades.push({ x: n.x + Math.cos(a) * 14, y: n.y + Math.sin(a) * 14, z: 48, vx: Math.cos(a) * L / fly, vy: Math.sin(a) * L / fly, vz: 0.5 * 600 * fly - 48 / fly, fuse: 1.6, spin: 0 });
+  say(n, rnd.pick(['¡Granada cegadora!', '¡Flash fuera!', '¡Cegadora!']), 1.4);
+  Sound.at('click', n.x, n.y, 600, 0.6);
+}
+function solidAtFlying(tx, ty) {
+  const L = W.L; if (!L.inB(tx, ty)) return true; const i = L.idx(tx, ty), t = L.tile[i];
+  if (t === TL.WALL || t === TL.HEDGE || (t === TL.WIN && !L.winBroken[i])) return true;
+  if (t === TL.DOOR) { const d = L.doors[L.doorAt[i]]; return !(d.open || d.type === 'arch'); }
+  const pi = L.prop[i]; return pi >= 0 && L.props[pi].tall;
+}
+function updateGrenades(dt) {
+  const p = W.player;
+  if (W.blindT > 0) W.blindT = Math.max(0, W.blindT - dt);
+  // decide lanzar
+  if (W.police.phase === 'assault' && !W.ended) {
+    W.flashCD -= dt;
+    const seen = W.npcs.some(n => !n.dead && !n.down && n.seesPlayer);
+    W.unseenT = seen ? 0 : (W.unseenT || 0) + dt;
+    // atrincherarse en un sitio también les invita a usar la cegadora
+    if (!W.campAt || dist(W.campAt.x, W.campAt.y, p.x, p.y) > 90) { W.campAt = { x: p.x, y: p.y }; W.campT = 0; } else W.campT += dt;
+    if (W.flashCD <= 0) {
+      const cands = W.npcs.filter(n => n.type === 'swat' && !n.dead && !n.down && !n.tied && n.state === 'combat' && dist(n.x, n.y, p.x, p.y) < 400 && dist(n.x, n.y, p.x, p.y) > 110 && (n.blockedShots >= 2 || W.campT > 9 || (W.unseenT > 3 && n.lastSeen)));
+      if (cands.length) {
+        const n = rnd.pick(cands), tgt = n.seesPlayer || !n.lastSeen ? p : n.lastSeen;
+        throwFlash(n, tgt.x + rnd.range(-30, 30), tgt.y + rnd.range(-30, 30));
+        W.flashCD = rnd.range(16, 26) / Math.min(1.6, 0.8 + W.police.wave * 0.2);
+      } else W.flashCD = 1.5;
+    }
+  }
+  for (const g of W.grenades) {
+    g.fuse -= dt; g.spin += dt * 12;
+    if (g.z > 0 || g.vz > 0) { g.vz -= 600 * dt; g.z += g.vz * dt; if (g.z <= 0) { g.z = 0; g.vz = Math.abs(g.vz) > 80 ? -g.vz * 0.3 : 0; g.vx *= 0.6; g.vy *= 0.6; Sound.at('click', g.x, g.y, 500, 0.4); } }
+    else { const f = Math.exp(-4 * dt); g.vx *= f; g.vy *= f; }
+    const nx = g.x + g.vx * dt, ny = g.y + g.vy * dt;
+    if (solidAtFlying(Math.floor(nx / T), Math.floor(g.y / T))) g.vx *= -0.4; else g.x = nx;
+    if (solidAtFlying(Math.floor(g.x / T), Math.floor(ny / T))) g.vy *= -0.4; else g.y = ny;
+    if (g.fuse <= 0) flashBoom(g);
+  }
+  W.grenades = W.grenades.filter(g => g.fuse > 0);
+}
+function flashBoom(g) {
+  const p = W.player;
+  Sound.at('flashbang', g.x, g.y, 1400, 1);
+  lightFlash(g.x, g.y, 420, 0.35, '#ffffff');
+  for (let k = 0; k < 14; k++) part(g.x, g.y, { vx: rnd.range(-160, 160), vy: rnd.range(-160, 160), life: rnd.range(0.2, 0.5), size: rnd.range(2, 4), col: '#fff6d8', type: 'spark', h: 10 });
+  for (let k = 0; k < 5; k++) part(g.x, g.y, { vx: rnd.range(-30, 30), vy: rnd.range(-30, 30), life: 2.2, size: rnd.range(20, 34), col: 'rgba(220,222,228,0.35)', type: 'smoke', drag: 0.5, h: 14 });
+  makeNoise(g.x, g.y, 500, 'shot');
+  const d = dist(g.x, g.y, p.x, p.y);
+  if (d < 300 && losClear(p.x, p.y, g.x, g.y, false) && !p.downed) {
+    const facing = Math.cos(angDiff(p.ang, Math.atan2(g.y - p.y, g.x - p.x)));
+    const k = clamp(1 - d / 300, 0, 1) * 0.6 + 0.4, look = facing > 0.2 ? 1 : 0.45;
+    W.blindT = Math.max(W.blindT, 3.4 * k * look); W.blindMax = W.blindT;
+    W.shake = Math.max(W.shake, 8 * k);
+    haptic(60);
+    if (!W.hintsShown.flash) hint('flash', '¡Granada cegadora! Date la vuelta cuando oigas el «clic» metálico: mirando hacia otro lado te ciega mucho menos.');
+  }
+  // también aturde a guardias y civiles cercanos
+  for (const n of W.npcs) if (!n.dead && !n.down && n.type !== 'swat' && n.type !== 'heavy' && dist(n.x, n.y, g.x, g.y) < 160 && losClear(n.x, n.y, g.x, g.y, false)) { n.fireT = Math.max(n.fireT || 0, 1.5); n.reactT = Math.max(n.reactT || 0, 1.2); }
 }
 
 // ---------- civiles ----------
@@ -583,6 +684,72 @@ function npcDown(n, how) {
   if (n.type === 'guard' && stealth) hint('pager', 'Al neutralizar a un guardia en sigilo suena su buscapersonas: mantén [E] sobre él para responder. Luego escóndelo.');
 }
 
+// ---------- balística con altura ----------
+// los muros y muebles altos paran las balas; los bajos (mostradores, mesas...) solo si la bala pasa por debajo de su altura
+const PROP_HT = { shelf: 56, register: 34, counter: 34, case: 30, bench: 14, slot: 54, desk: 28, table: 28, sofa: 22, cabinet: 58, locker: 66, server: 76, monitors: 32, fridge: 62, vending: 66, crate: 30, artcrate: 46, pedestal: 34, dumpster: 36, safe: 44, car: 34, worktable: 28, bush: 26, pile: 24, cashpile: 24, goldpile: 24, jewelpile: 24, chippile: 24, tree: 0, plant: 20, painting: 0, depbox: 0, fuse: 0, search: 0, special: 0 };
+function propHeight(p) { return p.tall ? 999 : (PROP_HT[p.kind] ?? 26); }
+const WIN_LO = 28, WIN_HI = 70, CEIL_H = 88, DOOR_H = 66;
+function breakWindow(tx, ty, quiet) {
+  const L = W.L, i = L.idx(tx, ty); if (L.tile[i] !== TL.WIN || L.winBroken[i]) return false;
+  L.winBroken[i] = quiet ? 2 : 1; W.winVer++; (W.brokenWins = W.brokenWins || []).push({ x: (tx + 0.5) * T, y: (ty + 0.5) * T, tx, ty });
+  const x = (tx + 0.5) * T, y = (ty + 0.5) * T;
+  if (!quiet) {
+    Sound.at('glass', x, y, 800, 1); makeNoise(x, y, 340, 'glass');
+    for (let k = 0; k < 16; k++) part(x + rnd.range(-12, 12), y + rnd.range(-12, 12), { vx: rnd.range(-110, 110), vy: rnd.range(-110, 110), life: 0.8, size: 2.5, col: '#cfeaff', type: 'spark', drag: 3, h: rnd.range(30, 66) });
+  } else Sound.at('click', x, y, 300, 0.6);
+  return true;
+}
+function brokenWindowAt(tx, ty) { const L = W.L; return L.inB(tx, ty) && L.tile[L.idx(tx, ty)] === TL.WIN && L.winBroken[L.idx(tx, ty)] > 0; }
+// devuelve { t, kind, nx, ny, h }: distancia al impacto, qué se golpeó y la normal de la superficie
+function shotRay(ox, oy, h0, slope, dx, dy, maxD, dry) {
+  const L = W.L;
+  const tFloor = slope < -1e-4 ? -h0 / slope : Infinity, tCeil = slope > 1e-4 && inBuilding(ox, oy) ? (CEIL_H - h0) / slope : Infinity;
+  const end = Math.min(maxD, tFloor, tCeil), endKind = end === tFloor ? 'floor' : end === tCeil ? 'ceil' : 'max';
+  let tx = Math.floor(ox / T), ty = Math.floor(oy / T);
+  const stepX = dx > 0 ? 1 : -1, stepY = dy > 0 ? 1 : -1;
+  const tdx = dx !== 0 ? Math.abs(T / dx) : Infinity, tdy = dy !== 0 ? Math.abs(T / dy) : Infinity;
+  let tmx = dx !== 0 ? ((dx > 0 ? (tx + 1) * T - ox : ox - tx * T) / Math.abs(dx)) : Infinity;
+  let tmy = dy !== 0 ? ((dy > 0 ? (ty + 1) * T - oy : oy - ty * T) / Math.abs(dy)) : Infinity;
+  const res = (t, kind, nx, ny) => ({ t, kind, nx, ny, h: h0 + slope * t, tx, ty });
+  for (let guard = 0; guard < 260; guard++) {
+    let t, nx = 0, ny = 0;
+    if (tmx < tmy) { t = tmx; tmx += tdx; tx += stepX; nx = -stepX; } else { t = tmy; tmy += tdy; ty += stepY; ny = -stepY; }
+    if (t >= end) return res(end, endKind, 0, 0);
+    if (!L.inB(tx, ty)) return res(t, 'wall', nx, ny);
+    const i = L.idx(tx, ty), tl = L.tile[i], h = h0 + slope * t, tOut = Math.min(tmx, tmy, end), hOut = h0 + slope * tOut;
+    if (tl === TL.WALL || tl === TL.HEDGE) return res(t, 'wall', nx, ny);
+    if (tl === TL.WIN) {
+      if (h < WIN_LO || h > WIN_HI) return res(t, 'wall', nx, ny);
+      if (!L.winBroken[i]) { if (dry) return res(t, 'win', nx, ny); breakWindow(tx, ty); } // la bala atraviesa el cristal y lo rompe
+      continue;
+    }
+    if (tl === TL.DOOR) { const d = L.doors[L.doorAt[i]]; if (h > DOOR_H || !(d.open || d.type === 'arch')) return res(t, h > DOOR_H ? 'wall' : 'door', nx, ny); continue; }
+    const pi = L.prop[i];
+    if (pi >= 0) {
+      const ph = propHeight(L.props[pi]);
+      if (h < ph) return res(t, 'prop', nx, ny);
+      if (hOut < ph) { const th = clamp((ph - h0) / slope, t, tOut); const r = res(th, 'prop', 0, 0); r.top = true; return r; }
+    }
+  }
+  return res(end, endKind, 0, 0);
+}
+function bulletImpact(x, y, r) {
+  // agujero de bala y chispas a la altura del impacto (en 1.ª persona se ven en la pared)
+  if (r.kind === 'max') return;
+  const top = r.kind === 'floor' || r.top, ceil = r.kind === 'ceil';
+  W.impacts.push({ x, y, h: top ? (r.kind === 'floor' ? 0.4 : r.h + 0.4) : ceil ? CEIL_H - 0.4 : r.h, nx: r.nx, ny: r.ny, up: top ? 1 : ceil ? -1 : 0, t: 40 });
+  if (W.impacts.length > 70) W.impacts.shift();
+  for (let k = 0; k < 4; k++) { const a = rnd.range(0, TAU), s = rnd.range(60, 180); part(x, y, { vx: Math.cos(a) * s + r.nx * 80, vy: Math.sin(a) * s + r.ny * 80, life: rnd.range(0.15, 0.35), size: 2, col: '#ffd27a', type: 'spark', drag: 4, h: r.h }); }
+  part(x, y, { life: 0.5, size: 5, col: 'rgba(180,180,180,0.4)', type: 'smoke', drag: 1, h: r.h });
+}
+// zona del cuerpo que alcanza una bala a esa altura (la cabeza es más estrecha)
+function hitZone(n, hh, ox, oy, dx, dy) {
+  const S = n.type === 'heavy' ? 1.12 : 1;
+  if (hh > 71 * S || hh < 0) return null;
+  if (hh >= 54 * S) return rayCircle(ox, oy, dx, dy, n.x, n.y, 7.5) >= 0 ? 'head' : null;
+  return hh < 25 * S ? 'legs' : 'body';
+}
+
 // ---------- proyectiles de jugador ----------
 function playerFire() {
   const p = W.player, w = p.weapon;
@@ -597,24 +764,47 @@ function playerFire() {
   Sound.play(quiet ? 'silenced' : w.sfx, 0.9);
   W.shake = Math.max(W.shake, quiet ? 1 : w.shake);
   if (!quiet) lightFlash(mx, my, 140, 0.07);
+  // altura del disparo: en primera persona sale de los ojos y sigue la inclinación de la mira;
+  // en la vista cenital va recto a la altura del pecho (por encima de los mostradores)
+  const FPV = typeof fpOn === 'function' && fpOn();
+  const h0 = FPV ? FP.st.eye - 3 : 46;
+  let slope = FPV ? Math.tan(FP.st.pitch) : 0;
+  if (FPV && Input.touchMode && W.aimLock) { const t = W.aimLock, d = Math.max(30, dist(p.x, p.y, t.x, t.y)); slope = ((t.type ? 42 * (t.type === 'heavy' ? 1.12 : 1) : CEIL_H - 14) - h0) / d; }
+  const hs = h0 + slope * 22;
   for (let k = 0; k < w.pellets; k++) {
     const a = a0 + rnd.range(-1, 1) * spr; const dx = Math.cos(a), dy = Math.sin(a);
-    const wd = castRay(mx, my, dx, dy, 1000, bulletBlockAt);
-    let best = null, bt = wd;
-    for (const n of W.npcs) { if (n.dead || n.gone || n.carried || n.hidden || n.down || n.tied || (n.type === 'civ' && n.state === 'cower')) continue; const t = rayCircle(mx, my, dx, dy, n.x, n.y, n.r + 1); if (t >= 0 && t < bt) { bt = t; best = n; } }
+    const sl = slope + (FPV ? rnd.range(-1, 1) * spr * 0.5 : 0);
+    const r = shotRay(mx, my, hs, sl, dx, dy, 1000);
+    let best = null, bt = r.t, zone = 'body';
+    for (const n of W.npcs) {
+      if (n.dead || n.gone || n.carried || n.hidden || n.down || n.tied || (n.type === 'civ' && n.state === 'cower')) continue;
+      const t = rayCircle(mx, my, dx, dy, n.x, n.y, n.r + 1); if (t < 0 || t >= bt) continue;
+      const z = FPV ? hitZone(n, hs + sl * t, mx, my, dx, dy) : 'body'; if (!z) continue;
+      bt = t; best = n; zone = z;
+    }
     let camHit = null;
-    for (const c of W.cams) { if (c.dead) continue; const t = rayCircle(mx, my, dx, dy, c.x, c.y, 8); if (t >= 0 && t < bt) { bt = t; camHit = c; best = null; } }
-    W.tracers.push({ x0: mx, y0: my, x1: mx + dx * bt, y1: my + dy * bt, t: 0.06, col: '255,240,190' });
+    for (const c of W.cams) { if (c.dead) continue; const t = rayCircle(mx, my, dx, dy, c.x, c.y, 8); if (t >= 0 && t < bt) { const hh = hs + sl * t; if (FPV && (hh < CEIL_H - 26 || hh > CEIL_H - 2)) continue; bt = t; camHit = c; best = null; } }
+    W.tracers.push({ x0: mx, y0: my, x1: mx + dx * bt, y1: my + dy * bt, h0: hs, h1: hs + sl * bt, t: 0.06, col: '255,240,190' });
     if (best) {
       const sneak = !W.alarm && best.state !== 'combat';
-      let dmg = w.dmg * (sneak ? 3 : 1) * lerp(1, 0.6, clamp(bt / 900, 0, 1));
-      best.hp -= dmg; best.hitT = 0.12;
-      sparks(best.x - dx * 6, best.y - dy * 6, 5, '#fff2c0', 150);
+      const helmet = best.type === 'swat' || best.type === 'heavy';
+      const zm = zone === 'head' ? (helmet ? 1.6 : 2.6) : zone === 'legs' ? 0.7 : 1;
+      let dmg = w.dmg * zm * (sneak ? 3 : 1) * lerp(1, 0.6, clamp(bt / 900, 0, 1));
+      best.hp -= dmg; best.hitT = zone === 'head' ? 0.3 : 0.14;
+      sparks(best.x - dx * 6, best.y - dy * 6, 5, zone === 'head' && helmet ? '#fff2c0' : '#c0303a', 150);
+      W.particles.slice(-5).forEach(q => q.h = hs + sl * bt);
+      // empuje: el impacto desplaza (y si cae, el cuerpo sale despedido en la dirección del disparo)
+      const kb = Math.min(60, dmg * 1.2) * (best.type === 'heavy' ? 0.4 : 1);
+      best.kvx = (best.kvx || 0) + dx * kb; best.kvy = (best.kvy || 0) + dy * kb;
       if (best.type !== 'civ' && !best.down && best.state !== 'combat' && W.alarm) { best.state = 'combat'; best.lastSeen = { x: p.x, y: p.y }; }
-      if (best.hp <= 0) { npcDown(best, 'shot'); W.hitmark = { t: 0.25, kill: true }; Sound.play('takedown', 0.4); }
-      else { W.hitmark = { t: 0.15 }; if (!W.alarm && best.type === 'guard') guardAlert(best, p.x, p.y, 'player'); if (best.type === 'civ') civPanic(best, p.x, p.y); }
+      if (best.hp <= 0) {
+        npcDown(best, 'shot'); best.ang = Math.atan2(dy, dx); const fk = Math.min(220, 80 + dmg * 2.2); best.kvx = dx * fk; best.kvy = dy * fk;
+        W.hitmark = { t: 0.25, kill: true, head: zone === 'head' }; Sound.play('takedown', 0.4); if (zone === 'head') floatText(best.x, best.y - 30, '¡En la cabeza!', '#f2c14e');
+      }
+      else { W.hitmark = { t: 0.15, head: zone === 'head' }; if (!W.alarm && best.type === 'guard') guardAlert(best, p.x, p.y, 'player'); if (best.type === 'civ') civPanic(best, p.x, p.y); }
     } else if (camHit) { camHit.dead = true; sparks(camHit.x, camHit.y, 12, '#9fe6ff', 200); Sound.at('glass', camHit.x, camHit.y, 600, 0.5); makeNoise(camHit.x, camHit.y, 160, 'glass'); W.hitmark = { t: 0.15 }; }
-    else if (bt < 1000) { sparks(mx + dx * bt, my + dy * bt, 4); part(mx + dx * bt, my + dy * bt, { life: 0.5, size: 5, col: 'rgba(180,180,180,0.4)', type: 'smoke', drag: 1 }); }
+    else bulletImpact(mx + dx * bt, my + dy * bt, r);
+    if (!best && !camHit && r.kind === 'prop' && FPV && p.crouch && bt < 40) hint('coverShoot', 'Agachado tras un mueble, tus balas dan en él: levántate [C] para disparar por encima.');
   }
   // casquillo
   part(p.x + Math.cos(a0 + 1.6) * 8, p.y + Math.sin(a0 + 1.6) * 8, { vx: Math.cos(a0 + 1.6) * 120 + rnd.range(-30, 30), vy: Math.sin(a0 + 1.6) * 120, life: 0.6, size: 2, col: '#d9b45a', type: 'shell', drag: 5, vr: 20 });
@@ -664,7 +854,7 @@ function secureBag(b) {
 
 // ---------- cuerpos ----------
 function pickBody(n) { const p = W.player; p.carry = n; n.carried = true; Sound.play('thud', 0.5); hint('body', 'Llévalo a una taquilla o un contenedor (la guía te marca el más cercano) y pulsa [E]. Con [G] lo sueltas.'); }
-function dropBody() { const p = W.player, n = p.carry; if (!n) return; p.carry = null; n.carried = false; n.x = p.x + Math.cos(p.ang) * 16; n.y = p.y + Math.sin(p.ang) * 16; collideCircle(n, true); n.ang = p.ang; Sound.play('thud', 0.5); }
+function dropBody() { const p = W.player, n = p.carry; if (!n) return; p.carry = null; n.carried = false; n.kvx = n.kvy = 0; n.x = p.x + Math.cos(p.ang) * 16; n.y = p.y + Math.sin(p.ang) * 16; collideCircle(n, true); n.ang = p.ang; Sound.play('thud', 0.5); }
 
 // ---------- equipamiento ----------
 function useHacker() { const p = W.player; if (p.hackerUses <= 0) return; p.hackerUses--; W.camsLoopT = 20; msg('Hacker: cámaras en bucle durante 20 s', '#3be1ff'); Sound.play('beep'); }

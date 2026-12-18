@@ -534,6 +534,30 @@ function genLevel(contract) {
     return { x: T * 3, y: T * 3 };
   }
 
+  // --- conductos de ventilación: atajos para gatear en silencio entre dos salas (sobre todo de una pública a una restringida) ---
+  L.vents = [];
+  {
+    const cands = [];
+    for (let y = by + 1; y < by + bh - 1; y++) for (let x = bx + 1; x < bx + bw - 1; x++) {
+      const i = idx(x, y); if (L.tile[i] !== TL.WALL || L.wallStyle[i] === 2) continue;
+      let a, b, axis;
+      if (isFree(x - 1, y) && isFree(x + 1, y) && L.tile[idx(x, y - 1)] === TL.WALL && L.tile[idx(x, y + 1)] === TL.WALL) { a = [x - 1, y]; b = [x + 1, y]; axis = 'v'; }
+      else if (isFree(x, y - 1) && isFree(x, y + 1) && L.tile[idx(x - 1, y)] === TL.WALL && L.tile[idx(x + 1, y)] === TL.WALL) { a = [x, y - 1]; b = [x, y + 1]; axis = 'h'; }
+      else continue;
+      const ra = L.room[idx(a[0], a[1])], rb = L.room[idx(b[0], b[1])]; if (ra < 0 || rb < 0 || ra === rb) continue;
+      const A = L.rooms[ra], B = L.rooms[rb]; if (A.role === 'boveda' || B.role === 'boveda') continue;
+      if (keep[idx(a[0], a[1])] || keep[idx(b[0], b[1])]) continue;
+      cands.push({ x, y, a, b, axis, rooms: [ra, rb], score: (A.pub !== B.pub ? 3 : 0) + (A.role === 'seguridad' || B.role === 'seguridad' ? 1.5 : 0) + R() * 1.5 });
+    }
+    cands.sort((p, q) => q.score - p.score);
+    const nv = Math.min(cands.length, 1 + (L.rooms.length > 7 ? 1 : 0) + (R.chance(0.4) ? 1 : 0));
+    for (const c of cands) {
+      if (L.vents.length >= nv) break;
+      if (L.vents.some(v => Math.abs(v.tx - c.x) + Math.abs(v.ty - c.y) < 6 || (v.rooms.includes(c.rooms[0]) && v.rooms.includes(c.rooms[1])))) continue;
+      L.vents.push({ tx: c.x, ty: c.y, axis: c.axis, rooms: c.rooms, x: (c.x + 0.5) * T, y: (c.y + 0.5) * T, a: { x: (c.a[0] + 0.5) * T, y: (c.a[1] + 0.5) * T }, b: { x: (c.b[0] + 0.5) * T, y: (c.b[1] + 0.5) * T } });
+      keep[idx(c.a[0], c.a[1])] = keep[idx(c.b[0], c.b[1])] = 1;
+    }
+  }
   // --- guardias ---
   let ng = R.int(tg.guards[0], tg.guards[1]) + diff.guards + (has('refuerzos') ? 2 : 0) - (contract.assets?.includes('topo') ? 1 : 0);
   ng = Math.max(1, ng);

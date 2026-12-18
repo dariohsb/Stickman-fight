@@ -694,7 +694,10 @@ function buildMinimap(L, seen, reveal) {
     else if (L.room[i] >= 0) col = L.rooms[L.room[i]].role === 'boveda' ? '#3c4a64' : L.restricted[i] ? '#2a3140' : '#24384a';
     else if (L.floor[i] === FL.ASPHALT) col = '#1b1d22'; else col = '#1d2a22';
     if (L.prop[i] >= 0 && t !== TL.WALL) col = '#4a5262';
+    if (t === TL.WIN && L.winBroken && L.winBroken[i]) col = '#ff8c5a';
     x.fillStyle = col; x.fillRect(X * s, y * s, s, s);
   }
+  // conductos de ventilación vistos
+  for (const v of L.vents || []) { const ia = L.idx(Math.floor(v.a.x / T), Math.floor(v.a.y / T)), ib = L.idx(Math.floor(v.b.x / T), Math.floor(v.b.y / T)); if (reveal || seen[ia] || seen[ib]) { x.fillStyle = '#3be1ff'; x.fillRect(v.tx * s, v.ty * s, s, s); } }
   return c;
 }

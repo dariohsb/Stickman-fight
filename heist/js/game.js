@@ -108,7 +108,16 @@ function updatePlayer(dt) {
   collideCircle(p, false);
   const moved = Math.hypot(p.x - ox, p.y - oy);
   p.moving = moved > 0.3; p.walk += moved * 0.16;
-  if (p.moving) { p.stepT -= moved / (p.sprint ? 52 : 40); if (p.stepT <= 0) { p.stepT = 1; Sound.play('step', p.crouch ? 0.12 : p.sprint ? 0.55 : 0.28); if (p.masked && !p.crouch) makeNoise(p.x, p.y, p.sprint ? 150 : 32, 'step'); } }
+  if (p.moving) { p.stepT -= moved / (p.sprint ? 52 : 40); if (p.stepT <= 0) { p.stepT = 1; const fn = floorNoise(p.x, p.y); Sound.play('step', (p.crouch ? 0.12 : p.sprint ? 0.55 : 0.28) * fn); if (p.masked && !p.crouch) makeNoise(p.x, p.y, (p.sprint ? 150 : 32) * fn, 'step'); if (p.sprint && p.masked && fn > 1.1) hint('floor', 'El mármol y las baldosas hacen mucho ruido al correr. La moqueta y el césped apenas suenan.'); } }
+  // puertas normales: se abren al empujarlas (sin necesidad de pulsar nada)
+  if (ml > 0.3 && !W.inter) {
+    const ax = p.x + mx / ml * (p.r + 8), ay = p.y + my / ml * (p.r + 8), dd = doorOf(...tileOf(ax, ay));
+    if (dd && !dd.open && dd.type === 'normal') { p.pushT = (p.pushT || 0) + dt; if (p.pushT > 0.22) { openDoor(dd, p); p.pushT = 0; } } else p.pushT = 0;
+  }
+  // pistas de rutas alternativas
+  if (!W.alarm && W.t > 4) {
+    for (const v of W.L.vents || []) if (!W.hintsShown.vent && (dist(p.x, p.y, v.a.x, v.a.y) < 120 || dist(p.x, p.y, v.b.x, v.b.y) < 120)) hint('vent', 'Una rejilla de ventilación: mantén [E] junto a ella para gatear en silencio hasta la sala de al lado.');
+  }
   // disparo
   const wantFire = Input.touchMode ? Input.touchAim.fire : (p.weapon.auto ? Input.mdown : Input.mclick);
   if (W.sniperMode) { if (Input.mclick) { if (FPV) { const n = FP.pickScreen(innerWidth / 2, innerHeight / 2, n => n.type !== 'civ' && n.vis, 90); sniperShot(n ? { x: n.x, y: n.y } : mw); } else sniperShot(tapW); } if (Input.hit('Escape') || Input.mrclick) W.sniperMode = false; }
@@ -274,6 +283,37 @@ function gatherActions() {
     else if (dr.type === 'keycard') { if (p.keycard) add({ ...base, id: 'dk' + dr.id, key: 'KeyE', label: 'Pasar la tarjeta', time: 0.5, fn: () => { dr.type = 'normal'; openDoor(dr, p); Sound.play('beep'); } }); else add({ ...base, id: 'dk0', key: 'KeyE', label: 'Necesitas una tarjeta de acceso', blocked: 'Busca la tarjeta en despachos o en el gerente' }); }
     else add({ ...base, id: 'do' + dr.id, key: 'KeyE', label: 'Abrir la puerta', time: 0, fn: () => openDoor(dr, p) });
   }
+  // conductos de ventilación: gatear en silencio a la sala de al lado
+  for (const v of L.vents || []) for (const [A, B] of [[v.a, v.b], [v.b, v.a]]) {
+    const d = dist(A.x, A.y, p.x, p.y); if (d > 34) continue;
+    const base = { id: 'vent' + v.tx + '_' + v.ty, key: 'KeyE', d: d - 4, x: (A.x + v.x) / 2, y: (A.y + v.y) / 2 };
+    if (p.carry) add({ ...base, label: 'Conducto de ventilación', blocked: 'No cabes cargando con alguien' });
+    else if (p.bag) add({ ...base, label: 'Conducto de ventilación', blocked: 'Con la bolsa no cabes: lánzala [G] o déjala' });
+    else add({ ...base, label: 'Gatear por el conducto', time: 1.4, fn: () => { p.x = B.x; p.y = B.y; p.vx = p.vy = 0; p.crouch = true; p.ang = Math.atan2(B.y - v.y, B.x - v.x); Sound.play('vent', 0.8); computeVisibility && computeVisibility(); } });
+  }
+  // ventanas: romper (ruido), cortar el cristal (silencio, con cortavidrios) y saltar por las rotas
+  {
+    const [ptx, pty] = tileOf(p.x, p.y);
+    for (let yy = pty - 1; yy <= pty + 1; yy++) for (let xx = ptx - 1; xx <= ptx + 1; xx++) {
+      if (!L.inB(xx, yy) || L.tile[L.idx(xx, yy)] !== TL.WIN) continue;
+      const wx = (xx + 0.5) * T, wy = (yy + 0.5) * T, d = rectDist(p.x, p.y, xx * T, yy * T, xx * T + T, yy * T + T); if (d > 22) continue;
+      const base = { key: 'KeyE', d: d + 3, x: wx, y: wy }, i = L.idx(xx, yy);
+      if (!L.winBroken[i]) {
+        if (p.cutter) add({ ...base, id: 'wc' + i, label: 'Cortar el cristal (en silencio)', time: 2.2, needMask: true, fn: () => breakWindow(xx, yy, true) });
+        else add({ ...base, id: 'wb' + i, label: 'Romper la ventana (hace ruido)', time: 0.5, needMask: true, fn: () => { breakWindow(xx, yy); W.shake = Math.max(W.shake, 3); } });
+        continue;
+      }
+      // lado contrario de la ventana
+      const wl = (x, y) => { if (!L.inB(x, y)) return false; const t = L.tile[L.idx(x, y)]; return t === TL.WALL || t === TL.WIN || t === TL.DOOR; }, horiz = wl(xx - 1, yy) || wl(xx + 1, yy);
+      const tx2 = horiz ? xx : (p.x < wx ? xx + 1 : xx - 1), ty2 = horiz ? (p.y < wy ? yy + 1 : yy - 1) : yy;
+      if (!L.inB(tx2, ty2) || solidAt(tx2, ty2)) { add({ ...base, id: 'wj' + i, label: 'Saltar por la ventana', blocked: 'Hay algo bloqueando el otro lado' }); continue; }
+      if (p.carry) { add({ ...base, id: 'wj' + i, label: 'Saltar por la ventana', blocked: 'No puedes saltar cargando con alguien' }); continue; }
+      add({ ...base, id: 'wj' + i, label: p.bag ? 'Saltar por la ventana con la bolsa' : 'Saltar por la ventana', time: p.bag ? 1.1 : 0.6, fn: () => {
+        p.x = (tx2 + 0.5) * T; p.y = (ty2 + 0.5) * T; p.vx = p.vy = 0; p.ang = Math.atan2(p.y - wy, p.x - wx);
+        if (L.winBroken[i] === 1) { Sound.at('glass', wx, wy, 400, 0.35); makeNoise(wx, wy, 110, 'step'); } else Sound.play('thud', 0.3);
+      } });
+    }
+  }
   // furgoneta
   const vz = L.vanZone;
   if (p.x > vz.x0 && p.x < vz.x1 && p.y > vz.y0 && p.y < vz.y1) {
@@ -438,6 +478,8 @@ function updateNPCs(dt) {
   for (const n of W.npcs) {
     if (n.gone || n.carried) continue;
     n.speechT -= dt; n.markT -= dt; n.flashT -= dt; n.hitT -= dt;
+    // empuje de los impactos (los cuerpos resbalan por el suelo hasta chocar con paredes y muebles)
+    if (n.kvx || n.kvy) { moveEnt(n, n.kvx * dt, n.kvy * dt, true); const f = Math.exp(-(n.down ? 6 : 12) * dt); n.kvx *= f; n.kvy *= f; if (Math.abs(n.kvx) + Math.abs(n.kvy) < 4) n.kvx = n.kvy = 0; }
     if (n.down || n.tied || n.dead) continue;
     if (n.type === 'civ') updateCiv(n, dt); else updateGuard(n, dt);
   }
@@ -559,6 +601,7 @@ function render() {
   if (W.police.phase === 'assault' || W.police.phase === 'break') for (const s of L.policeSpawns.slice(0, 2)) drawPoliceCar(ctx, s.x + (s.x < L.W * T / 2 ? 30 : -30), s.y - 20, t);
   // objetos
   for (const it of L.inter) if (inView(it.x, it.y)) drawInter(ctx, it, t);
+  for (const g of W.grenades) { const bl = g.fuse < 0.5 && Math.floor(g.fuse * 16) % 2 === 0; ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(g.x, g.y + 2, 5, 3, 0, 0, TAU); ctx.fill(); ctx.save(); ctx.translate(g.x, g.y - g.z * 0.35); ctx.rotate(g.spin); ctx.fillStyle = '#2f3a44'; rr(ctx, -5, -3, 10, 6, 2); ctx.fill(); ctx.fillStyle = bl ? '#fff' : '#9aa6b2'; ctx.fillRect(-2, -4, 4, 2); ctx.restore(); }
   for (const k of W.pickups) { ctx.fillStyle = '#3d4a2f'; rr(ctx, k.x - 7, k.y - 5, 14, 10, 2); ctx.fill(); ctx.fillStyle = '#f2c14e'; ctx.fillRect(k.x - 4, k.y - 2, 8, 2); }
   for (const c of W.coins) { const f = c.t / c.dur; const x = lerp(c.ox, c.tx, f), y = lerp(c.oy, c.ty, f) - Math.sin(f * Math.PI) * 40; ctx.fillStyle = '#f2c14e'; ctx.beginPath(); ctx.arc(x, y, 3, 0, TAU); ctx.fill(); }
   for (const d of W.drills) drawDrill(ctx, d, t);
@@ -589,6 +632,9 @@ function render() {
   const wy0 = Math.max(0, y0), wy1 = Math.min(L.H * T + WH, y1 + WH);
   if (x1 > x0) ctx.drawImage(W.st.walls, x0, wy0, x1 - x0, wy1 - wy0, x0, wy0 - WH, x1 - x0, wy1 - wy0);
   for (const d of L.doors) if (inView(d.x, d.y)) drawDoor(ctx, d, L, p.keycard);
+  // ventanas rotas y rejillas de ventilación
+  if (W.brokenWins) for (const b of W.brokenWins) { if (!inView(b.x, b.y)) continue; const X = b.tx * T, Y = b.ty * T, horiz = L.tile[L.idx(b.tx - 1, b.ty)] !== TL.OUT && L.tile[L.idx(b.tx - 1, b.ty)] !== TL.FLOOR; ctx.fillStyle = '#121820'; if (horiz) ctx.fillRect(X + 1, Y - WH + T / 2 - 4, T - 2, 8); else ctx.fillRect(X + T / 2 - 4, Y - WH + 1, 8, T - 2); ctx.strokeStyle = 'rgba(190,230,255,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X + 3, Y - WH + T / 2 - 4); ctx.lineTo(X + 8, Y - WH + T / 2 + 1); ctx.lineTo(X + 5, Y - WH + T / 2 + 4); ctx.moveTo(X + T - 3, Y - WH + T / 2 - 4); ctx.lineTo(X + T - 9, Y - WH + T / 2); ctx.stroke(); }
+  for (const v of L.vents || []) { if (!inView(v.x, v.y)) continue; for (const s of [v.a, v.b]) { const fx = (s.x + v.x) / 2, fy = (s.y + v.y) / 2; ctx.fillStyle = '#2a3038'; const w = v.axis === 'h' ? 18 : 6, h = v.axis === 'h' ? 6 : 18; ctx.fillRect(fx - w / 2, fy - h / 2 - (v.axis === 'h' ? WH * (s.y > v.y ? 0 : 1) : WH * 0.5), w, h); ctx.fillStyle = '#7d8794'; for (let k = 0; k < 4; k++) { if (v.axis === 'h') ctx.fillRect(fx - 7 + k * 4.5, fy - h / 2 - (s.y > v.y ? 0 : WH) + 1, 1.5, h - 2); else ctx.fillRect(fx - 2, fy - 7 + k * 4.5 - WH * 0.5, 4, 1.5); } } }
   for (const pr of W.st.canopy) if (inView(pr.cx, pr.cy, 80)) drawTreeCanopy(ctx, pr, dist(pr.cx, pr.cy, p.x, p.y) < 50 ? 0.45 : 0.95);
   drawParticles(ctx, true);
   // iluminación
@@ -821,6 +867,9 @@ function drawHUD() {
     const a = Math.max(W.hurtFlash * 0.5, p.hp < 35 ? 0.25 + 0.15 * Math.sin(t * 6) : 0);
     const g = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, Math.max(VW, VH) * 0.7); g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, `rgba(200,0,20,${a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
   }
+  if (W.blindT > 0) { // granada cegadora: blanco que se desvanece con un pitido residual
+    const b = clamp(W.blindT / 1.4, 0, 1); ctx.fillStyle = `rgba(255,255,250,${0.97 * b})`; ctx.fillRect(0, 0, VW, VH);
+  }
   if (W.alarm && !W.ended) { ctx.fillStyle = `rgba(255,40,60,${0.05 + 0.04 * Math.sin(t * 6)})`; ctx.fillRect(0, 0, VW, 4); ctx.fillRect(0, VH - 4, VW, 4); }
   const rw = VW, rh = VH;
   ctx.save(); ctx.translate(SAFE.l, SAFE.t); ctx.scale(hs, hs); VW = (rw - SAFE.l - SAFE.r) / hs; VH = (rh - SAFE.t - SAFE.b) / hs;
@@ -836,7 +885,7 @@ function drawHUD() {
     cross(); ctx.strokeStyle = rc; ctx.lineWidth = 1.6; cross();
     if (p.masked) { ctx.fillStyle = rc; ctx.fillRect(m.x - 1, m.y - 1, 2, 2); }
     if (p.reloadT > 0) { ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(m.x, m.y, 18, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - p.reloadT / p.weapon.reload)); ctx.stroke(); }
-    if (W.hitmark) { ctx.strokeStyle = W.hitmark.kill ? '#ff3b4e' : '#fff'; ctx.lineWidth = 2; for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { ctx.beginPath(); ctx.moveTo(m.x + a * 6, m.y + b * 6); ctx.lineTo(m.x + a * 12, m.y + b * 12); ctx.stroke(); } }
+    if (W.hitmark) { ctx.strokeStyle = W.hitmark.kill ? '#ff3b4e' : W.hitmark.head ? '#f2c14e' : '#fff'; ctx.lineWidth = W.hitmark.head ? 3 : 2; for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { ctx.beginPath(); ctx.moveTo(m.x + a * 6, m.y + b * 6); ctx.lineTo(m.x + a * 12, m.y + b * 12); ctx.stroke(); } }
   }
   if (W.minigame) W.minigame.draw(ctx, VW, VH);
 }
@@ -1119,7 +1168,7 @@ function update(dt) {
   if (!W.demo) updatePlayer(dt);
   collectEvidenceIfStale();
   updateNPCs(dt);
-  updateCams(dt); updateLasers(dt); updateDrills(dt); updatePagers(dt); updatePolice(dt); updateBags(dt); updateMisc(dt);
+  updateCams(dt); updateLasers(dt); updateDrills(dt); updatePagers(dt); updatePolice(dt); updateBags(dt); updateMisc(dt); updateGrenades(dt);
   if (!W.demo) {
     computeVisibility(); if (!W.ended) updateCoach(dt);
     Sound.listener(W.player.x, W.player.y);

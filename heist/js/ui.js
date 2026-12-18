@@ -404,7 +404,9 @@ const SOLUTIONS = [
   ['door', 'Una puerta cerrada', 'Fuerza la cerradura [E]. Las de lector necesitan tarjeta: la lleva el gerente o está en algún cajón.'],
   ['vault', 'La bóveda', 'El código la abre en silencio: búscalo en notas, sácaselo al gerente o hackea el terminal de seguridad. Si no, taladro (ruidoso) o termita [H] (muy ruidosa).'],
   ['bolt', 'Láseres y zonas muy iluminadas', 'El cuadro eléctrico de fuera corta la luz: cámaras y láseres se apagan, pero los guardias sacan la linterna.'],
-  ['bag', 'Bolsas pesadas', 'Lánzalas [G] por encima de mostradores y hacia la furgoneta. Con oro encima no puedes correr.']
+  ['bag', 'Bolsas pesadas', 'Lánzalas [G] por encima de mostradores y hacia la furgoneta. Con oro encima no puedes correr.'],
+  ['door', 'No hay forma de pasar sin que te vean', 'Busca rejillas de ventilación (azules en el plano): gatea [E] por el conducto hasta la otra sala. Las ventanas se cortan en silencio con el cortavidrios y se saltan [E].'],
+  ['eyeoff', 'Pasos que delatan', 'El mármol y las baldosas suenan mucho; la moqueta y el césped casi nada. Agáchate o camina despacio en suelos duros.']
 ];
 function showHelp(back) {
   const touch = Input.touchMode;
@@ -434,7 +436,7 @@ function showHelp(back) {
         <li>Corta la luz, neutraliza al vigilante de las cámaras o hackea su terminal. Lanza monedas para distraer.</li>
       </ul></div>
       <div>${touch ? `<h3>${icon('touch')} Controles táctiles</h3><p class="muted" style="margin-bottom:10px">${fpv ? 'Toca la mitad izquierda para moverte y desliza el dedo por la derecha para mirar. El joystick derecho también gira y, si lo llevas al borde, dispara (con ayuda al apuntar).' : 'Toca cualquier punto de la mitad izquierda para moverte. El joystick derecho apunta y, si lo llevas al borde, dispara (con ayuda al apuntar).'} Toca a un enemigo para marcarlo. Los botones que brillan en dorado son los que puedes usar ahora mismo.</p><div class="tlegend">${tl.map(([i, n]) => `<div><span class="ic">${icon(i)}</span>${n}</div>`).join('')}</div>` : `<h3>${icon('hud')} Controles</h3><div class="keys">${keys.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('')}</div>`}
-      <h3>${icon('bell')} Si suena la alarma</h3><ul><li>La policía llega en oleadas cada vez más duras, con pausas entre asaltos. Aprovecha las pausas para mover el botín.</li><li>El blindaje se regenera; la salud no. Recoge munición de los agentes abatidos.</li></ul></div>
+      <h3>${icon('bell')} Si suena la alarma</h3><ul><li>La policía llega en oleadas cada vez más duras, con pausas entre asaltos. Aprovecha las pausas para mover el botín.</li><li>El blindaje se regenera; la salud no. Recoge munición de los agentes abatidos.</li><li><b>Cobertura:</b> agachado tras un mostrador o una mesa las balas dan en el mueble. Si te quedas quieto, te flanquearán o lanzarán una <b>granada cegadora</b>: date la vuelta al oír el clic.</li><li>Un tiro en la cabeza hace mucho más daño; los cascos de los GEO lo reducen.</li></ul></div>
     </div>
     <h3 style="margin-top:18px">${icon('tools')} Cada problema tiene su herramienta</h3>
     <div class="solve">${SOLUTIONS.map(([ic, pr, so]) => `<div class="sv"><span class="ic">${icon(ic)}</span><div><b>${pr}</b><span>${keyText(so, true)}</span></div></div>`).join('')}</div>

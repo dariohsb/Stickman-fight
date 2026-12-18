@@ -333,7 +333,7 @@ const FP = (() => {
     }
     // paredes, setos, dinteles y techo
     const atlas = wallAtlas(L); lvl.atlas = atlas;
-    const wg = GB(), cg = GB(), gl = GB();
+    const wg = GB(), cg = GB(), gl = GB(), winList = [];
     const su = (s) => [s / SLOTS + 0.001, (s + 1) / SLOTS - 0.001];
     const DIRS = [[0, -1, 1.0], [0, 1, 0.82], [-1, 0, 0.9], [1, 0, 0.74]];
     for (let y = 0; y < L.H; y++) for (let x = 0; x < L.W; x++) {
@@ -361,10 +361,9 @@ const FP = (() => {
           }
         }
         if (hedge) { const [u0, u1] = su(4); quad(wg, [X, 40, Y], [X + T, 40, Y], [X + T, 40, Y + T], [X, 40, Y + T], [u0, 0, u1, 0, u1, 0.12, u0, 0.12], X + 16, Y + 16, 1.15); }
-        if (t === TL.WIN) { // cristal
-          const horiz = isSolid(L, x - 1, y) || isSolid(L, x + 1, y);
-          if (horiz) quad(gl, [X, 28, Y + 16], [X + T, 28, Y + 16], [X + T, 70, Y + 16], [X, 70, Y + 16], [0, 0, 1, 0, 1, 1, 0, 1], X + 16, Y + 16, 1);
-          else quad(gl, [X + 16, 28, Y], [X + 16, 28, Y + T], [X + 16, 70, Y + T], [X + 16, 70, Y], [0, 0, 1, 0, 1, 1, 0, 1], X + 16, Y + 16, 1);
+        if (t === TL.WIN) { // cristal (uno por ventana: se puede romper)
+          const horiz = isSolid(L, x - 1, y) || isSolid(L, x + 1, y) || L.tile[L.idx(x - 1, y)] === TL.DOOR || L.tile[L.idx(x + 1, y)] === TL.DOOR;
+          winList.push({ i, X, Y, horiz });
         }
         continue;
       }
@@ -386,7 +385,24 @@ const FP = (() => {
     const wmat = new THREE_.MeshBasicMaterial({ map: atlas, vertexColors: true, side: THREE_.DoubleSide });
     scene.add(new THREE_.Mesh(wallGeo, wmat)); scene.add(new THREE_.Mesh(ceilGeo, wmat));
     lvl.geos.push(wallGeo, ceilGeo);
-    if (gl.pos.length) { const gg = finish(gl); scene.add(new THREE_.Mesh(gg, new THREE_.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.22, side: THREE_.DoubleSide, depthWrite: false }))); }
+    {
+      const gm = new THREE_.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.22, side: THREE_.DoubleSide, depthWrite: false });
+      const sm = new THREE_.MeshBasicMaterial({ color: 0xb8e0ff, transparent: true, opacity: 0.45, side: THREE_.DoubleSide, depthWrite: false });
+      const gg = new THREE_.PlaneGeometry(T, 42);
+      // cristal roto: picos que quedan en el marco
+      const sg = new THREE_.BufferGeometry(); const sp = [], H2 = 21, h2 = T / 2;
+      for (let k = 0; k < 5; k++) { const x0 = -h2 + k * T / 5, x1 = x0 + T / 5, xm = (x0 + x1) / 2; sp.push(x0, -H2, 0, x1, -H2, 0, xm, -H2 + 5 + ((k * 7) % 9), 0); sp.push(x1, H2, 0, x0, H2, 0, xm, H2 - 4 - ((k * 5) % 8), 0); }
+      sp.push(-h2, -H2, 0, -h2, H2, 0, -h2 + 6, 3, 0, h2, H2, 0, h2, -H2, 0, h2 - 5, -2, 0);
+      sg.setAttribute('position', new THREE_.Float32BufferAttribute(sp, 3));
+      lvl.wins = winList.map(w => { const m = new THREE_.Mesh(gg, gm), b = new THREE_.Mesh(sg, sm); for (const o of [m, b]) { o.position.set(w.X + 16, 49, w.Y + 16); if (!w.horiz) o.rotation.y = Math.PI / 2; scene.add(o); } b.visible = false; return { i: w.i, m, b }; });
+      lvl.winVer = -1;
+    }
+    // rejillas de ventilación
+    {
+      const c = mkCanvas(64, 48), x = c.getContext('2d'); x.fillStyle = '#2a2f36'; x.fillRect(0, 0, 64, 48); x.fillStyle = '#0b0d10'; for (let k = 0; k < 6; k++) x.fillRect(6, 6 + k * 7, 52, 4); x.strokeStyle = '#8a939e'; x.lineWidth = 3; x.strokeRect(1.5, 1.5, 61, 45); x.fillStyle = '#b8c0c8'; for (const [a, b] of [[5, 5], [59, 5], [5, 43], [59, 43]]) { x.beginPath(); x.arc(a, b, 1.6, 0, TAU); x.fill(); }
+      const vm_ = new THREE_.MeshLambertMaterial({ map: canvasTex(c) }), vg = new THREE_.PlaneGeometry(22, 16);
+      for (const v of L.vents || []) for (const sd of [v.a, v.b]) { const fx = Math.sign(Math.round(sd.x - v.x)), fy = Math.sign(Math.round(sd.y - v.y)); const m = new THREE_.Mesh(vg, vm_); m.position.set(v.x + fx * (T / 2 + 0.5), 11, v.y + fy * (T / 2 + 0.5)); m.rotation.y = Math.atan2(fx, fy); scene.add(m); }
+    }
     // utilería: cajas con la cara de arriba tomada del plano (mismo dibujo que la vista cenital)
     const pg = GB();
     const box = (x0, y0, x1, y1, h, lx, ly, inset = 0) => {
@@ -468,6 +484,9 @@ const FP = (() => {
       lvl.smokeTex = smokeTex(); lvl.smokes = new Map();
       lvl.coins = []; for (let k = 0; k < 6; k++) { const m = new THREE_.Mesh(new THREE_.CylinderGeometry(2.4, 2.4, 0.8, 10), new THREE_.MeshBasicMaterial({ color: 0xf2c14e })); m.visible = false; scene.add(m); lvl.coins.push(m); }
       lvl.pick = []; lvl.flashes = [];
+      { const c = mkCanvas(32, 32), x = c.getContext('2d'); const g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(10,10,10,0.95)'); g.addColorStop(0.3, 'rgba(25,22,20,0.8)'); g.addColorStop(0.6, 'rgba(60,55,50,0.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); lvl.holeTex = canvasTex(c); }
+      const hm = new THREE_.MeshBasicMaterial({ map: lvl.holeTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+      const hg = new THREE_.PlaneGeometry(4, 4); lvl.holes = []; for (let k = 0; k < 70; k++) { const m = new THREE_.Mesh(hg, hm); m.visible = false; m.renderOrder = 2; scene.add(m); lvl.holes.push(m); }
     }
     // arma en primera persona
     if (!FPvm) FPvm = makeViewModel(); lvl.vm = FPvm;
@@ -845,11 +864,15 @@ const FP = (() => {
     for (const lp of lvl.lamps) { const on = lp.l.on && W.power; if (on) { lp.m.material.color.copy(lp.col); if (alarmOn) lp.m.material.color.setRGB(2.6, 0.35, 0.35); } else lp.m.material.color.set(0x2a2a2a); lp.sp.visible = on; lp.sp.material.color.set(alarmOn ? 0xff3040 : lp.l.col); lp.pool.visible = on; if (lp.beam) lp.beam.visible = on; }
     for (const sc of lvl.screens) sc.m.material.color.setScalar(W.power || sc.p.kind === 'server' ? 1.25 : 0.12);
     lvl.sky.position.copy(cam.position);
+    if (lvl.winVer !== W.winVer) { lvl.winVer = W.winVer; for (const w of lvl.wins) { const b = W.L.winBroken[w.i] > 0; w.m.visible = !b; w.b.visible = b; } }
     if (lvl.posts) for (const g of lvl.posts) g.visible = dist(g.position.x, g.position.z, P.x, P.y) > 30;
     // policía
     const pol = W.police && W.police.phase !== 'none' && W.police.phase !== 'waiting';
     for (const pc of lvl.police) { pc.g.visible = pol; if (pol) { const on = Math.sin(t * 12) > 0; pc.red.material.color.set(on ? 0xff3040 : 0x400008); pc.blue.material.color.set(on ? 0x000820 : 0x3070ff); pc.gr.visible = on; pc.gb.visible = !on; } }
     // munición en el suelo
+    if (!lvl.grens) lvl.grens = new Map();
+    for (const [g, m] of lvl.grens) if (!W.grenades.includes(g)) { scene.remove(m); lvl.grens.delete(g); }
+    for (const g of W.grenades) { let m = lvl.grens.get(g); if (!m) { m = new THREE_.Group(); const b = new THREE_.Mesh(new THREE_.CylinderGeometry(2.6, 2.6, 8, 10), new THREE_.MeshLambertMaterial({ color: 0x2f3a44 })); b.rotation.z = Math.PI / 2; m.add(b); const c = new THREE_.Mesh(new THREE_.BoxGeometry(2, 3, 3), new THREE_.MeshBasicMaterial({ color: 0xaab4c0 })); c.position.set(4.5, 0, 0); m.add(c); scene.add(m); lvl.grens.set(g, m); m.userData.led = c; } m.position.set(g.x, g.z + 2.6, g.y); m.rotation.y = g.spin; m.userData.led.material.color.setRGB(...(g.fuse < 0.5 && Math.floor(g.fuse * 16) % 2 === 0 ? [3, 3, 3] : [0.67, 0.7, 0.75])); }
     for (const [k, m] of lvl.pickups) if (!W.pickups.includes(k)) { scene.remove(m); lvl.pickups.delete(k); }
     for (const k of W.pickups) { let m = lvl.pickups.get(k); if (!m) { m = new THREE_.Group(); const bx = new THREE_.Mesh(new THREE_.BoxGeometry(12, 7, 8), new THREE_.MeshLambertMaterial({ color: 0x3d4a2f })); bx.position.y = 3.5; m.add(bx); const st_ = new THREE_.Mesh(new THREE_.BoxGeometry(12.2, 1.6, 8.2), new THREE_.MeshBasicMaterial({ color: new THREE_.Color(1.6, 1.2, 0.35) })); st_.position.y = 5; m.add(st_); const gl_ = new THREE_.Sprite(new THREE_.SpriteMaterial({ map: lvl.glowTex, color: 0xf2c14e, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE_.AdditiveBlending })); gl_.scale.set(30, 30, 1); gl_.position.y = 6; m.add(gl_); scene.add(m); lvl.pickups.set(k, m); } m.position.set(k.x, 0, k.y); m.rotation.y = t * 1.2; }
     // bolsas lanzadas
@@ -868,14 +891,16 @@ const FP = (() => {
     // partículas
     {
       const g = lvl.parts.geometry, pos = g.attributes.position.array, col = g.attributes.color.array, N = pos.length / 3; let k = 0; const c = new THREE_.Color();
-      for (const q of W.particles) { if (k >= N) break; const a = clamp(q.life / q.max, 0, 1); const h = q.type === 'smoke' ? 30 + (1 - a) * 40 : q.type === 'spark' ? 38 : q.type === 'shell' ? 3 + a * 20 : q.type === 'bill' ? 10 + a * 30 : q.type === 'blood' ? 30 * a : 20 + a * 12; pos[k * 3] = q.x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = q.y; c.set(q.col || '#fff'); const f = q.type === 'smoke' ? a * 0.5 : a; col[k * 3] = c.r * f; col[k * 3 + 1] = c.g * f; col[k * 3 + 2] = c.b * f; k++; }
+      for (const q of W.particles) { if (k >= N) break; const a = clamp(q.life / q.max, 0, 1); const h = q.h != null ? q.h + (q.type === 'smoke' ? (1 - a) * 20 : 0) : q.type === 'smoke' ? 30 + (1 - a) * 40 : q.type === 'spark' ? 38 : q.type === 'shell' ? 3 + a * 20 : q.type === 'bill' ? 10 + a * 30 : q.type === 'blood' ? 30 * a : 20 + a * 12; pos[k * 3] = q.x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = q.y; c.set(q.col || '#fff'); const f = q.type === 'smoke' ? a * 0.5 : a; col[k * 3] = c.r * f; col[k * 3 + 1] = c.g * f; col[k * 3 + 2] = c.b * f; k++; }
       for (let i = k; i < Math.min(N, lvl.lastParts || N); i++) { pos[i * 3 + 1] = -999; }
       lvl.lastParts = k; g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true; g.setDrawRange(0, Math.max(k, 1));
     }
+    // agujeros de bala
+    lvl.holes.forEach((m, k) => { const im = W.impacts[k]; m.visible = !!im; if (!im) return; m.position.set(im.x + im.nx * 0.4, im.h, im.y + im.ny * 0.4); if (im.up) m.rotation.set(-Math.PI / 2 * im.up, 0, 0); else m.rotation.set(0, Math.atan2(im.nx, im.ny), 0); });
     // trazadoras
     {
       const g = lvl.tracers.geometry, pos = g.attributes.position.array; let k = 0;
-      for (const tr of W.tracers) { if (k >= 200) break; const own = dist(tr.x0, tr.y0, P.x, P.y) < 40; pos[k * 6] = own ? P.x + Math.cos(P.ang) * 18 + Math.cos(P.ang + 1.57) * 5 : tr.x0; pos[k * 6 + 1] = own ? st.eye - 7 : 40; pos[k * 6 + 2] = own ? P.y + Math.sin(P.ang) * 18 + Math.sin(P.ang + 1.57) * 5 : tr.y0; pos[k * 6 + 3] = tr.x1; pos[k * 6 + 4] = 38; pos[k * 6 + 5] = tr.y1; k++; }
+      for (const tr of W.tracers) { if (k >= 200) break; const own = dist(tr.x0, tr.y0, P.x, P.y) < 40; pos[k * 6] = own ? P.x + Math.cos(P.ang) * 18 + Math.cos(P.ang + 1.57) * 5 : tr.x0; pos[k * 6 + 1] = own ? st.eye - 7 : 40; pos[k * 6 + 2] = own ? P.y + Math.sin(P.ang) * 18 + Math.sin(P.ang + 1.57) * 5 : tr.y0; if (!own && tr.h0 != null) pos[k * 6 + 1] = tr.h0; pos[k * 6 + 3] = tr.x1; pos[k * 6 + 4] = tr.h1 != null ? tr.h1 : 38; pos[k * 6 + 5] = tr.y1; k++; }
       g.setDrawRange(0, k * 2); g.attributes.position.needsUpdate = true;
     }
     lvl.vanZone.material.opacity = 0.1 + 0.06 * Math.sin(t * 3);

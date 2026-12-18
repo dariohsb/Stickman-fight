@@ -36,6 +36,8 @@ const Sound = (() => {
   const S = {
     shot(v) { const t = now(); noise(t, 0.22, { freq: 2600, sweep: 280, vol: 0.9 * v }); tone(t, 140, 0.14, { type: 'triangle', slide: 45, vol: 0.7 * v }); noise(t + 0.02, 0.4, { freq: 500, vol: 0.18 * v, type: 'lowpass' }); },
     smg(v) { const t = now(); noise(t, 0.12, { freq: 2400, sweep: 400, vol: 0.7 * v }); tone(t, 120, 0.08, { type: 'triangle', slide: 50, vol: 0.5 * v }); },
+    flashbang(v) { const t = now(); noise(t, 0.5, { freq: 3200, sweep: 200, vol: 1.1 * v }); tone(t, 70, 0.4, { type: 'triangle', slide: 30, vol: 0.9 * v }); tone(t + 0.1, 3700, 2.6, { type: 'sine', vol: 0.1 * v }); },
+    vent(v) { const t = now(); for (let k = 0; k < 4; k++) noise(t + k * 0.22, 0.12, { freq: 900, vol: 0.22 * v }); tone(t, 220, 0.3, { type: 'square', slide: 180, vol: 0.04 * v }); },
     shotgun(v) { const t = now(); noise(t, 0.4, { freq: 1800, sweep: 160, vol: 1 * v }); tone(t, 90, 0.25, { type: 'triangle', slide: 35, vol: 0.9 * v }); noise(t + 0.05, 0.6, { freq: 400, vol: 0.25 * v }); },
     rifle(v) { const t = now(); noise(t, 0.2, { freq: 3200, sweep: 300, vol: 0.85 * v }); tone(t, 180, 0.1, { type: 'square', slide: 60, vol: 0.35 * v, filter: 900 }); noise(t + 0.03, 0.5, { freq: 600, vol: 0.2 * v }); },
     silenced(v) { const t = now(); noise(t, 0.08, { type: 'bandpass', freq: 1100, q: 1.5, vol: 0.5 * v }); tone(t, 240, 0.05, { type: 'triangle', slide: 120, vol: 0.25 * v }); noise(t + 0.03, 0.05, { type: 'highpass', freq: 4000, vol: 0.15 * v }); },
