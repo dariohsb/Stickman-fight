@@ -65,7 +65,7 @@ function updatePlayer(dt) {
   p.sprint = (Input.down('ShiftLeft') || Input.down('ShiftRight') || Input.touchSprint) && moving && !p.crouch && p.stamina > 0.05 && !heavy && !p.carry;
   if (p.sprint) p.stamina = Math.max(0, p.stamina - dt * (0.28 - 0.04 * atl)); else p.stamina = Math.min(1, p.stamina + dt * 0.2);
   let speed = 150 * (1 + 0.06 * atl);
-  if (p.sprint) speed *= 1.55; if (p.crouch) speed *= 0.55;
+  if (p.sprint) speed *= 1.55; if (p.crouch) speed *= 0.62;
   if (p.bag) speed *= 1 - 0.2 * p.bag.weight * (1 - 0.12 * atl);
   if (p.carry) speed *= 0.62;
   if (W.inter) speed = 0;
@@ -76,7 +76,7 @@ function updatePlayer(dt) {
   collideCircle(p, false);
   const moved = Math.hypot(p.x - ox, p.y - oy);
   p.moving = moved > 0.3; p.walk += moved * 0.16;
-  if (p.moving) { p.stepT -= moved / (p.sprint ? 52 : 40); if (p.stepT <= 0) { p.stepT = 1; Sound.play('step', p.crouch ? 0.12 : p.sprint ? 0.55 : 0.28); if (p.masked && !p.crouch) makeNoise(p.x, p.y, p.sprint ? 150 : 46, 'step'); } }
+  if (p.moving) { p.stepT -= moved / (p.sprint ? 52 : 40); if (p.stepT <= 0) { p.stepT = 1; Sound.play('step', p.crouch ? 0.12 : p.sprint ? 0.55 : 0.28); if (p.masked && !p.crouch) makeNoise(p.x, p.y, p.sprint ? 150 : 32, 'step'); } }
   // disparo
   const wantFire = Input.touchMode ? Input.touchAim.fire : (p.weapon.auto ? Input.mdown : Input.mclick);
   if (W.sniperMode) { if (Input.mclick) sniperShot(tapW); if (Input.hit('Escape') || Input.mrclick) W.sniperMode = false; }
@@ -171,14 +171,25 @@ function takeSpecial(it) {
   if (sp.bag) { W.player.bag = makeBag('especial', val, { special: true, weight: sp.weight || 1.3, name: sp.name }); msg(sp.name + ': ¡llévalo a la furgoneta!', '#3be1ff', 5); }
   else { W.pocket += val; W.specialTaken = true; banner('¡' + sp.name.toUpperCase() + '!', '+' + fmt$(val), '#3be1ff', 3); Sound.play('secure'); }
 }
+function pagerAct(n, d) {
+  return { id: 'pg' + n.id, key: 'KeyE', d, label: `Responder buscapersonas (${W.pagersUsed}/${W.pagersMax})`, time: 2.3, x: n.x, y: n.y, needMask: true, fn: () => {
+    n.pager = null;
+    if (W.pagersUsed >= W.pagersMax) { triggerAlarm('La central sospecha de tantas respuestas'); return; }
+    W.pagersUsed++; msg('"Todo en orden, falsa alarma." Buscapersonas ' + W.pagersUsed + '/' + W.pagersMax, '#6fdc8c', 3, 'pager');
+    if (W.pagersUsed >= W.pagersMax) msg('Ya no puedes responder más buscapersonas: un derribo más hará saltar la alarma', '#ff8c5a', 6, 'warn');
+  } };
+}
 function gatherActions() {
   const p = W.player, L = W.L, acts = [];
   const add = (a) => { if (a) acts.push(a); };
   const R = 30;
   if (p.carry) {
+    const pg = p.carry.pager;
+    if (pg && pg.active) { add(pagerAct(p.carry, -1)); return acts; }
     for (const it of L.inter) if (it.kind === 'closet' && rectDist(p.x, p.y, it.x0, it.y0, it.x1, it.y1) < R) {
       const hostage = p.carry.tied;
       if (hostage && it.dumpster) add({ id: 'cld', key: 'KeyE', d: 0, label: 'Contenedor', blocked: 'Un rehén no va a un contenedor: busca una taquilla o déjalo en un rincón oscuro [G]', x: it.x, y: it.y });
+      else if (pg) add({ id: 'clp', key: 'KeyE', d: 0, label: 'Taquilla', blocked: 'Espera: su buscapersonas va a sonar y tendrás que responder', x: it.x, y: it.y });
       else if (it.hidden < it.cap) add({ id: 'cl' + it.x, key: 'KeyE', d: 0, label: hostage ? 'Encerrar al rehén en la taquilla' : it.dumpster ? 'Tirar el cuerpo al contenedor' : 'Esconder el cuerpo en la taquilla', time: 0.8, x: it.x, y: it.y, fn: () => { const n = p.carry; p.carry = null; n.carried = false; n.hidden = true; it.hidden++; Sound.play('thud'); msg(hostage ? 'Rehén encerrado: nadie lo encontrará' : 'Cuerpo escondido: nadie lo encontrará', '#6fdc8c', 2.5, 'check'); } });
       else add({ id: 'clf', key: 'KeyE', d: 0, label: 'Está lleno', blocked: 'No cabe nada más aquí', x: it.x, y: it.y });
     }
@@ -188,13 +199,13 @@ function gatherActions() {
   for (const n of W.npcs) {
     if (n.gone || n.carried || n.hidden) continue;
     const d = dist(n.x, n.y, p.x, p.y); if (d > 46) continue;
-    if (n.down && n.pager && n.pager.active) { add({ id: 'pg' + n.id, key: 'KeyE', d: d - 30, label: `Responder buscapersonas (${W.pagersUsed}/${W.pagersMax})`, time: 2.3, x: n.x, y: n.y, needMask: true, fn: () => { n.pager = null; if (W.pagersUsed >= W.pagersMax) { triggerAlarm('La central sospecha de tantas respuestas'); return; } W.pagersUsed++; msg('"Todo en orden, falsa alarma." Buscapersonas ' + W.pagersUsed + '/' + W.pagersMax, '#6fdc8c', 3); } }); continue; }
+    if (n.down && n.pager && n.pager.active) { add(pagerAct(n, d - 30)); continue; }
     const kcAct = () => add({ id: 'kc' + n.id, key: 'KeyE', d: d - 6, label: 'Quitarle la tarjeta de acceso', time: 0.6, x: n.x, y: n.y, needMask: true, fn: () => { n.keycard = false; p.keycard = true; msg('Tarjeta de acceso conseguida: abre las puertas con lector', '#f2c14e', 4, 'keycard'); Sound.play('uiok'); } });
     const codeAct = () => add({ id: 'cd' + n.id, key: 'KeyE', d: d - 5, label: 'Obligar al gerente a darte el código', time: 1.4, x: n.x, y: n.y, needMask: true, fn: () => { p.code = true; say(n, '¡Vale, vale! Es el ' + L.vaultCode + '...', 3); banner('CÓDIGO DE LA BÓVEDA', L.vaultCode + ' — ábrela en silencio', '#3be1ff', 4); Sound.play('done'); } });
     const talks = n.manager && (n.down || n.tied || n.state === 'cower');
     if (talks && n.keycard) kcAct();
     if (talks && !n.down && L.vaultCode && !p.code) codeAct();
-    if (n.down && !n.tied && !(n.pager && !n.pager.active)) { add({ id: 'bd' + n.id, key: 'KeyE', d, label: 'Cargar el cuerpo', time: 0.45, x: n.x, y: n.y, needMask: true, fn: () => { if (handsFree()) pickBody(n); else msg('Suelta la bolsa primero [G]', '#aab'); } }); continue; }
+    if (n.down && !n.tied) { add({ id: 'bd' + n.id, key: 'KeyE', d, label: 'Cargar el cuerpo', time: 0.45, x: n.x, y: n.y, needMask: true, fn: () => { if (handsFree()) pickBody(n); else msg('Suelta la bolsa primero [G]', '#aab'); } }); continue; }
     if (n.tied) { add({ id: 'mv' + n.id, key: 'KeyE', d: d + 2, label: 'Mover al rehén (escóndelo de los guardias)', time: 0.6, x: n.x, y: n.y, needMask: true, fn: () => { if (handsFree()) pickBody(n); else msg('Suelta la bolsa primero [G]', '#aab'); } }); continue; }
     if (n.type === 'civ' && n.state === 'cower') {
       if (p.ties > 0) add({ id: 'tie' + n.id, key: 'KeyE', d, label: `Atar con bridas (${p.ties})`, time: 0.9, x: n.x, y: n.y, needMask: true, fn: () => { n.state = 'tied'; n.tied = true; p.ties--; W.stats.tied++; Sound.play('click', 1); hint('tied', 'Rehén atado: ya no avisará. Pero si un guardia lo ve, dará la alarma: muévelo [E] a un rincón o una taquilla.'); } });
@@ -548,7 +559,7 @@ function render() {
     for (const c of W.cams) { if (!c.seen || !inView(c.x, c.y, 300)) continue; drawCamera(ctx, c, off, t); }
   }
   // marcados a través de paredes
-  for (const n of W.npcs) if (n.markT > 0 && !n.down && !n.dead && !n.gone && !n.vis) { ctx.globalAlpha = 0.55; drawNPC(ctx, n); ctx.globalAlpha = 1; }
+  for (const n of W.npcs) if (n.markT > 0 && !n.down && !n.dead && !n.gone && !n.vis && !n.carried && !n.hidden) { ctx.globalAlpha = 0.55; drawNPC(ctx, n); ctx.globalAlpha = 1; }
   for (const n of W.npcs) if (n.markT > 0 && !n.down && !n.dead && !n.gone) { ctx.strokeStyle = `rgba(255,170,60,${0.6 + 0.3 * Math.sin(t * 8)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 6, 0, TAU); ctx.stroke(); ctx.fillStyle = '#ffaa3c'; ctx.beginPath(); ctx.moveTo(n.x, n.y - 24); ctx.lineTo(n.x - 5, n.y - 32); ctx.lineTo(n.x + 5, n.y - 32); ctx.fill(); }
   if (!W.demo) drawWorldUI();
   // pantalla
@@ -989,7 +1000,7 @@ function drawHUDInner() {
   gear.forEach((g, i) => { const x = px0 + 24 + i * 30, y = gy; drawIcon(ctx, g[0], x, y, 17, g[1] > 0 ? '#dfe6f0' : '#5b6575'); txt(String(g[1]), x + 11, y + 6, { s: 10, w: 800, c: g[1] > 0 ? '#f2c14e' : '#5b6575' }); if (!TM && g[2]) keyCap(g[2], x, y + 17); });
   // ----- acciones de contexto (derribo / gritar) -----
   if (!TM && !W.minigame && !W.showMap && p.masked) {
-    const ctxActs = []; if (W.tdTarget) ctxActs.push(['F', 'fist', 'Derribo silencioso']); if (W.shoutOk) ctxActs.push(['Q', 'shout', 'Gritar: los civiles se tiran al suelo']);
+    const ctxActs = []; if (W.tdTarget) ctxActs.push(['F', 'fist', W.tdTarget.type === 'guard' && W.pagersUsed >= W.pagersMax ? 'Derribo (sin buscas: saltará la alarma)' : 'Derribo silencioso']); if (W.shoutOk) ctxActs.push(['Q', 'shout', 'Gritar: los civiles se tiran al suelo']);
     ctxActs.forEach((a, i) => { const y = VH - 160 - (W.acts && W.acts.length ? 50 : 0) - i * 36 - 44; ctx.font = `700 13px ${FONT}`; const w = ctx.measureText(a[2]).width + 74; hudPanel(VW / 2 - w / 2, y - 15, w, 30, 0.85); keyCap(a[0], VW / 2 - w / 2 + 18, y, '#f2c14e', '#1a1205'); drawIcon(ctx, a[1], VW / 2 - w / 2 + 40, y, 15, '#f2c14e'); txt(a[2], VW / 2 - w / 2 + 54, y + 0.5, { s: 13, w: 700 }); });
   }
   // ----- interacción -----

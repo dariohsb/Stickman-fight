@@ -599,7 +599,7 @@ function playerFire() {
     const a = a0 + rnd.range(-1, 1) * spr; const dx = Math.cos(a), dy = Math.sin(a);
     const wd = castRay(mx, my, dx, dy, 1000, bulletBlockAt);
     let best = null, bt = wd;
-    for (const n of W.npcs) { if (n.dead || n.gone || n.carried || n.hidden) continue; if (n.down && !n.tied) continue; const t = rayCircle(mx, my, dx, dy, n.x, n.y, n.r + 1); if (t >= 0 && t < bt) { bt = t; best = n; } }
+    for (const n of W.npcs) { if (n.dead || n.gone || n.carried || n.hidden || n.down || n.tied || (n.type === 'civ' && n.state === 'cower')) continue; const t = rayCircle(mx, my, dx, dy, n.x, n.y, n.r + 1); if (t >= 0 && t < bt) { bt = t; best = n; } }
     let camHit = null;
     for (const c of W.cams) { if (c.dead) continue; const t = rayCircle(mx, my, dx, dy, c.x, c.y, 8); if (t >= 0 && t < bt) { bt = t; camHit = c; best = null; } }
     W.tracers.push({ x0: mx, y0: my, x1: mx + dx * bt, y1: my + dy * bt, t: 0.06, col: '255,240,190' });

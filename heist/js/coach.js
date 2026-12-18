@@ -35,7 +35,7 @@ function coachStep() {
   const panic = W.npcs.find(n => n.type === 'civ' && n.state === 'panic');
   if (panic && p.masked) return step('Un civil te ha visto: ' + K('grita [Q]', 'pulsa Gritar') + ' antes de que huya a llamar', 'shout', panic, '#ff8c5a', true);
   const pager = W.npcs.find(n => n.pager && n.pager.active);
-  if (pager) return step(`Responde al buscapersonas: ${K('mantén [E]', 'mantén Usar')} junto al guardia (${Math.ceil(pager.pager.t)} s)`, 'pager', pager, '#f2c14e', true);
+  if (pager) return step(`Responde al buscapersonas: ${K('mantén [E]', 'mantén Usar')} ${pager.carried ? 'ahora, con el cuerpo a cuestas' : 'junto al guardia'} (${Math.ceil(pager.pager.t)} s)`, 'pager', pager.carried ? null : pager, '#f2c14e', true);
   const watchCam = W.cams.find(c => c.watching && c.susp > 0.25 && !c.dead);
   if (watchCam && operatorOk()) return step('¡Una cámara te está grabando! Sal de su cono de visión', 'camera', null, '#ff9a2e', true);
   const sus = W.npcs.find(n => n.type === 'guard' && n.seesPlayer && n.susp > 0.35 && n.state !== 'escort');
@@ -44,6 +44,7 @@ function coachStep() {
   if (escort) return step('Te han pillado en zona privada: sal hacia la zona pública o te detendrán', 'door', null, '#ff9a2e');
 
   // ---------- cuerpos y rehenes ----------
+  if (p.carry && p.carry.pager) return step('Su buscapersonas va a sonar en un momento: prepárate para responder ' + K('[E]', '(Usar)') + ' antes de esconderlo', 'pager', null, '#f2c14e');
   if (p.carry) {
     const hostage = p.carry.tied;
     const cl = nearestOf(L.inter.filter(i => i.kind === 'closet' && i.hidden < i.cap && !(hostage && i.dumpster)), p.x, p.y);
@@ -107,6 +108,7 @@ function coachTips() {
     hint('cams', 'Cámaras: no entres en su cono. ' + (tools.length ? 'Para cegarlas: ' + tools.join(', ') + '.' : 'Pasa cuando giren o rodéalas.'));
   }
   if (W.lasers.some(l => l.active && near((l.x0 + l.x1) / 2, l.y, 260))) hint('lasers', 'Láseres: si los cruzas salta la alarma. Pasa cuando parpadeen o apágalos: apagón o terminal de seguridad.');
+  if (W.tdTarget && W.tdTarget.type === 'guard' && W.pagersUsed >= W.pagersMax) hint('nopagers', '¡Cuidado! Ya no puedes responder más buscapersonas: si derribas a otro guardia, saltará la alarma. Esquívalo o distráelo con una moneda.');
   const g = W.npcs.find(n => n.type === 'guard' && !n.down && n.state === 'post' && near(n.x, n.y, 300) && n.vis);
   if (g && p.coins > 0) hint('coin', 'Guardia fijo en su puesto: ' + K('lanza una moneda [X]', 'lanza una Moneda (en Equipo)') + ' lejos de él para que vaya a mirar, o rodéalo y derríbalo por la espalda.');
   if (p.smoke > 0 && W.npcs.some(n => n.type === 'guard' && n.seesPlayer && n.susp > 0.4)) hint('smoke', 'Te están viendo: una granada de humo ' + K('[4]', '(Equipo)') + ' tapa la visión de guardias y cámaras durante 12 s.');
