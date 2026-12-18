@@ -9,7 +9,10 @@ function resize() {
   cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR); ov.width = cv.width; ov.height = cv.height;
   ZOOM = clamp(Math.sqrt(VW * VH / (1150 * 700)), 0.5, 1.7) * (Math.min(VW, VH) < 500 ? 0.9 : 1);
 }
-addEventListener('resize', resize); resize();
+// márgenes seguros del dispositivo (muesca, esquinas redondeadas, barra de gestos)
+const SAFE = { l: 0, r: 0, t: 0, b: 0 };
+function readSafe() { const cs = getComputedStyle(document.documentElement); for (const [k, v] of [['l', '--sal'], ['r', '--sar'], ['t', '--sat'], ['b', '--sab']]) SAFE[k] = parseFloat(cs.getPropertyValue(v)) || 0; }
+addEventListener('resize', () => { resize(); readSafe(); }); resize(); readSafe();
 cv.addEventListener('mousemove', e => { Input.mx = e.clientX; Input.my = e.clientY; });
 cv.addEventListener('mousedown', e => { Sound.init(); if (e.button === 0) { Input.mdown = true; Input.mclick = true; } if (e.button === 2) Input.mrclick = true; Input.mx = e.clientX; Input.my = e.clientY; });
 addEventListener('mouseup', e => { if (e.button === 0) Input.mdown = false; });
@@ -419,9 +422,11 @@ function updateMisc(dt) {
   for (let i = W.coins.length - 1; i >= 0; i--) { const c = W.coins[i]; c.t += dt; if (c.t >= c.dur) { makeNoise(c.tx, c.ty, 210, 'coin'); Sound.at('coin', c.tx, c.ty, 500, 1); W.coins.splice(i, 1); } }
   for (let i = W.particles.length - 1; i >= 0; i--) { const q = W.particles[i]; q.life -= dt; if (q.life <= 0) { W.particles.splice(i, 1); continue; } q.vx *= Math.exp(-q.drag * dt); q.vy *= Math.exp(-q.drag * dt); q.vy += q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.vr * dt; }
   for (let i = W.tracers.length - 1; i >= 0; i--) { W.tracers[i].t -= dt; if (W.tracers[i].t <= 0) W.tracers.splice(i, 1); }
+  if (W.noiseFx) for (let i = W.noiseFx.length - 1; i >= 0; i--) { W.noiseFx[i].t += dt; if (W.noiseFx[i].t > 0.7) W.noiseFx.splice(i, 1); }
   for (let i = W.flashes.length - 1; i >= 0; i--) { W.flashes[i].t -= dt; if (W.flashes[i].t <= 0) W.flashes.splice(i, 1); }
   for (let i = W.texts.length - 1; i >= 0; i--) { const t = W.texts[i]; t.t -= dt; t.y -= dt * 22; if (t.t <= 0) W.texts.splice(i, 1); }
-  for (let i = W.msgs.length - 1; i >= 0; i--) { W.msgs[i].t -= dt; if (W.msgs[i].t <= 0) W.msgs.splice(i, 1); }
+  // los consejos que aún no caben en pantalla esperan su turno (no caducan sin haberse leído)
+  { const shown = Input.touchMode ? 2 : 3; for (let i = W.msgs.length - 1; i >= 0; i--) { const m = W.msgs[i]; if (i >= shown && m.icon === 'bulb') continue; m.t -= dt; if (m.t <= 0) W.msgs.splice(i, 1); } }
   if (W.banner) { W.banner.t -= dt; if (W.banner.t <= 0) W.banner = null; }
   if (W.hitDirs) for (const h of W.hitDirs) h.t -= dt * 1.5;
   if (W.hitmark) { W.hitmark.t -= dt; if (W.hitmark.t <= 0) W.hitmark = null; }
@@ -452,7 +457,10 @@ function updateCamera(dt) {
     tx = p.x + ax; ty = p.y + ay;
   }
   const vw = VW / ZOOM, vh = VH / ZOOM;
-  const cx = clamp(tx - vw / 2, -40, L.W * T - vw + 40), cy = clamp(ty - vh / 2, -40, L.H * T - vh + 40);
+  // en táctil los mandos tapan la parte de abajo: el jugador se encuadra algo más arriba y se permite ver más allá del borde inferior
+  const down = Input.touchMode && !W.demo ? (VH > VW ? 0.14 : 0.06) * vh : 0;
+  ty += down;
+  const cx = clamp(tx - vw / 2, -40, L.W * T - vw + 40), cy = clamp(ty - vh / 2, -40, L.H * T - vh + 40 + down * 2);
   const k = Math.min(1, dt * (W.demo ? 1 : 7));
   W.cam.x += (cx - W.cam.x) * k; W.cam.y += (cy - W.cam.y) * k;
 }
@@ -509,6 +517,15 @@ function render() {
   for (const k of W.pickups) { ctx.fillStyle = '#3d4a2f'; rr(ctx, k.x - 7, k.y - 5, 14, 10, 2); ctx.fill(); ctx.fillStyle = '#f2c14e'; ctx.fillRect(k.x - 4, k.y - 2, 8, 2); }
   for (const c of W.coins) { const f = c.t / c.dur; const x = lerp(c.ox, c.tx, f), y = lerp(c.oy, c.ty, f) - Math.sin(f * Math.PI) * 40; ctx.fillStyle = '#f2c14e'; ctx.beginPath(); ctx.arc(x, y, 3, 0, TAU); ctx.fill(); }
   for (const d of W.drills) drawDrill(ctx, d, t);
+  // ondas de ruido
+  if (W.noiseFx && W.noiseFx.length && !W.alarm) {
+    for (const n of W.noiseFx) {
+      const f = clamp(n.t / 0.7, 0, 1), e = 1 - Math.pow(1 - f, 3);
+      const col = n.kind === 'gun' ? '255,70,80' : n.kind === 'coin' ? '242,193,78' : n.kind === 'step' ? '220,230,245' : '255,154,46';
+      ctx.strokeStyle = `rgba(${col},${(n.kind === 'step' ? 0.22 : 0.45) * (1 - f)})`; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+      ctx.beginPath(); ctx.arc(n.x, n.y, Math.max(1, n.r * e), 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
   // bolsas
   for (const b of W.bags) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(b.x + 2, b.y + 4, 10, 6, 0, 0, TAU); ctx.fill(); ctx.save(); ctx.translate(b.x, b.y - b.z * 0.6); ctx.rotate(b.rot || 0); ctx.fillStyle = '#2b2a2f'; rr(ctx, -9, -7, 18, 14, 5); ctx.fill(); ctx.fillStyle = LOOT_TYPES[b.type]?.color || '#6fdc8c'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('$', 0, 1); ctx.restore(); }
   // personajes
@@ -748,7 +765,8 @@ function playerExposure() { const p = W.player; let v = lerp(0.25, 1, playerLigh
 function drawHUD() {
   // escala del HUD: en pantallas pequeñas (móvil) se reduce; el jugador puede ajustarla
   const pref = { s: 0.85, m: 1, l: 1.15 }[(W.profile.settings && W.profile.settings.hud) || 'm'] || 1;
-  const hs = (Input.touchMode ? clamp(Math.min(VH / 600, VW / 1000), 0.62, 1) : clamp(Math.min(VW / 1150, VH / 700), 0.72, 1)) * pref;
+  const uw = VW - SAFE.l - SAFE.r, uh = VH - SAFE.t - SAFE.b;
+  const hs = (Input.touchMode ? clamp(Math.min(uh / 600, uw / 1000), 0.62, 1) : clamp(Math.min(uw / 1150, uh / 700), 0.72, 1)) * pref;
   HUDS = hs;
   // viñeta permanente (cine) y de daño, a pantalla completa
   if (!W.vign || W.vign.w !== VW || W.vign.h !== VH) { const c = mkCanvas(Math.ceil(VW / 4), Math.ceil(VH / 4)), x = c.getContext('2d'); const g = x.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * 0.35, c.width / 2, c.height / 2, Math.hypot(c.width, c.height) * 0.6); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.55)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); W.vign = { c, w: VW, h: VH }; }
@@ -760,7 +778,7 @@ function drawHUD() {
   }
   if (W.alarm && !W.ended) { ctx.fillStyle = `rgba(255,40,60,${0.05 + 0.04 * Math.sin(t * 6)})`; ctx.fillRect(0, 0, VW, 4); ctx.fillRect(0, VH - 4, VW, 4); }
   const rw = VW, rh = VH;
-  ctx.save(); ctx.scale(hs, hs); VW = rw / hs; VH = rh / hs;
+  ctx.save(); ctx.translate(SAFE.l, SAFE.t); ctx.scale(hs, hs); VW = (rw - SAFE.l - SAFE.r) / hs; VH = (rh - SAFE.t - SAFE.b) / hs;
   try { drawHUDInner(); } finally { VW = rw; VH = rh; ctx.restore(); }
   // retícula
   if (!Input.touchMode && !W.minigame && !W.showMap) {
@@ -777,7 +795,7 @@ function drawHUD() {
   if (W.minigame) W.minigame.draw(ctx, VW, VH);
 }
 // posición en pantalla (coordenadas del HUD) de un punto del mundo
-function toHud(x, y) { return { x: (x - W.cam.x) * ZOOM / HUDS, y: (y - W.cam.y) * ZOOM / HUDS }; }
+function toHud(x, y) { return { x: ((x - W.cam.x) * ZOOM - SAFE.l) / HUDS, y: ((y - W.cam.y) * ZOOM - SAFE.t) / HUDS }; }
 function edgeArrow(x, y, col, ic, label) {
   // flecha en el borde de la pantalla hacia (x, y)
   const cx = VW / 2, cy = VH / 2, a = Math.atan2(y - cy, x - cx), mx = VW / 2 - 46, my = VH / 2 - 46;
@@ -891,7 +909,7 @@ function drawHUDInner() {
   let mapBottom = 0;
   if (W.minimap && !small) {
     const mw = TM ? 170 : 210, mh = Math.round(mw * L.H / L.W), mx = VW - mw - 16, my = 16;
-    mapBottom = my + mh + (TM ? 12 : 26);
+    mapBottom = my + mh + (TM ? 4 : 26);
     hudPanel(mx - 6, my - 6, mw + 12, mh + 12, 0.85);
     ctx.save(); rr(ctx, mx, my, mw, mh, 7); ctx.clip();
     ctx.imageSmoothingEnabled = false; ctx.drawImage(W.minimap, mx, my, mw, mh); ctx.imageSmoothingEnabled = true;
@@ -912,7 +930,7 @@ function drawHUDInner() {
   for (const m of W.msgs) {
     if (++mshown > (TM ? 2 : 3)) break;
     const a = clamp(m.t / m.max * 4, 0, 1); ctx.globalAlpha = a;
-    const words = m.text.split(' '), maxW = Math.min(VW - 60, 620); let line = '', lines = [];
+    const words = m.text.split(' '), maxW = TM && VW > VH ? clamp(VW * 0.42, 300, 520) : Math.min(VW - 60, 620); let line = '', lines = [];
     for (const w of words) { const tt = line ? line + ' ' + w : w; if (ctx.measureText(tt).width > maxW && line) { lines.push(line); line = w; } else line = tt; }
     lines.push(line);
     const lw = Math.max(...lines.map(l => ctx.measureText(l).width)) + (m.icon ? 40 : 22), lh = lines.length * 18 + 12;
@@ -981,12 +999,12 @@ function drawHUDInner() {
   // ----- arma y equipo -----
   // táctil apaisado: panel compacto bajo el minimapa (deja libre el arco de botones); vertical: en la columna izquierda
   const compact = TM && !small;
-  const PW = compact ? 250 : 280, PH = compact ? 64 : 96;
+  const PW = compact ? 170 : 280, PH = compact ? 38 : 96;
   const px0 = compact ? VW - 16 - PW : TM ? 12 : VW - 16 - PW;
   const py0 = compact ? Math.max(mapBottom, 14) + 2 : TM ? by + 96 + (p.bag || p.carry ? 62 : 0) : VH - 8 - PH;
   hudPanel(px0, py0, PW, PH, 0.8);
-  const ammoY = compact ? py0 + 24 : py0 + 46, ax0 = px0 + 16;
-  drawIcon(ctx, 'gun', compact ? px0 + PW - 18 : px0 + 22, compact ? py0 + 18 : py0 + 18, 15, '#95a1b3');
+  const ammoY = compact ? py0 + 20 : py0 + 46, ax0 = px0 + 16;
+  drawIcon(ctx, 'gun', compact ? px0 + PW - 18 : px0 + 22, compact ? py0 + 19 : py0 + 18, 15, '#95a1b3');
   if (!compact) txt(p.weapon.name + (p.silenced ? ' · silenciada' : ''), px0 + 36, py0 + 18, { s: 12, c: '#aab4c3', w: 600 });
   if (!p.masked) txt('Arma guardada', ax0, ammoY - 2, { s: 22, w: 400, f: DFONT, c: '#6b778a' });
   else if (p.reloadT > 0) { txt('RECARGANDO', ax0, ammoY - 2, { s: 26, w: 400, f: DFONT, c: '#f2c14e' }); bar(ax0, ammoY + 12, 130, 3, 1 - p.reloadT / p.weapon.reload, '#f2c14e'); }
@@ -997,7 +1015,7 @@ function drawHUDInner() {
   }
   const gear = [['ties', p.ties, null], ['coin', p.coins, 'X'], ['smoke', p.smoke, '4'], ['ecm', p.ecm, '3'], ['medkit', p.medkits, '5'], ['flame', p.thermite, 'H'], ['laptop', p.hackerUses, '1'], ['scope', p.sniperUses, '2']].filter(g => g[1] > 0 || g[0] === 'ties' || g[0] === 'coin');
   const gy = compact ? py0 + 48 : py0 + 68;
-  gear.forEach((g, i) => { const x = px0 + 24 + i * 30, y = gy; drawIcon(ctx, g[0], x, y, 17, g[1] > 0 ? '#dfe6f0' : '#5b6575'); txt(String(g[1]), x + 11, y + 6, { s: 10, w: 800, c: g[1] > 0 ? '#f2c14e' : '#5b6575' }); if (!TM && g[2]) keyCap(g[2], x, y + 17); });
+  if (!compact) gear.forEach((g, i) => { const x = px0 + 24 + i * 30, y = gy; drawIcon(ctx, g[0], x, y, 17, g[1] > 0 ? '#dfe6f0' : '#5b6575'); txt(String(g[1]), x + 11, y + 6, { s: 10, w: 800, c: g[1] > 0 ? '#f2c14e' : '#5b6575' }); if (!TM && g[2]) keyCap(g[2], x, y + 17); });
   // ----- acciones de contexto (derribo / gritar) -----
   if (!TM && !W.minigame && !W.showMap && p.masked) {
     const ctxActs = []; if (W.tdTarget) ctxActs.push(['F', 'fist', W.tdTarget.type === 'guard' && W.pagersUsed >= W.pagersMax ? 'Derribo (sin buscas: saltará la alarma)' : 'Derribo silencioso']); if (W.shoutOk) ctxActs.push(['Q', 'shout', 'Gritar: los civiles se tiran al suelo']);

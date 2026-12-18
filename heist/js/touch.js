@@ -60,9 +60,11 @@ const Touch = (() => {
   function layout() {
     if (!root.firstChild) return;
     const ts = size === 'g' ? 1.18 : 1; root.style.setProperty('--ts', ts);
-    const VWp = innerWidth, VHp = innerHeight, portrait = VHp > VWp;
+    // área útil sin la muesca ni la barra de gestos
+    const sf = typeof SAFE !== 'undefined' ? SAFE : { l: 0, r: 0, t: 0, b: 0 };
+    const VWp = innerWidth - sf.l - sf.r, VHp = innerHeight - sf.t - sf.b, portrait = VHp > VWp;
     const S = 132 * ts, m = 16, B = 54 * ts, U = 74 * ts;
-    const put = (el, x, y) => { el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px'; };
+    const put = (el, x, y) => { el.style.left = Math.round(x + sf.l) + 'px'; el.style.top = Math.round(y + sf.t) + 'px'; };
     const L = root.querySelector('#tsL'), R = root.querySelector('#tsR');
     const by = VHp - S - m - 12; put(L, m + 4, by); put(R, VWp - S - m - 4, by);
     // arco de acciones alrededor del joystick derecho
@@ -71,13 +73,20 @@ const Touch = (() => {
     for (const [k, deg, sz] of acts) { const a = deg * Math.PI / 180, el = root.querySelector(`.act[data-k="${k}"]`); const rr = k === 'KeyE' ? rad + 8 * ts : rad; put(el, cx + Math.cos(a) * rr - sz / 2, cy - Math.sin(a) * rr - sz / 2); }
     // acción secundaria (termita) justo encima de Usar
     const ue = root.querySelector('.act[data-k="KeyE"]'), he = root.querySelector('.act[data-k="KeyH"]');
-    put(he, parseFloat(ue.style.left) + (U - B) / 2, parseFloat(ue.style.top) - B - 12);
+    put(he, parseFloat(ue.style.left) - sf.l + (U - B) / 2, parseFloat(ue.style.top) - sf.t - B - 12);
     // fila de estados
-    const row = [...root.querySelectorAll('.tb.row')], gap = 8, rw = row.length * B + (row.length - 1) * gap;
-    let rx, ry;
+    const row = [...root.querySelectorAll('.tb.row:not(.hidden)')];
+    let rx, ry, RB = B, gap = 8;
     if (portrait) { rx = m + 4; ry = by - B - 34 * ts - 90 * ts; }
-    else { rx = Math.max(m + S + 26, Math.min((VWp - rw) / 2, cx - rad - U / 2 - rw - 16)); ry = VHp - B - m - 6; }
-    row.forEach((el, i) => put(el, rx + i * (B + gap), ry));
+    else {
+      // entre el joystick izquierdo y el botón Usar; en pantallas estrechas los botones se encogen para no taparlo
+      const x0 = m + S + 22, x1 = parseFloat(ue.style.left) - sf.l - 12;
+      const fit = (x1 - x0 - (row.length - 1) * 6) / row.length;
+      if (fit < B) { RB = Math.max(44, fit); gap = 6; }
+      const rw = row.length * RB + (row.length - 1) * gap;
+      rx = Math.max(x0, Math.min((VWp - rw) / 2, x1 - rw)); ry = VHp - RB - m - 6;
+    }
+    row.forEach((el, i) => { put(el, rx + i * (RB + gap), ry); el.style.width = el.style.height = RB === B ? '' : Math.round(RB) + 'px'; });
     // plano y pausa arriba a la derecha (junto al minimapa)
     const tops = [...root.querySelectorAll('.tb.top')], sb = 46 * ts;
     const hs = clamp(Math.min(VHp / 600, VWp / 1000), 0.62, 1) * ({ s: 0.85, m: 1, l: 1.15 }[(typeof Profile !== 'undefined' && Profile.settings.hud) || 'm']);
@@ -86,7 +95,7 @@ const Touch = (() => {
     // bandeja de equipo sobre el botón Equipo
     const g = root.querySelector('#tgear'), gb = root.querySelector('[data-k="gear"]');
     g.style.left = Math.max(8, Math.min(VWp - 8 - 7 * (B + 8) - 16, parseFloat(gb.style.left) - 2 * (B + 8))) + 'px';
-    g.style.top = 'auto'; g.style.bottom = (VHp - parseFloat(gb.style.top) + 10) + 'px';
+    g.style.top = 'auto'; g.style.bottom = (innerHeight - parseFloat(gb.style.top) + 10) + 'px';
     g.style.maxWidth = (VWp - 16) + 'px';
   }
   // estado de los botones según la situación del jugador
@@ -106,7 +115,7 @@ const Touch = (() => {
     q('KeyR').classList.toggle('off', !(p.masked && p.ammo < p.weapon.mag && p.reserve > 0));
     q('KeyC').classList.toggle('on', p.crouch);
     q('sprint').classList.toggle('on', !!Input.touchSprint);
-    const mk = q('KeyM'); mk.classList.toggle('hidden', p.masked); mk.querySelector('span').textContent = p.maskT > 0 ? Math.round(p.maskT / 0.8 * 100) + ' %' : 'Máscara';
+    const mk = q('KeyM'); if (mk.classList.contains('hidden') !== !!p.masked) { mk.classList.toggle('hidden', p.masked); layout(); } mk.querySelector('span').textContent = p.maskT > 0 ? Math.round(p.maskT / 0.8 * 100) + ' %' : 'Máscara';
     q('Tab').classList.toggle('on', !!W.showMap);
     // bandeja
     const tray = root.querySelector('#tgear'); tray.classList.toggle('hidden', !gearOpen || !!W.minigame);

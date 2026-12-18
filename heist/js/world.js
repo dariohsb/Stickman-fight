@@ -208,6 +208,8 @@ function lightFlash(x, y, r, life = 0.08, col = '#ffd890') { W.flashes.push({ x,
 function makeNoise(x, y, radius, kind) {
   if (W.demo) return;
   radius *= W.has('lluvia') ? 0.6 : 1;
+  // onda visible: enseña hasta dónde llega el ruido (los pasos normales no se dibujan para no ensuciar)
+  if (kind !== 'step' || radius >= 100) { (W.noiseFx || (W.noiseFx = [])).push({ x, y, r: radius, t: 0, kind }); if (W.noiseFx.length > 24) W.noiseFx.shift(); }
   for (const n of W.npcs) {
     if (n.down || n.dead || n.tied || n.hidden) continue;
     const d = dist(n.x, n.y, x, y); if (d > radius) continue;

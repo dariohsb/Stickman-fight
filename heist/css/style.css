@@ -16,7 +16,7 @@ button { font: inherit; color: inherit; }
 :focus { outline: none; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 
-#ui { position: fixed; inset: 0; z-index: 5; overflow: auto; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #2a3240 transparent; }
+#ui { position: fixed; inset: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); z-index: 5; overflow: auto; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #2a3240 transparent; }
 .screen { min-height: 100%; padding: 18px clamp(14px, 3vw, 34px) 36px; background: radial-gradient(ellipse at 50% 0%, rgba(7, 9, 13, .4), rgba(7, 9, 13, .94) 70%); animation: fadein .3s ease; }
 .wrap { max-width: 1240px; margin: 0 auto; }
 @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -271,6 +271,17 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .res-title { font-size: 36px; }
   .sumrow { padding: 5px 0; font-size: 13px; }
 }
+/* resultados en móvil apaisado: dos columnas para que el botón Continuar quepa sin desplazarse */
+@media (max-height: 520px) and (orientation: landscape) {
+  .results .res-card { width: min(900px, 96vw); display: grid; column-gap: 26px; grid-template-columns: 38% 1fr; grid-template-rows: auto auto 1fr auto auto auto;
+    grid-template-areas: "g l" "t l" "s l" "tot st" "xp un" "btn btn"; align-items: center; }
+  .results .res-a, .results .res-b { display: contents; }
+  .results .grade { grid-area: g; } .results .res-title { grid-area: t; } .results .res-sub { grid-area: s; align-self: start; }
+  .results .res-lines { grid-area: l; } .results .res-stats { grid-area: st; margin-top: 8px; align-self: start; } .results .unlock { grid-area: un; margin-top: 6px; }
+  .results .res-total { grid-area: tot; margin-top: 8px; } .results .res-total b { font-size: 34px; }
+  .results .res-xp { grid-area: xp; margin-top: 4px; } .results .row-btns { grid-area: btn; margin-top: 12px; }
+}
+
 /* acciones de contexto disponibles ahora mismo (derribo, gritar) */
 .tb.act.ready:not(.use) { opacity: 1; border-color: var(--gold); background: rgba(242, 193, 78, .32); box-shadow: 0 0 0 3px rgba(242, 193, 78, .28), 0 0 22px rgba(242, 193, 78, .45); }
 .tb.act.ready:not(.use) .i { color: var(--gold); }
@@ -286,3 +297,6 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .solve .ic { flex: 0 0 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: rgba(242, 193, 78, .12); color: var(--gold); }
 .opt.row.gear { display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; row-gap: 6px; align-items: start; }
 .opt.row.gear .qty { grid-column: 2; justify-self: end; }
+
+/* márgenes seguros (muesca, barra de gestos) para el HUD y los mandos */
+:root { --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); }

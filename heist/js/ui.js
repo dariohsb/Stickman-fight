@@ -309,17 +309,18 @@ Game.onEnd = (res) => {
   const unlocked = TARGETS.filter(t => t.rep > lvlBefore && t.rep <= lvlAfter);
   const g = gradeOf(res);
   el(`<div class="screen center results ${res.escaped ? 'win' : 'lose'}">
-    <div class="res-card" role="dialog" aria-labelledby="res-t">
+    <div class="res-card" role="dialog" aria-labelledby="res-t"><div class="res-a">
       <div class="grade ${g === 'C' || g === 'F' ? 'c' : ''}" aria-label="Nota ${g}">${g}</div>
       <h2 class="res-title" id="res-t">${res.escaped ? (res.stealth ? 'Golpe fantasma' : 'Golpe completado') : 'Golpe fallido'}</h2>
       <div class="res-sub">${res.escaped ? esc(TARGET[res.contract.target].name) + ' · ' + fmtTime(res.time) : esc(res.reason)}</div>
+      </div><div class="res-b">
       <div class="res-lines">${res.lines.map(([l, v]) => `<div class="sumrow ${v < 0 ? 'neg' : v > 0 ? 'pos' : ''}"><span>${esc(l)}</span><b>${v ? fmt$(v) : '—'}</b></div>`).join('')}</div>
       <div class="res-total"><span>Cobras</span><b id="payout" aria-live="polite">${fmt$(0)}</b></div>
       <div class="res-xp">+${res.xp} XP ${lvlAfter > lvlBefore ? `<b class="lvlup">¡Reputación ${lvlAfter}!</b>` : ''}</div>
       ${unlocked.length ? `<div class="unlock">${icon('unlock')} Nuevo objetivo: ${unlocked.map(t => esc(t.name)).join(', ')}</div>` : ''}
       <div class="res-stats"><div><b>${res.stats.kos}</b>Derribos</div><div><b>${res.stats.kills}</b>Bajas</div><div><b>${res.stats.tied}</b>Rehenes</div><div><b>${res.stats.detections}</b>Detecciones</div></div>
       <div class="row-btns"><button class="btn" id="retry">${icon('refresh')} Repetir contrato</button><button class="btn gold" id="cont" data-autofocus>Continuar ${icon('next')}</button></div>
-    </div></div>`, () => { showBoard(); startDemo(); });
+    </div></div></div>`, () => { showBoard(); startDemo(); });
   // cuenta progresiva del pago
   const out = UI.querySelector('#payout'), t0 = performance.now(), dur = Math.min(1600, 400 + res.payout / 60);
   const tick = now => { if (!out.isConnected) return; const f = clamp((now - t0) / dur, 0, 1); out.textContent = fmt$(Math.round(res.payout * (1 - Math.pow(1 - f, 3)))); if (f < 1) requestAnimationFrame(tick); else if (res.payout > 0) Sound.play('cash', 0.6); };
