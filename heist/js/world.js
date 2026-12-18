@@ -26,7 +26,7 @@ function createWorld(contract, loadout, profile, demo) {
   const wdef = WEAPONS[loadout.weapon] || WEAPONS.pistola;
   const ammoMul = 1 + 0.3 * (P.up.bolsillos || 0);
   w.player = {
-    x: L.playerStart.x, y: L.playerStart.y, r: 11, ang: -Math.PI / 2, hp: 100, maxHp: 100, armor: 40 + 40 * (P.up.chaleco || 0), maxArmor: 40 + 40 * (P.up.chaleco || 0), armorT: 0,
+    x: L.playerStart.x, y: L.playerStart.y, r: 11, ang: L.frontDoor ? Math.atan2(L.frontDoor.y - L.playerStart.y, L.frontDoor.x - L.playerStart.x) : -Math.PI / 2, hp: 100, maxHp: 100, armor: 40 + 40 * (P.up.chaleco || 0), maxArmor: 40 + 40 * (P.up.chaleco || 0), armorT: 0,
     stamina: 1, crouch: false, masked: L.night && !tg.alwaysOpen, maskT: 0, bag: null, carry: null, weapon: wdef, wid: loadout.weapon,
     silenced: wdef.silencable && P.up.silenciador > 0, ammo: wdef.mag, reserve: Math.round(wdef.reserve * ammoMul), reloadT: 0, fireT: 0, walk: 0, flashT: 0,
     ties: 2 + 2 * (P.up.bolsillos || 0) + (loadout.gear.bridas || 0) * 4, coins: 5, smoke: loadout.gear.humo || 0, ecm: loadout.gear.ecm || 0, medkits: loadout.gear.botiquin || 0,

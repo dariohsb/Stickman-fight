@@ -1,7 +1,7 @@
 'use strict';
 // ===== Interfaz: perfil, menús, contratos, planificación, tienda, resultados y ajustes =====
 const SAVE_KEY = 'golpeMaestro.v1';
-const DEFAULT_SETTINGS = { sfx: 0.8, music: 0.45, hud: 'm', shake: true, hints: true, coach: true, aimAssist: true, vibrate: true, touchSize: 'n' };
+const DEFAULT_SETTINGS = { sfx: 0.8, music: 0.45, view: 'fp', sens: '1', cones: true, hud: 'm', shake: true, hints: true, coach: true, aimAssist: true, vibrate: true, touchSize: 'n' };
 function defaultProfile() { return { cash: 2500, xp: 0, up: {}, weapons: ['pistola'], mask: 'payaso', contracts: [], stats: { heists: 0, wins: 0, ghost: 0, best: 0, total: 0 }, settings: { ...DEFAULT_SETTINGS }, lastLoadout: null, seenHelp: false }; }
 let Profile = (() => {
   try {
@@ -331,7 +331,7 @@ Game.onEnd = (res) => {
 
 // ---------- pausa ----------
 function showPause() {
-  Game.paused = true;
+  Game.paused = true; if (typeof FP !== 'undefined') FP.release();
   Touch.show(false);
   const total = W.secured + W.pocket;
   el(`<div class="screen center pause"><div class="res-card" role="dialog" aria-labelledby="pz-t">
@@ -345,7 +345,7 @@ function showPause() {
   on('#restart', 'click', async () => { if (!await ask({ title: 'Reiniciar el golpe', text: 'Empezarás desde la furgoneta con el mismo equipo. Perderás lo que lleves robado.', ok: 'Reiniciar' })) return; UI.classList.add('hidden'); screenBack = null; Game.paused = false; startWorld(current.contract, current.loadout, Profile, false); Touch.show(true); });
   on('#quit', 'click', async () => { if (!await ask({ title: 'Abandonar el golpe', text: 'El golpe contará como fallido y no cobrarás nada.', ok: 'Abandonar', danger: true })) return; Game.paused = false; UI.classList.add('hidden'); screenBack = null; endHeist(false, 'Has abandonado el golpe'); });
 }
-function resume() { UI.innerHTML = ''; UI.classList.add('hidden'); screenBack = null; Game.paused = false; Touch.show(true); }
+function resume() { UI.innerHTML = ''; UI.classList.add('hidden'); screenBack = null; Game.paused = false; Touch.show(true); Input.lookDX = Input.lookDY = 0; if (typeof FP !== 'undefined' && fpOn()) FP.lock(); }
 addEventListener('keydown', e => {
   if (e.code !== 'Escape' && e.code !== 'KeyP' && e.code !== 'Backspace') return;
   if (dialogOpen) { if (e.code === 'Escape') { e.preventDefault(); dialogOpen(); } return; }
@@ -409,10 +409,12 @@ const SOLUTIONS = [
 function showHelp(back) {
   const touch = Input.touchMode;
   const k = (...a) => a.map(x => `<kbd>${x}</kbd>`).join('');
+  const fpv = typeof fpWanted === 'function' && fpWanted();
   const keys = [
-    [k('W', 'A', 'S', 'D'), 'Moverse'], [k('Shift'), 'Correr'], [k('C'), 'Agacharse'], [k('Ratón'), 'Apuntar y disparar'], [k('R'), 'Recargar'],
+    [k('W', 'A', 'S', 'D'), fpv ? 'Avanzar, retroceder y moverse de lado' : 'Moverse'], [k('Shift'), 'Correr'], [k('C'), 'Agacharse'],
+    ...(fpv ? [[k('Ratón'), 'Mirar (haz clic para capturarlo)'], [k('Clic'), 'Disparar'], [k('←', '→'), 'Girar sin ratón']] : [[k('Ratón'), 'Apuntar y disparar']]), [k('R'), 'Recargar'],
     [k('E'), 'Interactuar (mantener)'], [k('H'), 'Acción alternativa: termita'], [k('M'), 'Ponerse la máscara (mantener)'], [k('F'), 'Derribo silencioso por la espalda'],
-    [k('Q'), 'Gritar: los civiles se tiran al suelo'], [k('G'), 'Lanzar bolsa o soltar cuerpo'], [k('X'), 'Lanzar moneda para distraer'], [k('T'), 'Marcar a quien está bajo el cursor'],
+    [k('Q'), 'Gritar: los civiles se tiran al suelo'], [k('G'), 'Lanzar bolsa o soltar cuerpo'], [k('X'), 'Lanzar moneda para distraer'], [k('T'), fpv ? 'Marcar a quien está en el centro de la mira' : 'Marcar a quien está bajo el cursor'],
     [k('1', '2', '3', '4', '5'), 'Hacker · Francotirador · ECM · Humo · Botiquín'], [k('Tab'), 'Plano del edificio'], [k('Esc'), 'Pausa · volver en los menús']];
   const tl = [['hand', 'Usar (mantener)'], ['fist', 'Derribo'], ['shout', 'Gritar'], ['bag', 'Lanzar bolsa'], ['crouch', 'Agacharse'], ['run', 'Correr'], ['reload', 'Recargar'], ['mask', 'Máscara (mantener)'], ['tools', 'Equipo'], ['map', 'Plano'], ['pause', 'Pausa']];
   el(`<div class="screen center help"><div class="res-card wide" role="dialog" aria-labelledby="hp-t">
@@ -425,13 +427,13 @@ function showHelp(back) {
         <li><b>Huida:</b> entra en la zona verde de la furgoneta y mantén Usar.</li>
       </ul>
       <h3>${icon('eyeoff')} Sigilo</h3><ul>
-        <li>Los conos amarillos son la vista de los guardias. El <b>?</b> se llena mientras te ven: si llega a <b>!</b>, sacan la radio y tienes unos segundos para neutralizarlos.</li>
+        <li>Los conos amarillos del suelo son la vista de los guardias (puedes ocultarlos en Ajustes). El <b>?</b> se llena mientras te ven: si llega a <b>!</b>, sacan la radio y tienes unos segundos para neutralizarlos.</li>
         <li>La oscuridad y agacharte te ocultan. Agachado tras un mostrador eres invisible.</li>
         <li>Derriba por la espalda, responde al buscapersonas (hay un límite por golpe) y esconde los cuerpos.</li>
         <li>Grita para tirar a los civiles al suelo y átalos, o llamarán a la policía.</li>
         <li>Corta la luz, neutraliza al vigilante de las cámaras o hackea su terminal. Lanza monedas para distraer.</li>
       </ul></div>
-      <div>${touch ? `<h3>${icon('touch')} Controles táctiles</h3><p class="muted" style="margin-bottom:10px">Toca cualquier punto de la mitad izquierda para moverte. El joystick derecho apunta y, si lo llevas al borde, dispara (con ayuda al apuntar). Toca a un enemigo para marcarlo. Los botones que brillan en dorado son los que puedes usar ahora mismo.</p><div class="tlegend">${tl.map(([i, n]) => `<div><span class="ic">${icon(i)}</span>${n}</div>`).join('')}</div>` : `<h3>${icon('hud')} Controles</h3><div class="keys">${keys.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('')}</div>`}
+      <div>${touch ? `<h3>${icon('touch')} Controles táctiles</h3><p class="muted" style="margin-bottom:10px">${fpv ? 'Toca la mitad izquierda para moverte y desliza el dedo por la derecha para mirar. El joystick derecho también gira y, si lo llevas al borde, dispara (con ayuda al apuntar).' : 'Toca cualquier punto de la mitad izquierda para moverte. El joystick derecho apunta y, si lo llevas al borde, dispara (con ayuda al apuntar).'} Toca a un enemigo para marcarlo. Los botones que brillan en dorado son los que puedes usar ahora mismo.</p><div class="tlegend">${tl.map(([i, n]) => `<div><span class="ic">${icon(i)}</span>${n}</div>`).join('')}</div>` : `<h3>${icon('hud')} Controles</h3><div class="keys">${keys.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('')}</div>`}
       <h3>${icon('bell')} Si suena la alarma</h3><ul><li>La policía llega en oleadas cada vez más duras, con pausas entre asaltos. Aprovecha las pausas para mover el botín.</li><li>El blindaje se regenera; la salud no. Recoge munición de los agentes abatidos.</li></ul></div>
     </div>
     <h3 style="margin-top:18px">${icon('tools')} Cada problema tiene su herramienta</h3>
@@ -450,6 +452,9 @@ function showSettings(back) {
     <h2 class="res-title" id="st-t">Ajustes</h2>
     <div class="set-row">${icon('volume')}<label for="sfx">Efectos</label><input type="range" min="0" max="1" step="0.05" id="sfx" value="${S.sfx}"></div>
     <div class="set-row">${icon('volume')}<label for="mus">Música</label><input type="range" min="0" max="1" step="0.05" id="mus" value="${S.music}"></div>
+    <div class="set-row">${icon('eye')}<span class="lab">Vista<small>Primera persona en 3D o vista cenital clásica</small></span>${pick('view', [['fp', '1.ª persona'], ['top', 'Cenital']])}</div>
+    <div class="set-row">${icon('target')}<span class="lab">Sensibilidad de la vista<small>Velocidad al girar con el ratón o el dedo</small></span>${pick('sens', [['0.6', 'Baja'], ['1', 'Media'], ['1.6', 'Alta']])}</div>
+    <div class="set-row">${icon('eyeoff')}<span class="lab">Conos de visión<small>Marca en el suelo lo que ven guardias y cámaras</small></span>${tog('cones', 'Conos de visión')}</div>
     <div class="set-row">${icon('hud')}<span class="lab">Tamaño de la interfaz<small>Textos y paneles durante el golpe</small></span>${pick('hud', [['s', 'S'], ['m', 'M'], ['l', 'L']])}</div>
     <div class="set-row">${icon('vibrate')}<span class="lab">Temblor de pantalla<small>Desactívalo si te molesta el movimiento</small></span>${tog('shake', 'Temblor de pantalla')}</div>
     <div class="set-row">${icon('flag')}<span class="lab">Guía paso a paso<small>Te dice qué hacer a continuación y lo marca en el mapa</small></span>${tog('coach', 'Guía paso a paso')}</div>

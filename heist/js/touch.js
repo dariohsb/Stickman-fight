@@ -102,6 +102,8 @@ const Touch = (() => {
   function refresh() {
     if (!isTouch || !visible || !W || !W.player) return;
     root.classList.toggle('mg', !!W.minigame);
+    const fpv = typeof fpOn === 'function' && fpOn(), lr = root.querySelector('#tsR .lbl'), ll = root.querySelector('#tsL .lbl');
+    if (lr.dataset.fp !== String(fpv)) { lr.dataset.fp = String(fpv); lr.textContent = fpv ? 'Girar · borde = disparar' : 'Apuntar · borde = disparar'; ll.textContent = fpv ? 'Mover' : 'Mover · o toca a la izquierda'; }
     const p = W.player;
     const q = k => root.querySelector(`.tb[data-k="${k}"]:not([data-gear])`);
     const use = q('KeyE'), act = W.acts && W.acts.find(a => a.key === 'KeyE');
@@ -145,12 +147,16 @@ const Touch = (() => {
         L.id = t.identifier; L.ox = t.clientX; L.oy = t.clientY; L.move(t); Sound.init();
         continue;
       }
+      // primera persona: deslizar el dedo gira la vista; un toque corto marca (o dispara con el francotirador)
+      if (visible && lookable() && look.id === null) { look.id = t.identifier; look.x = look.x0 = t.clientX; look.y = look.y0 = t.clientY; look.t0 = performance.now(); continue; }
       Input.mx = t.clientX; Input.my = t.clientY; Input.mdown = true; Input.mclick = true;
       if (playing()) Input.tapMark = true;
     }
   }, { passive: false });
-  cvs.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) { if (sticks.L && t.identifier === sticks.L.id) sticks.L.move(t); else { Input.mx = t.clientX; Input.my = t.clientY; } } }, { passive: false });
-  const cend = e => { let other = false; for (const t of e.changedTouches) { if (sticks.L && t.identifier === sticks.L.id) sticks.L.end(e); else other = true; } if (other) Input.mdown = false; };
+  const look = { id: null, x: 0, y: 0, x0: 0, y0: 0, t0: 0 };
+  const lookable = () => Game.state === 'play' && W && !W.minigame && !W.showMap && !W.ended && typeof fpOn === 'function' && fpOn();
+  cvs.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) { if (sticks.L && t.identifier === sticks.L.id) sticks.L.move(t); else if (t.identifier === look.id) { Input.lookDX += t.clientX - look.x; Input.lookDY += t.clientY - look.y; look.x = t.clientX; look.y = t.clientY; } else { Input.mx = t.clientX; Input.my = t.clientY; } } }, { passive: false });
+  const cend = e => { let other = false; for (const t of e.changedTouches) { if (sticks.L && t.identifier === sticks.L.id) sticks.L.end(e); else if (t.identifier === look.id) { look.id = null; if (Math.hypot(t.clientX - look.x0, t.clientY - look.y0) < 12 && performance.now() - look.t0 < 350) { Input.mx = t.clientX; Input.my = t.clientY; Input.mclick = true; Input.tapMark = true; } } else other = true; } if (other) Input.mdown = false; };
   cvs.addEventListener('touchend', cend); cvs.addEventListener('touchcancel', cend);
   if (isTouch) { build(); Input.touchMode = true; document.body.classList.add('touch'); }
   return {

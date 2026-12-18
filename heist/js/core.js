@@ -36,7 +36,7 @@ function rectDist(px, py, x0, y0, x1, y1) { const dx = Math.max(x0 - px, 0, px -
 // ===== Entrada =====
 const Input = {
   keys: {}, pressed: {}, released: {}, mx: 0, my: 0, mdown: false, mclick: false, mrclick: false, wheel: 0,
-  touchMode: false, touchMove: { x: 0, y: 0 }, touchAim: { x: 0, y: 0, active: false, fire: false },
+  touchMode: false, lookDX: 0, lookDY: 0, touchMove: { x: 0, y: 0 }, touchAim: { x: 0, y: 0, active: false, fire: false },
   down(k) { return !!this.keys[k]; }, hit(k) { return !!this.pressed[k]; },
   endFrame() { this.pressed = {}; this.released = {}; this.mclick = false; this.mrclick = false; this.wheel = 0; },
   press(k) { if (!this.keys[k]) this.pressed[k] = true; this.keys[k] = true; },

@@ -13,8 +13,9 @@ function resize() {
 const SAFE = { l: 0, r: 0, t: 0, b: 0 };
 function readSafe() { const cs = getComputedStyle(document.documentElement); for (const [k, v] of [['l', '--sal'], ['r', '--sar'], ['t', '--sat'], ['b', '--sab']]) SAFE[k] = parseFloat(cs.getPropertyValue(v)) || 0; }
 addEventListener('resize', () => { resize(); readSafe(); }); resize(); readSafe();
-cv.addEventListener('mousemove', e => { Input.mx = e.clientX; Input.my = e.clientY; });
-cv.addEventListener('mousedown', e => { Sound.init(); if (e.button === 0) { Input.mdown = true; Input.mclick = true; } if (e.button === 2) Input.mrclick = true; Input.mx = e.clientX; Input.my = e.clientY; });
+cv.addEventListener('mousemove', e => { Input.mx = e.clientX; Input.my = e.clientY; if (typeof FP !== 'undefined' && (FP.locked || FP.st.lockFailed)) { Input.lookDX += e.movementX || 0; Input.lookDY += e.movementY || 0; } });
+document.addEventListener('mousemove', e => { if (e.target !== cv && typeof FP !== 'undefined' && FP.locked) { Input.lookDX += e.movementX || 0; Input.lookDY += e.movementY || 0; } });
+cv.addEventListener('mousedown', e => { Sound.init(); if (typeof FP !== 'undefined' && fpOn() && !FP.locked && !FP.st.lockFailed && !W.minigame && !W.ended && !Game.paused && !Input.touchMode) { FP.lock(); return; } if (e.button === 0) { Input.mdown = true; Input.mclick = true; } if (e.button === 2) Input.mrclick = true; Input.mx = e.clientX; Input.my = e.clientY; });
 addEventListener('mouseup', e => { if (e.button === 0) Input.mdown = false; });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('wheel', e => { Input.wheel += e.deltaY; e.preventDefault(); }, { passive: false });
@@ -25,7 +26,7 @@ function updatePlayer(dt) {
   const p = W.player;
   if (p.downed || W.ended) { p.vx = p.vy = 0; return; }
   if (W.minigame) {
-    p.vx = p.vy = 0;
+    p.vx = p.vy = 0; Input.lookDX = Input.lookDY = 0;
     const cb = mgCancelRect;
     const tapCancel = Input.mclick && cb && Input.mx > cb.x && Input.mx < cb.x + cb.w && Input.my > cb.y && Input.my < cb.y + cb.h;
     if (Input.hit('Escape') || Input.hit('Backspace') || tapCancel) { W.minigame = null; Input.pressed.Escape = false; Input.mclick = false; Sound.play('ui', 0.5); return; }
@@ -33,17 +34,42 @@ function updatePlayer(dt) {
     if (r !== undefined) { const m = W.minigame; W.minigame = null; m.onDone(r); }
     return;
   }
+  const FPV = fpOn();
   const tapW = toWorld(Input.mx, Input.my);
-  // en táctil no hay ratón: el punto objetivo está delante del jugador, en la dirección del joystick derecho
-  const mw = Input.touchMode ? aimPoint(p) : tapW;
+  // en táctil (o en primera persona) no se apunta con el cursor: el punto objetivo está delante del jugador
+  const mw = Input.touchMode || FPV ? aimPoint(p) : tapW;
   // movimiento
   let mx = 0, my = 0;
+  if (FPV) {
+    // primera persona: girar con el ratón, deslizando el dedo, con el joystick derecho o con las flechas
+    const sens = (W.profile.settings && W.profile.settings.sens) || 1, zoom = W.sniperMode ? 0.35 : 1;
+    p.ang += Input.lookDX * 0.0023 * sens * zoom * (Input.touchMode ? 2.4 : 1);
+    FP.st.pitch = clamp(FP.st.pitch - Input.lookDY * 0.0018 * sens * zoom * (Input.touchMode ? 2.4 : 1), -0.6, 0.5);
+    Input.lookDX = Input.lookDY = 0;
+    if (Input.down('ArrowLeft')) p.ang -= 2.4 * dt * zoom; if (Input.down('ArrowRight')) p.ang += 2.4 * dt * zoom;
+    if (Input.touchMode && Input.touchAim.active) { const x = Input.touchAim.x; p.ang += Math.sign(x) * Math.min(1, x * x * 1.3) * 3.1 * dt * zoom; }
+    // ayuda al apuntar en táctil: la mira se acerca sola al enemigo que tengas casi delante
+    W.aimLock = null;
+    if (Input.touchMode && p.masked && !(W.profile.settings && W.profile.settings.aimAssist === false)) {
+      let best = null, bs = 0.14;
+      for (const n of W.npcs) { if (n.down || n.dead || n.gone || n.type === 'civ' || !n.vis) continue; const d = dist(p.x, p.y, n.x, n.y); if (d > 600) continue; const da = Math.abs(angDiff(p.ang, Math.atan2(n.y - p.y, n.x - p.x))); if (da < bs && losClear(p.x, p.y, n.x, n.y)) { bs = da; best = n; } }
+      if (best) { W.aimLock = best; if (Input.touchAim.active || Input.touchAim.fire) p.ang += angDiff(p.ang, Math.atan2(best.y - p.y, best.x - p.x)) * Math.min(1, dt * 5); }
+    }
+    let f = 0, s = 0;
+    if (Input.down('KeyW') || Input.down('ArrowUp')) f += 1; if (Input.down('KeyS') || Input.down('ArrowDown')) f -= 1;
+    if (Input.down('KeyA')) s -= 1; if (Input.down('KeyD')) s += 1;
+    if (Input.touchMode) { f -= Input.touchMove.y; s += Input.touchMove.x; }
+    const ca = Math.cos(p.ang), sa = Math.sin(p.ang);
+    mx = ca * f - sa * s; my = sa * f + ca * s;
+  } else {
   if (Input.down('KeyW') || Input.down('ArrowUp')) my -= 1; if (Input.down('KeyS') || Input.down('ArrowDown')) my += 1;
   if (Input.down('KeyA') || Input.down('ArrowLeft')) mx -= 1; if (Input.down('KeyD') || Input.down('ArrowRight')) mx += 1;
   if (Input.touchMode) { mx += Input.touchMove.x; my += Input.touchMove.y; }
+  }
   const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
   // apuntado
-  if (Input.touchMode) {
+  if (FPV) { }
+  else if (Input.touchMode) {
     if (Input.touchAim.active) {
       p.ang = Math.atan2(Input.touchAim.y, Input.touchAim.x);
       // ayuda al apuntar: se orienta hacia el enemigo (o cámara) más cercano a la dirección del joystick
@@ -82,7 +108,7 @@ function updatePlayer(dt) {
   if (p.moving) { p.stepT -= moved / (p.sprint ? 52 : 40); if (p.stepT <= 0) { p.stepT = 1; Sound.play('step', p.crouch ? 0.12 : p.sprint ? 0.55 : 0.28); if (p.masked && !p.crouch) makeNoise(p.x, p.y, p.sprint ? 150 : 32, 'step'); } }
   // disparo
   const wantFire = Input.touchMode ? Input.touchAim.fire : (p.weapon.auto ? Input.mdown : Input.mclick);
-  if (W.sniperMode) { if (Input.mclick) sniperShot(tapW); if (Input.hit('Escape') || Input.mrclick) W.sniperMode = false; }
+  if (W.sniperMode) { if (Input.mclick) { if (FPV) { const n = FP.pickScreen(innerWidth / 2, innerHeight / 2, n => n.type !== 'civ' && n.vis, 90); sniperShot(n ? { x: n.x, y: n.y } : mw); } else sniperShot(tapW); } if (Input.hit('Escape') || Input.mrclick) W.sniperMode = false; }
   else if (wantFire) { if (p.masked) playerFire(); else if (Input.mclick || Input.touchAim.fire) hint('nomask', Input.touchMode ? 'Mantén el botón Máscara para ponértela y sacar el arma.' : 'Mantén [M] para ponerte la máscara y sacar el arma.'); }
   if (Input.hit('KeyR')) startReload();
   p.fireT -= dt; p.flashT -= dt;
@@ -98,8 +124,8 @@ function updatePlayer(dt) {
   if (Input.hit('Digit3')) useECM();
   if (Input.hit('Digit4')) useSmoke(mw.x, mw.y);
   if (Input.hit('Digit5')) useMedkit();
-  if (Input.hit('KeyT')) markTarget(mw);
-  if (Input.tapMark) { Input.tapMark = false; if (!W.sniperMode && !W.showMap) markTarget(tapW); }
+  if (Input.hit('KeyT')) { if (FPV) { const n = FP.pickScreen(innerWidth / 2, innerHeight / 2, null, 110); if (n) { n.markT = W.alarm ? 8 : 14; Sound.play('beep', 0.5); } } else markTarget(mw); }
+  if (Input.tapMark) { Input.tapMark = false; if (!W.sniperMode && !W.showMap) { if (FPV) { const n = FP.pickScreen(Input.mx, Input.my, null, 80); if (n) { n.markT = W.alarm ? 8 : 14; Sound.play('beep', 0.5); } } else markTarget(tapW); } }
   if (Input.hit('Tab')) W.showMap = !W.showMap;
   updateInteraction(dt);
   // botín directo a la furgoneta
@@ -248,7 +274,10 @@ function gatherActions() {
     const total = W.secured + W.pocket;
     add({ id: 'van', key: 'KeyE', d: 99, label: total >= L.minTake ? 'Escapar con ' + fmt$(total) : `Escapar (objetivo: ${fmt$(total)} / ${fmt$(L.minTake)})`, time: 1.5, x: (L.van.x0 + L.van.x1) / 2, y: L.van.y0, fn: () => endHeist(true) });
   }
-  acts.sort((a, b) => a.d - b.d);
+  if (fpOn()) { // en primera persona manda lo que tienes delante
+    const k = a => a.d + (a.x != null && a.d < 99 ? Math.abs(angDiff(p.ang, Math.atan2(a.y - p.y, a.x - p.x))) * 22 : 0);
+    acts.sort((a, b) => k(a) - k(b));
+  } else acts.sort((a, b) => a.d - b.d);
   return acts;
 }
 function actForInter(it) {
@@ -308,7 +337,7 @@ function placeDrill(dr, kind) {
   if (kind === 'drill') { msg('Taladro en marcha. Vigila que no se atasque.', '#f2c14e', 4); hint('drill', 'El taladro hace ruido: los guardias cercanos vendrán a mirar. Si lo ven, darán la alarma.'); }
   else { msg('¡Termita! Va a llamar mucho la atención.', '#ff8c5a', 4); }
 }
-function startMG(m, onDone) { m.onDone = onDone; W.minigame = m; W.inter = null; W.interProg = 0; }
+function startMG(m, onDone) { if (typeof FP !== 'undefined') FP.release(); m.onDone = onDone; W.minigame = m; W.inter = null; W.interProg = 0; }
 function updateInteraction(dt) {
   const p = W.player;
   const acts = gatherActions(); W.acts = acts;
@@ -467,6 +496,7 @@ function updateCamera(dt) {
 
 // ---------- final ----------
 function endHeist(escaped, reason) {
+  if (typeof FP !== 'undefined') FP.release();
   if (W.ended) return;
   W.ended = true; W.endT = 0;
   const L = W.L, tg = W.tg;
@@ -495,6 +525,15 @@ function endHeist(escaped, reason) {
 
 // ---------- render ----------
 function render() {
+  if (fpOn() && FP.render()) {
+    // vista en primera persona: el lienzo 2D queda como capa transparente para el HUD
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, VW, VH);
+    if (!W.minigame && !W.showMap) fpWorldUI();
+    if (W.L.rain) drawRain();
+    drawHUD();
+    return;
+  }
+  if (typeof FP !== 'undefined') FP.hide();
   const L = W.L, z = ZOOM, p = W.player;
   const shOn = W.shake && !(W.profile.settings && W.profile.settings.shake === false); const shx = shOn ? rnd.range(-W.shake, W.shake) : 0, shy = shOn ? rnd.range(-W.shake, W.shake) : 0;
   const cx = W.cam.x + shx / z, cy = W.cam.y + shy / z;
@@ -781,9 +820,10 @@ function drawHUD() {
   ctx.save(); ctx.translate(SAFE.l, SAFE.t); ctx.scale(hs, hs); VW = (rw - SAFE.l - SAFE.r) / hs; VH = (rh - SAFE.t - SAFE.b) / hs;
   try { drawHUDInner(); } finally { VW = rw; VH = rh; ctx.restore(); }
   // retícula
-  if (!Input.touchMode && !W.minigame && !W.showMap) {
-    const m = { x: Input.mx, y: Input.my };
-    const spread = p.masked ? (p.weapon.spread * (p.moving ? 1.6 : 1) * (p.crouch ? 0.6 : 1)) * dist(0, 0, (Input.mx - VW / 2), (Input.my - VH / 2)) + 6 : 4;
+  const FPV = fpOn();
+  if ((!Input.touchMode || FPV) && !W.minigame && !W.showMap && !(FPV && W.sniperMode)) {
+    const m = FPV ? { x: VW / 2, y: VH / 2 } : { x: Input.mx, y: Input.my };
+    const spread = p.masked ? (p.weapon.spread * (p.moving ? 1.6 : 1) * (p.crouch ? 0.6 : 1)) * (FPV ? 260 : dist(0, 0, (Input.mx - VW / 2), (Input.my - VH / 2))) + 6 : 4;
     const rc = p.masked ? (p.reloadT > 0 ? 'rgba(255,200,90,0.9)' : 'rgba(255,255,255,0.92)') : 'rgba(159,230,255,0.7)';
     ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 3.5;
     const cross = () => { if (p.masked) { const s = clamp(spread, 6, 40); ctx.beginPath(); ctx.moveTo(m.x - s - 7, m.y); ctx.lineTo(m.x - s, m.y); ctx.moveTo(m.x + s, m.y); ctx.lineTo(m.x + s + 7, m.y); ctx.moveTo(m.x, m.y - s - 7); ctx.lineTo(m.x, m.y - s); ctx.moveTo(m.x, m.y + s); ctx.lineTo(m.x, m.y + s + 7); ctx.stroke(); } else { ctx.beginPath(); ctx.arc(m.x, m.y, 5, 0, TAU); ctx.stroke(); } };
@@ -795,7 +835,7 @@ function drawHUD() {
   if (W.minigame) W.minigame.draw(ctx, VW, VH);
 }
 // posición en pantalla (coordenadas del HUD) de un punto del mundo
-function toHud(x, y) { return { x: ((x - W.cam.x) * ZOOM - SAFE.l) / HUDS, y: ((y - W.cam.y) * ZOOM - SAFE.t) / HUDS }; }
+function toHud(x, y, h = 34) { if (fpOn()) { const s = FP.toScreen(x, h, y); return { x: (s.x - SAFE.l) / HUDS, y: (s.y - SAFE.t) / HUDS }; } return { x: ((x - W.cam.x) * ZOOM - SAFE.l) / HUDS, y: ((y - W.cam.y) * ZOOM - SAFE.t) / HUDS }; }
 function edgeArrow(x, y, col, ic, label) {
   // flecha en el borde de la pantalla hacia (x, y)
   const cx = VW / 2, cy = VH / 2, a = Math.atan2(y - cy, x - cx), mx = VW / 2 - 46, my = VH / 2 - 46;
@@ -811,7 +851,7 @@ function edgeArrow(x, y, col, ic, label) {
 }
 function drawHUDInner() {
   const p = W.player, L = W.L, t = W.t, small = VW < 760, TM = Input.touchMode;
-  if (W.hitDirs) for (const h of W.hitDirs) if (h.t > 0) { const a = h.a; ctx.save(); ctx.translate(VW / 2, VH / 2); ctx.rotate(a); ctx.fillStyle = `rgba(255,50,60,${h.t * 0.7})`; ctx.beginPath(); ctx.moveTo(110, -18); ctx.quadraticCurveTo(136, 0, 110, 18); ctx.lineTo(118, 0); ctx.fill(); ctx.restore(); }
+  if (W.hitDirs) for (const h of W.hitDirs) if (h.t > 0) { const a = fpOn() ? h.a - p.ang - Math.PI / 2 : h.a; ctx.save(); ctx.translate(VW / 2, VH / 2); ctx.rotate(a); ctx.fillStyle = `rgba(255,50,60,${h.t * 0.7})`; ctx.beginPath(); ctx.moveTo(110, -18); ctx.quadraticCurveTo(136, 0, 110, 18); ctx.lineTo(118, 0); ctx.fill(); ctx.restore(); }
   // ----- indicadores fuera de pantalla: amenazas y furgoneta -----
   if (!W.showMap && !W.minigame) {
     if (!W.alarm) for (const n of W.npcs) {
@@ -1087,7 +1127,8 @@ let lastT = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
   try {
-    if (W && (Game.state === 'play' || Game.state === 'demo')) { if (!Game.paused) update(dt); render(); }
+    if (W && (Game.state === 'play' || Game.state === 'demo')) { W._fpDt = dt; if (!Game.paused) update(dt); render(); }
+    else if (typeof FP !== 'undefined') FP.hide();
   } catch (e) { console.error(e); }
   Input.endFrame();
   requestAnimationFrame(frame);
