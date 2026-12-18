@@ -1,7 +1,7 @@
 'use strict';
 // ===== Interfaz: perfil, menús, contratos, planificación, tienda, resultados y ajustes =====
 const SAVE_KEY = 'golpeMaestro.v1';
-const DEFAULT_SETTINGS = { sfx: 0.8, music: 0.45, hud: 'm', shake: true, hints: true, touchSize: 'n' };
+const DEFAULT_SETTINGS = { sfx: 0.8, music: 0.45, hud: 'm', shake: true, hints: true, coach: true, aimAssist: true, vibrate: true, touchSize: 'n' };
 function defaultProfile() { return { cash: 2500, xp: 0, up: {}, weapons: ['pistola'], mask: 'payaso', contracts: [], stats: { heists: 0, wins: 0, ghost: 0, best: 0, total: 0 }, settings: { ...DEFAULT_SETTINGS }, lastLoadout: null, seenHelp: false }; }
 let Profile = (() => {
   try {
@@ -180,6 +180,40 @@ function showBoard() {
 }
 
 // ---------- planificación ----------
+// ---------- consejos de planificación: qué te vas a encontrar y qué herramienta resuelve cada problema ----------
+function planAdvice(L, contract) {
+  const tg = L.tg, out = [];
+  const civs = L.civSpecs.filter(c => !c.outside).length, cams = L.camSpecs.length, lasers = L.laserSpecs.length;
+  const manager = L.open && L.hasKeycardDoors && tg.staff[1] > 0;
+  out.push(['eye', L.open ? '<b>Reconocimiento:</b> entra sin máscara. En las zonas públicas nadie sospecha; el suelo oscuro es zona privada y si te pillan allí te echan.' : '<b>De noche:</b> todo el edificio es zona privada y empiezas con la máscara puesta. Agáchate en las zonas oscuras y evita las linternas.']);
+  out.push(['camera', L.security ? '<b>Cámaras:</b> las vigila un guardia en la sala de seguridad. Si lo derribas o hackeas su terminal, dejan de avisar.' : '<b>Cámaras:</b> nadie las vigila, así que avisan solas. Esquiva sus conos o ciégalas con el hacker, el ECM, el apagón o un disparo silenciado.']);
+  if (L.vault) {
+    const src = [];
+    if (L.codeNote) src.push('apuntado en algún despacho o taquilla');
+    if (manager) src.push('lo sabe el gerente');
+    if (L.terminal) src.push('está en el terminal de seguridad');
+    out.push(['vault', '<b>Bóveda:</b> el código la abre en silencio' + (src.length ? ' (' + src.join('; ') + ')' : '') + '. Sin código: taladro (ruidoso, se atasca) o termita (rápida y muy ruidosa).']);
+  } else out.push(['lock', '<b>Sin bóveda:</b> el botín está en la caja fuerte del encargado, las cajas registradoras y el almacén.']);
+  out.push(['fist', `<b>Guardias:</b> derríbalos por la espalda. Su buscapersonas sonará: responde manteniendo Usar (máximo ${contract.mods.includes('buscas') ? 2 : DIFF[contract.diff || 'normal'].pagers}) y esconde el cuerpo en una taquilla.`]);
+  if (L.open && civs) out.push(['shout', `<b>Civiles (${civs}):</b> si te ven con máscara, llamarán a la policía. Grita para que se tiren al suelo, átalos y llévatelos de la vista de los guardias.`]);
+  if (lasers) out.push(['warn', '<b>Láseres:</b> cruzarlos dispara la alarma. Pasa cuando parpadeen o apágalos con el apagón o el terminal.']);
+  if (L.inter.some(i => i.kind === 'case')) out.push(['gem', '<b>Vitrinas:</b> romperlas hace ruido. El cortavidrios las abre en silencio.']);
+  return out;
+}
+function planRecommend(L, contract, reveal) {
+  const r = {}, civs = L.civSpecs.filter(c => !c.outside).length, cams = L.camSpecs.length;
+  if (L.inter.some(i => i.kind === 'case')) r.cortavidrios = 'Hay vitrinas';
+  if (L.open && civs >= 4) r.bridas = 'Muchos civiles';
+  if (L.open && civs >= 4) r.ecm = 'Corta sus llamadas';
+  else if (!L.security && cams >= 4) r.ecm = 'Cámaras sin vigilante';
+  if (!L.security && cams >= 3) r.hacker = 'Cámaras sin vigilante';
+  if (cams >= 7) r.humo = 'Muchas cámaras';
+  if (!reveal) r.planos = 'No conoces el edificio';
+  if (L.hasKeycardDoors) r.topo = 'Puertas con tarjeta';
+  if (L.vault && !L.codeNote && !L.terminal) r.termita = 'Código difícil de conseguir';
+  if (L.guardSpecs.length >= 6) r.tirador = 'Muchos guardias';
+  return r;
+}
 let plan = null;
 function showPlan(contract) {
   const tg = TARGET[contract.target];
@@ -190,6 +224,7 @@ function showPlan(contract) {
     const L = levelFor(contract, plan.diff, plan.assets);
     const reveal = plan.assets.includes('planos') || contract.mods.includes('planos');
     const c = cost();
+    const rec = planRecommend(L, contract, reveal);
     const police = Math.round(tg.police * DIFF[plan.diff].police * (plan.assets.includes('conductor') ? 1.5 : 1) * (contract.mods.includes('alerta') ? 0.6 : 1));
     const scroll = UI.scrollTop;
     el(`<div class="screen plan"><div class="wrap">${topbar()}
@@ -206,18 +241,17 @@ function showPlan(contract) {
               ${tg.special ? `<div>${icon('gem')}<span>Objetivo opcional: <b>${esc(tg.special.name)}</b> (${fmt$(L.specialValue)})</span></div>` : ''}
               <div>${icon('shield')}<span>Guardias: <b>${reveal ? L.guardSpecs.length : '¿?'}</b> · Cámaras: <b>${reveal ? L.camSpecs.length : '¿?'}</b></span></div>
               <div>${icon('bell')}<span>Si salta la alarma, la policía llega en <b>~${police} s</b></span></div>
-              <div>${icon('vault')}<span>${L.vault ? 'Hay una bóveda: taladro, termita o el código si lo encuentras.' : 'Sin bóveda: busca la caja fuerte del encargado.'}</span></div>
-              <div>${icon('camera')}<span>${L.security ? 'Sala de seguridad: neutraliza al vigilante o hackea el sistema para cegar las cámaras.' : 'Sin sala de seguridad: las cámaras avisan automáticamente.'}</span></div>
             </div>
           </section>
+          <section class="card" aria-label="Cómo abordarlo en sigilo"><h3>${icon('eyeoff')} Cómo hacerlo sin que salte la alarma</h3><div class="intel advice">${planAdvice(L, contract).map(([i, t]) => `<div>${icon(i)}<span>${keyText(t)}</span></div>`).join('')}</div></section>
           <section class="card"><h3>${icon('warn')} Dificultad</h3><div class="seg" role="group" aria-label="Dificultad">${DIFFS.map(d => `<button class="btn small" aria-pressed="${plan.diff === d.id}" data-d="${d.id}">${esc(d.name)}<small>×${d.pay} botín</small></button>`).join('')}</div></section>
         </div>
         <div class="col">
           <section class="card"><h3>${icon('gun')} Arma</h3><div class="list" role="radiogroup" aria-label="Arma">${Object.entries(WEAPONS).filter(([k]) => Profile.weapons.includes(k)).map(([k, w]) => `<button class="opt ${plan.weapon === k ? 'sel' : ''}" role="radio" aria-checked="${plan.weapon === k}" data-w="${k}"><b>${esc(w.name)}</b><small>${esc(w.desc)}${w.silencable && Profile.up.silenciador ? ' · Silenciada' : ''}</small></button>`).join('')}</div>${Profile.weapons.length < 4 ? '<p class="muted" style="font-size:13px">Compra más armas en la Guarida.</p>' : ''}</section>
-          <section class="card"><h3>${icon('bag')} Equipo</h3><div class="list">${Object.entries(GEAR).map(([k, g]) => { const n = plan.gear[k] || 0, max = k === 'cortavidrios' ? 1 : 3; return `<div class="opt row gear"><span class="ic">${icon(g.icon)}</span><div><div class="nm"><b>${esc(g.name)}</b><span class="price">${fmt$(g.price)}</span></div><small>${esc(g.desc)}</small></div><div class="qty"><button class="q" data-g="${k}" data-v="-1" aria-label="Quitar ${esc(g.name)}" ${n <= 0 ? 'disabled' : ''}>−</button><b aria-live="polite">${n}</b><button class="q" data-g="${k}" data-v="1" aria-label="Añadir ${esc(g.name)} (${fmt$(g.price)})" ${n >= max ? 'disabled' : ''}>+</button></div></div>`; }).join('')}</div></section>
+          <section class="card"><h3>${icon('bag')} Equipo</h3><div class="list">${Object.entries(GEAR).map(([k, g]) => { const n = plan.gear[k] || 0, max = k === 'cortavidrios' ? 1 : 3; return `<div class="opt row gear"><span class="ic">${icon(g.icon)}</span><div><div class="nm"><b>${esc(g.name)}</b><span class="price">${fmt$(g.price)}</span></div>${rec[k] ? `<span class="rec">${icon('star')} Recomendado · ${esc(rec[k])}</span>` : ''}<small>${esc(keyText(g.desc, true))}</small></div><div class="qty"><button class="q" data-g="${k}" data-v="-1" aria-label="Quitar ${esc(g.name)}" ${n <= 0 ? 'disabled' : ''}>−</button><b aria-live="polite">${n}</b><button class="q" data-g="${k}" data-v="1" aria-label="Añadir ${esc(g.name)} (${fmt$(g.price)})" ${n >= max ? 'disabled' : ''}>+</button></div></div>`; }).join('')}</div></section>
         </div>
         <div class="col">
-          <section class="card"><h3>${icon('users')} Activos</h3><div class="list">${Object.entries(ASSETS).map(([k, a]) => `<button class="opt row ${plan.assets.includes(k) ? 'sel' : ''}" aria-pressed="${plan.assets.includes(k)}" data-a="${k}"><span class="ic">${icon(a.icon)}</span><div><b>${esc(a.name)}</b><small>${esc(a.desc)}</small></div><span class="price">${fmt$(a.price)}</span></button>`).join('')}</div></section>
+          <section class="card"><h3>${icon('users')} Activos</h3><div class="list">${Object.entries(ASSETS).map(([k, a]) => `<button class="opt row ${plan.assets.includes(k) ? 'sel' : ''}" aria-pressed="${plan.assets.includes(k)}" data-a="${k}"><span class="ic">${icon(a.icon)}</span><div><b>${esc(a.name)}</b>${rec[k] ? `<span class="rec">${icon('star')} Recomendado · ${esc(rec[k])}</span>` : ''}<small>${esc(keyText(a.desc, true))}</small></div><span class="price">${fmt$(a.price)}</span></button>`).join('')}</div></section>
           <section class="card"><h3>${icon('mask')} Máscara</h3><div class="masks" role="radiogroup" aria-label="Máscara">${MASKS.map(m => { const lk = m.rep > repLevel(); return `<button class="mask ${Profile.mask === m.id ? 'sel' : ''} ${lk ? 'lock' : ''}" role="radio" aria-checked="${Profile.mask === m.id}" data-m="${m.id}" aria-label="${esc(m.name)}${lk ? ', bloqueada hasta reputación ' + m.rep : ''}"><canvas width="88" height="88" data-mask="${m.id}"></canvas>${lk ? icon('lock') : esc(m.name.split(' ')[0])}</button>`; }).join('')}</div></section>
           <section class="card summary" aria-label="Resumen"><div class="sumrow"><span>Coste de la preparación</span><b>${fmt$(c)}</b></div><div class="sumrow"><span>Tu dinero</span><b>${fmt$(Profile.cash)}</b></div><div class="sumrow pos"><span>Te quedará</span><b>${fmt$(Math.max(0, Profile.cash - c))}</b></div>
             <button class="btn big gold" id="go" data-autofocus ${c > Profile.cash ? 'disabled' : ''}>${c > Profile.cash ? 'Dinero insuficiente' : 'Empezar el golpe'}</button></section>
@@ -251,6 +285,7 @@ function launchHeist(contract, loadout) {
   document.body.classList.add('playing');
   startWorld(current.contract, loadout, Profile, false);
   Touch.show(true);
+  if (Touch.isTouch && innerHeight > innerWidth * 1.15) setTimeout(() => toast('Consejo: gira el móvil en horizontal para ver más del edificio'), 1200);
   cv.focus && cv.focus();
 }
 function gradeOf(res) {
@@ -358,6 +393,18 @@ function showShop(tab) {
 function statbar(name, f) { return `<div class="sb"><span>${name}</span><div role="img" aria-label="${name} ${Math.round(clamp(f, 0.05, 1) * 100)} %"><i style="width:${clamp(f, 0.05, 1) * 100}%"></i></div></div>`; }
 
 // ---------- ayuda ----------
+const SOLUTIONS = [
+  ['camera', 'Una cámara vigila el paso', 'Rodea su cono, pasa cuando gire o ciégala: hacker [1], ECM [3], apagón en el cuadro eléctrico o un disparo silenciado. Si derribas al vigilante de la sala de seguridad, ninguna avisa.'],
+  ['shield', 'Un guardia te corta el camino', 'Lanza una moneda [X] lejos para que vaya a mirar, acércate agachado [C] por la espalda y derríbalo [F], o tapa su vista con humo [4].'],
+  ['warn', 'Un guardia te ha visto y saca la radio', 'Tienes unos segundos: derríbalo [F] o dispárale antes de que termine de hablar.'],
+  ['pager', 'Suena el buscapersonas de un guardia', 'Mantén [E] junto a él para responder. Hay un límite por golpe: no derribes a más guardias de la cuenta.'],
+  ['users', 'Un cuerpo o un rehén a la vista', 'Cárgalo [E] y llévalo a una taquilla. Si un guardia lo ve, dará la alarma.'],
+  ['phone', 'Un civil te ha visto con máscara', 'Grita [Q] para que se tire al suelo y átalo con bridas [E]. Si ya está llamando, el ECM [3] corta la llamada.'],
+  ['door', 'Una puerta cerrada', 'Fuerza la cerradura [E]. Las de lector necesitan tarjeta: la lleva el gerente o está en algún cajón.'],
+  ['vault', 'La bóveda', 'El código la abre en silencio: búscalo en notas, sácaselo al gerente o hackea el terminal de seguridad. Si no, taladro (ruidoso) o termita [H] (muy ruidosa).'],
+  ['bolt', 'Láseres y zonas muy iluminadas', 'El cuadro eléctrico de fuera corta la luz: cámaras y láseres se apagan, pero los guardias sacan la linterna.'],
+  ['bag', 'Bolsas pesadas', 'Lánzalas [G] por encima de mostradores y hacia la furgoneta. Con oro encima no puedes correr.']
+];
 function showHelp(back) {
   const touch = Input.touchMode;
   const k = (...a) => a.map(x => `<kbd>${x}</kbd>`).join('');
@@ -383,9 +430,11 @@ function showHelp(back) {
         <li>Grita para tirar a los civiles al suelo y átalos, o llamarán a la policía.</li>
         <li>Corta la luz, neutraliza al vigilante de las cámaras o hackea su terminal. Lanza monedas para distraer.</li>
       </ul></div>
-      <div>${touch ? `<h3>${icon('touch')} Controles táctiles</h3><p class="muted" style="margin-bottom:10px">Joystick izquierdo para moverte; el derecho apunta y, si lo llevas al borde, dispara.</p><div class="tlegend">${tl.map(([i, n]) => `<div><span class="ic">${icon(i)}</span>${n}</div>`).join('')}</div>` : `<h3>${icon('hud')} Controles</h3><div class="keys">${keys.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('')}</div>`}
+      <div>${touch ? `<h3>${icon('touch')} Controles táctiles</h3><p class="muted" style="margin-bottom:10px">Toca cualquier punto de la mitad izquierda para moverte. El joystick derecho apunta y, si lo llevas al borde, dispara (con ayuda al apuntar). Toca a un enemigo para marcarlo. Los botones que brillan en dorado son los que puedes usar ahora mismo.</p><div class="tlegend">${tl.map(([i, n]) => `<div><span class="ic">${icon(i)}</span>${n}</div>`).join('')}</div>` : `<h3>${icon('hud')} Controles</h3><div class="keys">${keys.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('')}</div>`}
       <h3>${icon('bell')} Si suena la alarma</h3><ul><li>La policía llega en oleadas cada vez más duras, con pausas entre asaltos. Aprovecha las pausas para mover el botín.</li><li>El blindaje se regenera; la salud no. Recoge munición de los agentes abatidos.</li></ul></div>
     </div>
+    <h3 style="margin-top:18px">${icon('tools')} Cada problema tiene su herramienta</h3>
+    <div class="solve">${SOLUTIONS.map(([ic, pr, so]) => `<div class="sv"><span class="ic">${icon(ic)}</span><div><b>${pr}</b><span>${keyText(so, true)}</span></div></div>`).join('')}</div>
     <div class="row-btns"><button class="btn gold" id="ok" data-autofocus>Entendido</button></div>
   </div></div>`, back);
   on('#ok', 'click', back);
@@ -402,8 +451,11 @@ function showSettings(back) {
     <div class="set-row">${icon('volume')}<label for="mus">Música</label><input type="range" min="0" max="1" step="0.05" id="mus" value="${S.music}"></div>
     <div class="set-row">${icon('hud')}<span class="lab">Tamaño de la interfaz<small>Textos y paneles durante el golpe</small></span>${pick('hud', [['s', 'S'], ['m', 'M'], ['l', 'L']])}</div>
     <div class="set-row">${icon('vibrate')}<span class="lab">Temblor de pantalla<small>Desactívalo si te molesta el movimiento</small></span>${tog('shake', 'Temblor de pantalla')}</div>
-    <div class="set-row">${icon('bulb')}<span class="lab">Consejos durante el golpe</span>${tog('hints', 'Consejos durante el golpe')}</div>
-    ${Touch.isTouch ? `<div class="set-row">${icon('touch')}<span class="lab">Botones táctiles</span>${pick('touchSize', [['n', 'Normal'], ['g', 'Grandes']])}</div>` : ''}
+    <div class="set-row">${icon('flag')}<span class="lab">Guía paso a paso<small>Te dice qué hacer a continuación y lo marca en el mapa</small></span>${tog('coach', 'Guía paso a paso')}</div>
+    <div class="set-row">${icon('bulb')}<span class="lab">Consejos durante el golpe<small>Explican cada herramienta cuando es útil</small></span>${tog('hints', 'Consejos durante el golpe')}</div>
+    ${Touch.isTouch ? `<div class="set-row">${icon('touch')}<span class="lab">Botones táctiles</span>${pick('touchSize', [['n', 'Normal'], ['g', 'Grandes']])}</div>
+    <div class="set-row">${icon('target')}<span class="lab">Ayuda al apuntar<small>El disparo se orienta hacia el enemigo más cercano a tu mira</small></span>${tog('aimAssist', 'Ayuda al apuntar')}</div>
+    <div class="set-row">${icon('vibrate')}<span class="lab">Vibración<small>Al ser detectado, recibir daño o saltar la alarma</small></span>${tog('vibrate', 'Vibración')}</div>` : ''}
     <div class="row-btns col"><button class="btn" id="fs">${icon('expand')} Pantalla completa</button>${Game.paused ? '' : `<button class="btn danger" id="reset">${icon('trash')} Borrar todo el progreso</button>`}<button class="btn gold" id="ok" data-autofocus>Volver</button></div>
   </div></div>`, back);
   const upd = () => { S.sfx = +UI.querySelector('#sfx').value; S.music = +UI.querySelector('#mus').value; applySettings(); saveProfile(); };

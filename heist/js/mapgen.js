@@ -451,7 +451,14 @@ function genLevel(contract) {
       const p = place(r, 'crate', 1, 1, { access: true, margin: 0 }); if (p) searchable(p, 'Registrar caja').contents.push('keycard');
     }
   }
-  if (vault && R.chance(tg.codeChance) && searchables.length) { R.pick(searchables).contents.push('code'); L.vaultCode = Array.from({ length: 4 }, () => R.int(0, 9)).join(''); }
+  // la bóveda siempre tiene un código: apuntado en algún sitio, en la cabeza del gerente o en el sistema de seguridad.
+  // así siempre existe un camino silencioso (código) además del taladro y la termita.
+  if (vault) {
+    L.vaultCode = Array.from({ length: 4 }, () => R.int(0, 9)).join('');
+    const hasOther = !!L.terminal || (open && tg.staff[1] > 0 && L.hasKeycardDoors);
+    if (searchables.length && (R.chance(Math.max(tg.codeChance, 0.5)) || !hasOther)) { const pool = reachSearch.length ? reachSearch : searchables; const s = R.pick(pool); s.contents.push('code'); L.codeNote = s; }
+    else if (!hasOther) { const rr = L.rooms.filter(r => reach[r.id] && !r.pub); const r = rr.length ? R.pick(rr) : lobby; const p = place(r, 'crate', 1, 1, { access: true, margin: 0 }); if (p) { const s = searchable(p, 'Registrar caja'); s.contents.push('code'); L.codeNote = s; } }
+  }
   for (const s of searchables) { if (R.chance(s.contents.length ? 0.4 : 0.75)) s.contents.push({ cash: V(R.int(60, 260)) }); }
   // objeto especial
   if (tg.special && !L.specialInter) {

@@ -271,3 +271,18 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .res-title { font-size: 36px; }
   .sumrow { padding: 5px 0; font-size: 13px; }
 }
+/* acciones de contexto disponibles ahora mismo (derribo, gritar) */
+.tb.act.ready:not(.use) { opacity: 1; border-color: var(--gold); background: rgba(242, 193, 78, .32); box-shadow: 0 0 0 3px rgba(242, 193, 78, .28), 0 0 22px rgba(242, 193, 78, .45); }
+.tb.act.ready:not(.use) .i { color: var(--gold); }
+.stick.floating { border-color: rgba(255, 255, 255, .3); background: radial-gradient(circle, rgba(255, 255, 255, .04) 40%, rgba(255, 255, 255, .1)); }
+.stick.floating .lbl { display: none; }
+.rec { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; padding: 2px 8px; border-radius: 999px; background: rgba(242, 193, 78, .14); color: var(--gold); font-size: 11.5px; font-weight: 700; }
+.rec .i { width: 11px; height: 11px; }
+.intel.advice > div { align-items: flex-start; }
+.intel.advice b { color: #fff; }
+.solve { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-top: 10px; }
+.solve .sv { display: flex; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, .03); font-size: 13.5px; color: #c7d0dc; }
+.solve .sv b { display: block; color: #fff; font-size: 14px; margin-bottom: 2px; }
+.solve .ic { flex: 0 0 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: rgba(242, 193, 78, .12); color: var(--gold); }
+.opt.row.gear { display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; row-gap: 6px; align-items: start; }
+.opt.row.gear .qty { grid-column: 2; justify-self: end; }

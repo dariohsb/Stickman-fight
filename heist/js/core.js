@@ -51,3 +51,5 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => Input.release(e.code));
 addEventListener('blur', () => { for (const k in Input.keys) Input.keys[k] = false; Input.mdown = false; });
+// vibración en móviles (se puede desactivar en Ajustes)
+function haptic(ms) { try { if (Input.touchMode && navigator.vibrate && !(typeof W !== 'undefined' && W && W.profile && W.profile.settings && W.profile.settings.vibrate === false)) navigator.vibrate(ms); } catch (e) { } }

@@ -10,10 +10,11 @@ const Touch = (() => {
   const GEAR_BTNS = [['KeyX', 'coin', 'Moneda', 'coins'], ['Digit4', 'smoke', 'Humo', 'smoke'], ['Digit3', 'ecm', 'ECM', 'ecm'], ['Digit5', 'medkit', 'Botiquín', 'medkits'], ['Digit1', 'laptop', 'Hacker', 'hackerUses'], ['Digit2', 'scope', 'Tirador', 'sniperUses'], ['KeyT', 'flag', 'Marcar', null]];
   function build() {
     root.innerHTML = `
-      <div class="stick left" id="tsL" aria-label="Joystick de movimiento"><div class="knob">${icon('run')}</div><span class="lbl">Mover</span></div>
+      <div class="stick left" id="tsL" aria-label="Joystick de movimiento"><div class="knob">${icon('run')}</div><span class="lbl">Mover · o toca a la izquierda</span></div>
       <div class="stick right" id="tsR" aria-label="Joystick para apuntar y disparar"><div class="knob">${icon('target')}</div><span class="lbl">Apuntar · borde = disparar</span></div>
       ${btn('KeyE', 'hand', 'Usar', 'use act', 'Usar o interactuar (mantener)')}
       ${btn('KeyF', 'fist', 'Derribo', 'act', 'Derribo silencioso')}
+      ${btn('KeyH', 'flame', 'Termita', 'act alt hidden', 'Usar termita')}
       ${btn('KeyQ', 'shout', 'Gritar', 'act', 'Gritar para intimidar')}
       ${btn('KeyG', 'bag', 'Lanzar', 'act', 'Lanzar bolsa o soltar cuerpo')}
       ${btn('KeyC', 'crouch', 'Agachar', 'row', 'Agacharse')}
@@ -29,7 +30,8 @@ const Touch = (() => {
       const st = sticks[side] = { id: null, ox: 0, oy: 0, x: 0, y: 0, el: s };
       s.addEventListener('touchstart', e => { e.preventDefault(); Sound.init(); const t = e.changedTouches[0]; st.id = t.identifier; const r = s.getBoundingClientRect(); st.ox = r.left + r.width / 2; st.oy = r.top + r.height / 2; move(t); }, { passive: false });
       s.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === st.id) move(t); }, { passive: false });
-      const end = e => { for (const t of e.changedTouches) if (t.identifier === st.id) { st.id = null; st.x = st.y = 0; knob.style.transform = ''; s.classList.remove('fire'); apply(); } };
+      const end = e => { for (const t of e.changedTouches) if (t.identifier === st.id) { st.id = null; st.x = st.y = 0; knob.style.transform = ''; s.classList.remove('fire'); if (st.float) { st.float = false; s.classList.remove('floating'); layout(); } apply(); } };
+      st.move = t => move(t); st.end = end;
       s.addEventListener('touchend', end); s.addEventListener('touchcancel', end);
       function move(t) { const m = s.offsetWidth * 0.38; let dx = t.clientX - st.ox, dy = t.clientY - st.oy; const d = Math.hypot(dx, dy); if (d > m) { dx = dx / d * m; dy = dy / d * m; } st.x = dx / m; st.y = dy / m; knob.style.transform = `translate(${dx}px,${dy}px)`; apply(); }
     }
@@ -67,6 +69,9 @@ const Touch = (() => {
     const cx = VWp - S / 2 - m - 4, cy = by + S / 2, rad = S / 2 + 58 * ts;
     const acts = [['KeyE', 180, U], ['KeyF', 145, B], ['KeyG', 112, B], ['KeyQ', 80, B]];
     for (const [k, deg, sz] of acts) { const a = deg * Math.PI / 180, el = root.querySelector(`.act[data-k="${k}"]`); const rr = k === 'KeyE' ? rad + 8 * ts : rad; put(el, cx + Math.cos(a) * rr - sz / 2, cy - Math.sin(a) * rr - sz / 2); }
+    // acción secundaria (termita) justo encima de Usar
+    const ue = root.querySelector('.act[data-k="KeyE"]'), he = root.querySelector('.act[data-k="KeyH"]');
+    put(he, parseFloat(ue.style.left) + (U - B) / 2, parseFloat(ue.style.top) - B - 12);
     // fila de estados
     const row = [...root.querySelectorAll('.tb.row')], gap = 8, rw = row.length * B + (row.length - 1) * gap;
     let rx, ry;
@@ -92,11 +97,12 @@ const Touch = (() => {
     const q = k => root.querySelector(`.tb[data-k="${k}"]:not([data-gear])`);
     const use = q('KeyE'), act = W.acts && W.acts.find(a => a.key === 'KeyE');
     use.classList.toggle('ready', !!act && !act.blocked && !(act.needMask && !p.masked));
-    use.querySelector('span').textContent = act ? (act.blocked ? 'Bloqueado' : 'Usar') : 'Usar';
+    const verb = act ? act.label.split(/[\s:(]/)[0].replace(/le$/, '') : ''; use.querySelector('span').textContent = act ? (act.blocked ? 'Bloqueado' : (verb.length > 2 && verb.length <= 10 ? verb : 'Usar')) : 'Usar';
     use.setAttribute('aria-label', act ? act.label : 'Usar o interactuar');
-    q('KeyF').classList.toggle('off', !p.masked || !!p.carry);
-    q('KeyQ').classList.toggle('off', !p.masked);
+    q('KeyF').classList.toggle('off', !p.masked || !!p.carry); q('KeyF').classList.toggle('ready', !!W.tdTarget);
+    q('KeyQ').classList.toggle('off', !p.masked); q('KeyQ').classList.toggle('ready', !!W.shoutOk);
     const g = q('KeyG'); g.classList.toggle('off', !p.bag && !p.carry); g.querySelector('span').textContent = p.carry ? 'Soltar' : 'Lanzar';
+    const hAct = W.acts && W.acts.find(a => a.key === 'KeyH'); q('KeyH').classList.toggle('hidden', !hAct); if (hAct) q('KeyH').setAttribute('aria-label', hAct.label);
     q('KeyR').classList.toggle('off', !(p.masked && p.ammo < p.weapon.mag && p.reserve > 0));
     q('KeyC').classList.toggle('on', p.crouch);
     q('sprint').classList.toggle('on', !!Input.touchSprint);
@@ -117,13 +123,26 @@ const Touch = (() => {
   addEventListener('orientationchange', () => setTimeout(layout, 200));
   // toques sobre el lienzo: minijuegos y francotirador (como ratón) y marcar enemigos tocándolos
   const cvs = document.getElementById('game');
+  // joystick flotante: tocar cualquier punto libre de la mitad izquierda coloca ahí el joystick de movimiento
+  const playing = () => Game.state === 'play' && W && !W.minigame && !W.sniperMode && !W.showMap && !W.ended;
   cvs.addEventListener('touchstart', e => {
-    const t = e.changedTouches[0]; Input.mx = t.clientX; Input.my = t.clientY; Input.mdown = true; Input.mclick = true; e.preventDefault();
+    e.preventDefault();
     if (gearOpen) { gearOpen = false; refresh(); }
-    if (Game.state === 'play' && W && !W.minigame && !W.sniperMode && !W.showMap) Input.tapMark = true;
+    for (const t of e.changedTouches) {
+      const L = sticks.L;
+      if (visible && playing() && L && L.id === null && t.clientX < innerWidth * 0.42 && t.clientY > innerHeight * 0.3) {
+        const el = L.el, w = el.offsetWidth; L.float = true; el.classList.add('floating');
+        el.style.left = (t.clientX - w / 2) + 'px'; el.style.top = (t.clientY - w / 2) + 'px';
+        L.id = t.identifier; L.ox = t.clientX; L.oy = t.clientY; L.move(t); Sound.init();
+        continue;
+      }
+      Input.mx = t.clientX; Input.my = t.clientY; Input.mdown = true; Input.mclick = true;
+      if (playing()) Input.tapMark = true;
+    }
   }, { passive: false });
-  cvs.addEventListener('touchmove', e => { const t = e.changedTouches[0]; Input.mx = t.clientX; Input.my = t.clientY; e.preventDefault(); }, { passive: false });
-  cvs.addEventListener('touchend', () => { Input.mdown = false; });
+  cvs.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) { if (sticks.L && t.identifier === sticks.L.id) sticks.L.move(t); else { Input.mx = t.clientX; Input.my = t.clientY; } } }, { passive: false });
+  const cend = e => { let other = false; for (const t of e.changedTouches) { if (sticks.L && t.identifier === sticks.L.id) sticks.L.end(e); else other = true; } if (other) Input.mdown = false; };
+  cvs.addEventListener('touchend', cend); cvs.addEventListener('touchcancel', cend);
   if (isTouch) { build(); Input.touchMode = true; document.body.classList.add('touch'); }
   return {
     isTouch,

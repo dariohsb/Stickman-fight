@@ -193,7 +193,10 @@ function moveEnt(e, dx, dy, isNPC) {
 }
 
 // ---------- mensajes, ruido, partículas ----------
-function msg(text, col = '#fff', dur = 4, icon) { W.msgs.unshift({ text, col, t: dur, max: dur, icon }); if (W.msgs.length > 6) W.msgs.pop(); }
+// en táctil, las teclas [X] se traducen al nombre del botón en pantalla
+const TOUCH_KEYS = { E: 'Usar', Q: 'Gritar', G: 'Lanzar', C: 'Agachar', F: 'Derribo', M: 'Máscara', X: 'Moneda', 4: 'Humo', 3: 'ECM', 5: 'Botiquín', 1: 'Hacker', 2: 'Tirador', H: 'Termita', R: 'Recargar' };
+function keyText(text, strip) { if (strip && Input.touchMode) return text.replace(/\s?\[[A-Z0-9]\]/g, ''); return Input.touchMode ? text.replace(/\s?\[([A-Z0-9])\]/g, (m, k) => TOUCH_KEYS[k] ? ' (' + TOUCH_KEYS[k] + ')' : '').replace(/\[T\]/g, '') : text; }
+function msg(text, col = '#fff', dur = 4, icon) { text = keyText(text); W.msgs.unshift({ text, col, t: dur, max: dur, icon }); if (W.msgs.length > 6) W.msgs.pop(); }
 function banner(text, sub, col = '#ff3b4e', dur = 3) { W.banner = { text, sub, col, t: dur, max: dur }; }
 function floatText(x, y, text, col = '#6fdc8c') { W.texts.push({ x, y, text, col, t: 1.6, max: 1.6 }); }
 function say(n, text, dur = 2.4) { n.speech = text; n.speechT = dur; }
@@ -272,7 +275,8 @@ function hasFlashlight(n) { return n.type !== 'civ' && (W.L.night || !W.power) &
 function canSeePoint(n, x, y, fov, range) {
   const d = dist(n.x, n.y, x, y);
   if (d > range) return false;
-  if (d > 34) { const a = Math.atan2(y - n.y, x - n.x); if (Math.abs(angDiff(n.ang, a)) > fov / 2) return false; }
+  // muy pegado se nota la presencia aunque sea por la espalda (pero solo casi tocándose)
+  if (d > 21) { const a = Math.atan2(y - n.y, x - n.x); if (Math.abs(angDiff(n.ang, a)) > fov / 2) return false; }
   return losClear(n.x, n.y, x, y);
 }
 function behindCover(n) {
@@ -316,9 +320,9 @@ function guardAlert(n, x, y, kind) {
   if (W.alarm || n.state === 'alert' || n.state === 'combat') return;
   n.state = 'alert'; n.alertKind = kind; n.radioT = W.diff.radio; n.lastSeen = { x, y }; n.path = null; n.susp = 1;
   n.ang = Math.atan2(y - n.y, x - n.x);
-  Sound.at('spotted', n.x, n.y, 900, 0.9); W.stats.detections++;
+  Sound.at('spotted', n.x, n.y, 900, 0.9); W.stats.detections++; haptic(80);
   say(n, kind === 'player' ? '¡Eh! ¡Alto ahí!' : kind === 'body' ? '¿Qué demonios...?' : kind === 'gun' ? '¡Disparos!' : '¡Central, tenemos un problema!');
-  if (kind === 'player') hint('radio', 'Un guardia te ha visto y va a usar la radio. ¡Neutralízalo antes de que termine!');
+  if (kind === 'player' && W.profile.settings && W.profile.settings.coach === false) hint('radio', 'Un guardia te ha visto y va a usar la radio. ¡Neutralízalo antes de que termine!');
 }
 function investigate(n, x, y, look = 4) {
   if (n.state === 'alert' || n.state === 'combat' || n.state === 'escort') return;
@@ -339,7 +343,7 @@ function guardPerceive(n, dt) {
   n.seesPlayer = vis > 0;
   if (vis > 0) {
     const p = W.player;
-    let rate = (0.55 + 2.4 * vis * vis) * W.diff.det * (p.crouch ? 0.55 : 1) * (p.sprint ? 1.25 : 1) * (1 - 0.12 * (W.profile.up.sigilo || 0));
+    let rate = (0.4 + 1.9 * vis * vis) * W.diff.det * (p.crouch ? 0.55 : 1) * (p.sprint ? 1.25 : 1) * (1 - 0.12 * (W.profile.up.sigilo || 0));
     if (kind === 'trespass') rate *= 0.4;
     if (n.state === 'investigate' || n.state === 'susp') rate *= 1.4;
     n.susp = Math.min(1, n.susp + rate * dt);
@@ -353,10 +357,18 @@ function guardPerceive(n, dt) {
     n.susp = Math.max(0, n.susp - 0.16 * dt);
   }
   // evidencias
+  // evidencias: el guardia tarda un instante en darse cuenta (más si está lejos o a oscuras)
+  let sawEv = null;
   if (n.state !== 'alert') for (const e of W.evidence) {
     if (e.ref === n) continue;
-    if (canSeePoint(n, e.x, e.y, 2.0, 280 * lerp(0.5, 1, W.L.light[W.L.idx(...tileOf(e.x, e.y))] || 0.3))) { guardAlert(n, e.x, e.y, e.kind === 'thermite' ? 'thermite' : e.kind); if (e.kind === 'body' || e.kind === 'tied') { n.ang = Math.atan2(e.y - n.y, e.x - n.x); } break; }
+    const rng = 280 * lerp(0.5, 1, W.L.light[W.L.idx(...tileOf(e.x, e.y))] || 0.3);
+    if (canSeePoint(n, e.x, e.y, 2.0, rng)) { sawEv = e; const de = dist(n.x, n.y, e.x, e.y); n.evT = (n.evT || 0) + dt * (0.8 + 1.8 * (1 - de / rng)) * W.diff.det; break; }
   }
+  if (sawEv) {
+    n.stim = { x: sawEv.x, y: sawEv.y, kind: sawEv.kind }; n.susp = Math.max(n.susp, Math.min(0.95, n.evT));
+    if (n.state !== 'susp' && n.state !== 'escort') { n.prevState = n.state; n.state = 'susp'; n.path = null; Sound.at('susp', n.x, n.y, 500, 0.6); }
+    if (n.evT >= 1) { n.evT = 0; guardAlert(n, sawEv.x, sawEv.y, sawEv.kind === 'thermite' ? 'thermite' : sawEv.kind); n.ang = Math.atan2(sawEv.y - n.y, sawEv.x - n.x); }
+  } else n.evT = Math.max(0, (n.evT || 0) - dt * 0.5);
 }
 function updateGuard(n, dt) {
   n.percT -= dt;
@@ -457,7 +469,7 @@ function hurtPlayer(dmg, src) {
   const p = W.player; if (p.downed || W.ended) return;
   p.armorT = 4.5;
   if (p.armor > 0) { const a = Math.min(p.armor, dmg); p.armor -= a; dmg -= a; Sound.play('hit', 0.6); }
-  if (dmg > 0) { p.hp -= dmg; W.hurtFlash = Math.min(1, W.hurtFlash + 0.35); Sound.play('hurt', 0.7); }
+  if (dmg > 0) { haptic(25); p.hp -= dmg; W.hurtFlash = Math.min(1, W.hurtFlash + 0.35); Sound.play('hurt', 0.7); }
   W.shake = Math.max(W.shake, 4);
   if (src) W.hitDirs = (W.hitDirs || []).concat([{ a: Math.atan2(src.y - p.y, src.x - p.x), t: 1 }]).slice(-6);
   if (p.hp <= 0) { p.hp = 0; p.downed = true; p.carry && dropBody(); endHeist(false, 'Te han abatido. La policía te detiene.'); }
@@ -476,7 +488,7 @@ function civPerceive(n, dt) {
   if (kind) {
     const vis = npcSeesPlayer(n);
     if (vis > 0) {
-      if (kind === 'player') { n.susp += (1.2 + 3 * vis) * dt * W.diff.det; if (n.susp >= 1) civPanic(n, p.x, p.y); }
+      if (kind === 'player') { n.susp += (0.5 + 1.6 * vis) * dt * W.diff.det; if (n.susp >= 1) civPanic(n, p.x, p.y); }
       else if (n.staff && n.state !== 'reported') { n.susp += 0.6 * dt; if (n.susp >= 1) { n.state = 'reported'; n.reportT = 3; say(n, '¡Seguridad! Hay alguien aquí.'); const g = nearestGuard(n.x, n.y); if (g && g.state !== 'alert') { g.susp = Math.max(g.susp, 0.6); investigate(g, p.x, p.y, 4); } } }
     } else n.susp = Math.max(0, n.susp - 0.3 * dt);
   } else n.susp = Math.max(0, n.susp - 0.3 * dt);
@@ -519,7 +531,7 @@ function updateCiv(n, dt) {
 // ---------- alarma y policía ----------
 function triggerAlarm(reason, src) {
   if (W.alarm || W.demo || W.ended) return;
-  W.alarm = true; W.alarmReason = reason; W.alarmT = W.t;
+  W.alarm = true; W.alarmReason = reason; W.alarmT = W.t; haptic([70, 60, 140]);
   const conductor = (W.loadout.assets || []).includes('conductor') ? 1.5 : 1;
   const arrive = W.tg.police * W.diff.police * conductor * (W.has('alerta') ? 0.6 : 1);
   W.police = { phase: 'waiting', arriveT: arrive, wave: 0, t: 0, spawnT: 0 };
@@ -649,7 +661,7 @@ function secureBag(b) {
 }
 
 // ---------- cuerpos ----------
-function pickBody(n) { const p = W.player; p.carry = n; n.carried = true; Sound.play('thud', 0.5); hint('body', 'Llevas un cuerpo: escóndelo en una taquilla o contenedor con [E], o suéltalo con [G].'); }
+function pickBody(n) { const p = W.player; p.carry = n; n.carried = true; Sound.play('thud', 0.5); hint('body', 'Llévalo a una taquilla o un contenedor (la guía te marca el más cercano) y pulsa [E]. Con [G] lo sueltas.'); }
 function dropBody() { const p = W.player, n = p.carry; if (!n) return; p.carry = null; n.carried = false; n.x = p.x + Math.cos(p.ang) * 16; n.y = p.y + Math.sin(p.ang) * 16; collideCircle(n, true); n.ang = p.ang; Sound.play('thud', 0.5); }
 
 // ---------- equipamiento ----------

@@ -73,20 +73,20 @@ const UPGRADES = {
 };
 
 const GEAR = {
-  bridas: { name: 'Bridas', icon: 'ties', price: 250, qty: 4, desc: '+4 bridas para atar civiles intimidados.' },
-  humo: { name: 'Granada de humo', icon: 'smoke', price: 700, qty: 1, desc: '[4] Nube que bloquea la visión durante 12 s.' },
-  ecm: { name: 'Inhibidor ECM', icon: 'ecm', price: 1800, qty: 1, desc: '[3] Apaga cámaras y móviles durante 15 s.' },
-  botiquin: { name: 'Botiquín', icon: 'medkit', price: 900, qty: 1, desc: '[5] Recupera toda la salud.' },
-  termita: { name: 'Termita', icon: 'flame', price: 3500, qty: 1, desc: 'Abre una bóveda en 12 s. Muy llamativa.' },
-  cortavidrios: { name: 'Cortavidrios', icon: 'gem', price: 500, qty: 1, desc: 'Abre vitrinas en silencio. Reutilizable.' }
+  bridas: { name: 'Bridas', icon: 'ties', price: 250, qty: 4, desc: '+4 bridas. Ata a los civiles que tiras al suelo gritando: atados ya no se levantan ni avisan. Empiezas con 2.' },
+  humo: { name: 'Granada de humo', icon: 'smoke', price: 700, qty: 1, desc: '[4] Lánzala entre tú y un guardia o una cámara: nadie ve a través de la nube en 12 s. Para cruzar un pasillo vigilado o para huir.' },
+  ecm: { name: 'Inhibidor ECM', icon: 'ecm', price: 1800, qty: 1, desc: '[3] 15 s sin cámaras ni móviles. Úsalo cuando un civil vaya a llamar a la policía o para cruzar una zona llena de cámaras.' },
+  botiquin: { name: 'Botiquín', icon: 'medkit', price: 900, qty: 1, desc: '[5] Recupera toda la salud. Solo hace falta si acabas a tiros.' },
+  termita: { name: 'Termita', icon: 'flame', price: 3500, qty: 1, desc: '[H] en la puerta de la bóveda: la abre en 12 s, pero hace muchísimo ruido. Plan B si no consigues el código.' },
+  cortavidrios: { name: 'Cortavidrios', icon: 'gem', price: 500, qty: 1, desc: 'Abre vitrinas en silencio (romperlas atrae a todo el que lo oiga). Reutilizable.' }
 };
 
 const ASSETS = {
-  hacker: { name: 'Hacker remoto', icon: 'laptop', price: 2500, desc: '[1] Pone las cámaras en bucle 20 s. Dos usos.' },
-  planos: { name: 'Planos del edificio', icon: 'map', price: 1500, desc: 'Mapa revelado y guardias marcados al empezar.' },
-  conductor: { name: 'Conductor experto', icon: 'van', price: 1500, desc: 'La policía tarda un 50 % más en llegar.' },
-  tirador: { name: 'Francotirador', icon: 'scope', price: 4000, desc: '[2] Neutraliza en silencio al objetivo bajo el cursor. Dos usos.' },
-  topo: { name: 'Infiltrado', icon: 'keycard', price: 3000, desc: 'Un guardia menos y empiezas con la tarjeta de acceso.' }
+  hacker: { name: 'Hacker remoto', icon: 'laptop', price: 2500, desc: '[1] Pone todas las cámaras en bucle 20 s, dos veces. Para cruzar las zonas más vigiladas.' },
+  planos: { name: 'Planos del edificio', icon: 'map', price: 1500, desc: 'Ves todo el plano y a los guardias desde el principio: sabrás dónde está la bóveda sin explorar.' },
+  conductor: { name: 'Conductor experto', icon: 'van', price: 1500, desc: 'La policía tarda un 50 % más en llegar. Solo útil si vas a lo ruidoso.' },
+  tirador: { name: 'Francotirador', icon: 'scope', price: 4000, desc: '[2] Dos disparos silenciosos a guardias visibles. Su buscapersonas sonará igual: tendrás que responder.' },
+  topo: { name: 'Infiltrado', icon: 'keycard', price: 3000, desc: 'Un guardia menos y empiezas con la tarjeta que abre las puertas con lector.' }
 };
 
 const MASKS = [

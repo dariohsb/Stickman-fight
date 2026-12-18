@@ -40,7 +40,18 @@ function updatePlayer(dt) {
   if (Input.touchMode) { mx += Input.touchMove.x; my += Input.touchMove.y; }
   const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
   // apuntado
-  if (Input.touchMode) { if (Input.touchAim.active) p.ang = Math.atan2(Input.touchAim.y, Input.touchAim.x); else if (ml > 0.2) p.ang += angDiff(p.ang, Math.atan2(my, mx)) * Math.min(1, dt * 10); }
+  if (Input.touchMode) {
+    if (Input.touchAim.active) {
+      p.ang = Math.atan2(Input.touchAim.y, Input.touchAim.x);
+      // ayuda al apuntar: se orienta hacia el enemigo (o cámara) más cercano a la dirección del joystick
+      if (p.masked && !(W.profile.settings && W.profile.settings.aimAssist === false)) {
+        let best = null, bs = 0.32;
+        for (const n of W.npcs) { if (n.down || n.dead || n.gone || n.type === 'civ' || !n.vis) continue; const d = dist(p.x, p.y, n.x, n.y); if (d > 560) continue; const da = Math.abs(angDiff(p.ang, Math.atan2(n.y - p.y, n.x - p.x))); if (da < bs && losClear(p.x, p.y, n.x, n.y)) { bs = da; best = n; } }
+        if (!best && !W.alarm) for (const c of W.cams) { if (c.dead || !c.seen) continue; const d = dist(p.x, p.y, c.x, c.y); if (d > 420) continue; const da = Math.abs(angDiff(p.ang, Math.atan2(c.y - p.y, c.x - p.x))); if (da < 0.22 && losClear(p.x, p.y, c.x, c.y)) { best = c; break; } }
+        if (best) { p.ang = Math.atan2(best.y - p.y, best.x - p.x); W.aimLock = best; } else W.aimLock = null;
+      }
+    } else { W.aimLock = null; if (ml > 0.2) p.ang += angDiff(p.ang, Math.atan2(my, mx)) * Math.min(1, dt * 10); }
+  }
   else p.ang = Math.atan2(mw.y - p.y, mw.x - p.x);
   if (Input.hit('KeyC') || Input.hit('ControlLeft')) { p.crouch = !p.crouch; }
   // máscara
@@ -112,18 +123,29 @@ function shout() {
   if (!W.alarm) makeNoise(p.x, p.y, 240, 'shout');
   if (n0) hint('tie', 'Los civiles tirados al suelo se levantan pasado un rato: átalos con bridas [E] para que no avisen.');
 }
-function takedown() {
-  const p = W.player; if (!p.masked || p.carry) return;
-  let best = null, bd = 48;
+function takedownTarget() {
+  const p = W.player; if (!p.masked || p.carry) return null;
+  let best = null, bd = 52;
   for (const n of W.npcs) {
     if (n.down || n.dead || n.tied || n.gone || n.carried) continue;
     const d = dist(n.x, n.y, p.x, p.y); if (d > bd) continue;
     const behind = Math.abs(angDiff(n.ang, Math.atan2(p.y - n.y, p.x - n.x))) > 1.75;
-    const ok = n.type === 'civ' ? n.state === 'cower' || behind : (n.state !== 'combat' && (behind || n.state === 'idle' && n.susp < 0.2)) || (n.state === 'combat' && behind && n.type === 'cop');
+    const ok = n.type === 'civ' ? n.state === 'cower' || behind : (n.state !== 'combat' && n.state !== 'alert' && (behind || n.state === 'idle' && n.susp < 0.2)) || ((n.state === 'combat' || n.state === 'alert') && behind) || (n.state === 'alert' && d < 30);
     if (ok) { best = n; bd = d; }
   }
-  if (!best) { msg('Para un derribo silencioso, acércate por la espalda', '#aab', 2); return; }
-  Sound.play('takedown', 1); W.shake = 5;
+  return best;
+}
+// ¿tiene sentido gritar ahora? (hay civiles a la vista que podrían avisar)
+function shoutUseful() {
+  const p = W.player; if (!p.masked) return false;
+  for (const n of W.npcs) { if (n.type !== 'civ' || n.down || n.tied || n.gone || n.hidden || n.carried) continue; if ((n.state !== 'cower' || n.cowerT < 8) && dist(n.x, n.y, p.x, p.y) < 330 && losClear(p.x, p.y, n.x, n.y)) return true; }
+  return false;
+}
+function takedown() {
+  const p = W.player; if (!p.masked || p.carry) return;
+  const best = takedownTarget();
+  if (!best) { msg('Para un derribo silencioso, acércate agachado por la espalda (o a un guardia que esté usando la radio)', '#aab', 2.5); return; }
+  Sound.play('takedown', 1); W.shake = 5; haptic(40);
   best.ang = Math.atan2(best.y - p.y, best.x - p.x);
   if (best.type === 'civ') { best.down = true; best.state = 'down'; best.path = null; W.stats.kos++; return; }
   npcDown(best, 'ko');
@@ -155,7 +177,9 @@ function gatherActions() {
   const R = 30;
   if (p.carry) {
     for (const it of L.inter) if (it.kind === 'closet' && rectDist(p.x, p.y, it.x0, it.y0, it.x1, it.y1) < R) {
-      if (it.hidden < it.cap) add({ id: 'cl' + it.x, key: 'KeyE', d: 0, label: it.dumpster ? 'Tirar el cuerpo al contenedor' : 'Esconder el cuerpo en la taquilla', time: 0.8, x: it.x, y: it.y, fn: () => { const n = p.carry; p.carry = null; n.carried = false; n.hidden = true; it.hidden++; Sound.play('thud'); msg('Cuerpo escondido', '#6fdc8c', 2); } });
+      const hostage = p.carry.tied;
+      if (hostage && it.dumpster) add({ id: 'cld', key: 'KeyE', d: 0, label: 'Contenedor', blocked: 'Un rehén no va a un contenedor: busca una taquilla o déjalo en un rincón oscuro [G]', x: it.x, y: it.y });
+      else if (it.hidden < it.cap) add({ id: 'cl' + it.x, key: 'KeyE', d: 0, label: hostage ? 'Encerrar al rehén en la taquilla' : it.dumpster ? 'Tirar el cuerpo al contenedor' : 'Esconder el cuerpo en la taquilla', time: 0.8, x: it.x, y: it.y, fn: () => { const n = p.carry; p.carry = null; n.carried = false; n.hidden = true; it.hidden++; Sound.play('thud'); msg(hostage ? 'Rehén encerrado: nadie lo encontrará' : 'Cuerpo escondido: nadie lo encontrará', '#6fdc8c', 2.5, 'check'); } });
       else add({ id: 'clf', key: 'KeyE', d: 0, label: 'Está lleno', blocked: 'No cabe nada más aquí', x: it.x, y: it.y });
     }
     return acts;
@@ -165,12 +189,16 @@ function gatherActions() {
     if (n.gone || n.carried || n.hidden) continue;
     const d = dist(n.x, n.y, p.x, p.y); if (d > 46) continue;
     if (n.down && n.pager && n.pager.active) { add({ id: 'pg' + n.id, key: 'KeyE', d: d - 30, label: `Responder buscapersonas (${W.pagersUsed}/${W.pagersMax})`, time: 2.3, x: n.x, y: n.y, needMask: true, fn: () => { n.pager = null; if (W.pagersUsed >= W.pagersMax) { triggerAlarm('La central sospecha de tantas respuestas'); return; } W.pagersUsed++; msg('"Todo en orden, falsa alarma." Buscapersonas ' + W.pagersUsed + '/' + W.pagersMax, '#6fdc8c', 3); } }); continue; }
-    if ((n.down || n.tied) && n.manager && n.keycard) { add({ id: 'kc' + n.id, key: 'KeyE', d: d - 5, label: 'Quitarle la tarjeta de acceso', time: 0.6, x: n.x, y: n.y, needMask: true, fn: () => { n.keycard = false; p.keycard = true; msg('Tarjeta de acceso conseguida', '#f2c14e'); Sound.play('uiok'); } }); continue; }
+    const kcAct = () => add({ id: 'kc' + n.id, key: 'KeyE', d: d - 6, label: 'Quitarle la tarjeta de acceso', time: 0.6, x: n.x, y: n.y, needMask: true, fn: () => { n.keycard = false; p.keycard = true; msg('Tarjeta de acceso conseguida: abre las puertas con lector', '#f2c14e', 4, 'keycard'); Sound.play('uiok'); } });
+    const codeAct = () => add({ id: 'cd' + n.id, key: 'KeyE', d: d - 5, label: 'Obligar al gerente a darte el código', time: 1.4, x: n.x, y: n.y, needMask: true, fn: () => { p.code = true; say(n, '¡Vale, vale! Es el ' + L.vaultCode + '...', 3); banner('CÓDIGO DE LA BÓVEDA', L.vaultCode + ' — ábrela en silencio', '#3be1ff', 4); Sound.play('done'); } });
+    const talks = n.manager && (n.down || n.tied || n.state === 'cower');
+    if (talks && n.keycard) kcAct();
+    if (talks && !n.down && L.vaultCode && !p.code) codeAct();
     if (n.down && !n.tied && !(n.pager && !n.pager.active)) { add({ id: 'bd' + n.id, key: 'KeyE', d, label: 'Cargar el cuerpo', time: 0.45, x: n.x, y: n.y, needMask: true, fn: () => { if (handsFree()) pickBody(n); else msg('Suelta la bolsa primero [G]', '#aab'); } }); continue; }
+    if (n.tied) { add({ id: 'mv' + n.id, key: 'KeyE', d: d + 2, label: 'Mover al rehén (escóndelo de los guardias)', time: 0.6, x: n.x, y: n.y, needMask: true, fn: () => { if (handsFree()) pickBody(n); else msg('Suelta la bolsa primero [G]', '#aab'); } }); continue; }
     if (n.type === 'civ' && n.state === 'cower') {
-      if (n.manager && n.keycard) add({ id: 'kc' + n.id, key: 'KeyE', d: d - 5, label: 'Quitarle la tarjeta de acceso', time: 0.6, x: n.x, y: n.y, needMask: true, fn: () => { n.keycard = false; p.keycard = true; msg('Tarjeta de acceso conseguida', '#f2c14e'); Sound.play('uiok'); } });
-      else if (p.ties > 0) add({ id: 'tie' + n.id, key: 'KeyE', d, label: `Atar con bridas (${p.ties})`, time: 0.9, x: n.x, y: n.y, needMask: true, fn: () => { n.state = 'tied'; n.tied = true; p.ties--; W.stats.tied++; Sound.play('click', 1); } });
-      else add({ id: 'tie0', key: 'KeyE', d, label: 'Sin bridas', blocked: 'No te quedan bridas', x: n.x, y: n.y });
+      if (p.ties > 0) add({ id: 'tie' + n.id, key: 'KeyE', d, label: `Atar con bridas (${p.ties})`, time: 0.9, x: n.x, y: n.y, needMask: true, fn: () => { n.state = 'tied'; n.tied = true; p.ties--; W.stats.tied++; Sound.play('click', 1); hint('tied', 'Rehén atado: ya no avisará. Pero si un guardia lo ve, dará la alarma: muévelo [E] a un rincón o una taquilla.'); } });
+      else if (!talks) add({ id: 'tie0', key: 'KeyE', d, label: 'Sin bridas', blocked: 'No te quedan bridas: se levantará en ' + Math.ceil(n.cowerT) + ' s', x: n.x, y: n.y });
     }
   }
   // bolsas sueltas
@@ -211,7 +239,7 @@ function gatherActions() {
 }
 function actForInter(it) {
   const p = W.player, L = W.L, hf = handsFree();
-  const busy = { blocked: p.carry ? 'Llevas un cuerpo encima' : 'Tienes las manos ocupadas: lanza la bolsa [G]' };
+  const busy = { blocked: p.carry ? (p.carry.tied ? 'Llevas a un rehén: suéltalo [G]' : 'Llevas un cuerpo: suéltalo [G]') : 'Tienes las manos ocupadas: lanza la bolsa [G]' };
   switch (it.kind) {
     case 'pocket': if (it.done) return null; return { key: 'KeyE', label: `${it.label} (${fmt$(it.value)})`, time: it.time, needMask: true, fn: () => { it.done = true; addPocket(it.value, it.x, it.y); if (it.noise) makeNoise(p.x, p.y, it.noise, 'step'); } };
     case 'search': if (it.done) return null; return { key: 'KeyE', label: it.label, time: 1.1, fn: () => searchIt(it) };
@@ -241,7 +269,7 @@ function actForInter(it) {
       if (W.terminalHacked) return null;
       const op = W.operator; if (op && !op.down && !op.dead && dist(op.x, op.y, it.x, it.y) < 90) return { key: 'KeyE', label: 'Sistema de seguridad', blocked: 'El vigilante está en su puesto' };
       if (it.lockT > W.t) return { key: 'KeyE', label: 'Sistema bloqueado', blocked: 'Espera ' + Math.ceil(it.lockT - W.t) + ' s' };
-      return { key: 'KeyE', label: 'Hackear el sistema de seguridad', time: 0, needMask: true, fn: () => startMG(MG_hack({ title: 'SISTEMA DE SEGURIDAD', time: 16, len: 5 }), ok => { if (ok) { W.terminalHacked = true; banner('SEGURIDAD HACKEADA', 'Cámaras y láseres desactivados', '#3be1ff', 3); Sound.play('done'); } else { it.lockT = W.t + 12; msg('Intrusión detectada: alguien viene a mirar', '#ff8c5a'); const g = nearestGuard(it.x, it.y); if (g && !W.alarm) investigate(g, it.x, it.y, 6); } }) };
+      return { key: 'KeyE', label: 'Hackear el sistema de seguridad', time: 0, needMask: true, fn: () => startMG(MG_hack({ title: 'SISTEMA DE SEGURIDAD', time: 16, len: 5 }), ok => { if (ok) { W.terminalHacked = true; const gotCode = L.vaultCode && !p.code; if (gotCode) p.code = true; banner('SEGURIDAD HACKEADA', gotCode ? 'Cámaras y láseres fuera · código de la bóveda: ' + L.vaultCode : 'Cámaras y láseres desactivados', '#3be1ff', 4); Sound.play('done'); } else { it.lockT = W.t + 12; msg('Intrusión detectada: alguien viene a mirar', '#ff8c5a'); const g = nearestGuard(it.x, it.y); if (g && !W.alarm) investigate(g, it.x, it.y, 6); } }) };
     }
     case 'fuse': if (W.fuseUsed) return null; return { key: 'KeyE', label: 'Cortar la luz del edificio', time: 1.5, needMask: true, fn: cutPower };
     case 'special': if (it.done) return null; return hf ? { key: 'KeyE', label: 'Coger: ' + W.tg.special.name, time: 1.6, needMask: true, fn: () => { it.done = true; takeSpecial(it); } } : { key: 'KeyE', label: W.tg.special.name, ...busy };
@@ -304,9 +332,9 @@ function updateCams(dt) {
     if (playerSuspicious() === 'player' && !p.downed && !inVanZone(p.x, p.y)) {
       const d = dist(c.x, c.y, p.x, p.y);
       const l = lerp(0.5, 1, playerLight());
-      if (d < range * l && Math.abs(angDiff(c.ang, Math.atan2(p.y - c.y, p.x - c.x))) < fov / 2 && losClear(c.x, c.y, p.x, p.y)) { rate = (0.7 + 1.9 * (1 - d / range)) * W.diff.det * (W.has('camaras') ? 1.25 : 1) * (p.crouch ? 0.7 : 1) * (1 - 0.12 * (W.profile.up.sigilo || 0)); c.watching = true; }
+      if (d < range * l && Math.abs(angDiff(c.ang, Math.atan2(p.y - c.y, p.x - c.x))) < fov / 2 && losClear(c.x, c.y, p.x, p.y)) { rate = (0.5 + 1.4 * (1 - d / range)) * W.diff.det * (W.has('camaras') ? 1.25 : 1) * (p.crouch ? 0.7 : 1) * (1 - 0.12 * (W.profile.up.sigilo || 0)); c.watching = true; }
     }
-    if (!rate) for (const e of W.evidence) { const d = dist(c.x, c.y, e.x, e.y); if (d < range && Math.abs(angDiff(c.ang, Math.atan2(e.y - c.y, e.x - c.x))) < fov / 2 && losClear(c.x, c.y, e.x, e.y)) { rate = 1.4; c.watching = true; break; } }
+    if (!rate) for (const e of W.evidence) { const d = dist(c.x, c.y, e.x, e.y); if (d < range && Math.abs(angDiff(c.ang, Math.atan2(e.y - c.y, e.x - c.x))) < fov / 2 && losClear(c.x, c.y, e.x, e.y)) { rate = 1.0; c.watching = true; break; } }
     if (rate) c.susp = Math.min(1, c.susp + rate * dt); else c.susp = Math.max(0, c.susp - 0.3 * dt);
     if (c.susp >= 1) {
       if (operatorOk()) triggerAlarm(c.outside ? 'La cámara exterior te ha grabado' : 'Una cámara te ha grabado');
@@ -332,7 +360,7 @@ function updateDrills(dt) {
       if (!d.jam) {
         d.prog += dt / d.dur; d.jamT -= dt; d.noiseT -= dt; drillVol = Math.max(drillVol, 0.09 * Math.max(0, 1 - dd / 700));
         if (rnd.chance(dt * 12)) sparks(d.x + Math.cos(d.ang) * 12, d.y + Math.sin(d.ang) * 12, 1, '#ffd27a', 120);
-        if (d.noiseT <= 0) { d.noiseT = 3; makeNoise(d.x, d.y, 130, 'drill'); }
+        if (d.noiseT <= 0) { d.noiseT = 3; makeNoise(d.x, d.y, 130 * (1 - 0.2 * (W.profile.up.taladro || 0)), 'drill'); }
         if (d.jamT <= 0 && d.prog < 0.97) { d.jam = true; Sound.at('drillJam', d.x, d.y, 900, 1); msg('¡El taladro se ha atascado!', '#ff8c5a', 3); }
       }
     } else {
@@ -628,6 +656,8 @@ function drawLighting(cx, cy, z) {
 }
 function drawWorldUI() {
   const p = W.player, t = W.t;
+  if (W.aimLock && Input.touchMode && W.player.masked) { const a = W.aimLock; ctx.save(); ctx.translate(a.x, a.y); ctx.strokeStyle = '#ff5a6a'; ctx.lineWidth = 2; for (let k = 0; k < 4; k++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.moveTo(14, 8); ctx.lineTo(14, 14); ctx.lineTo(8, 14); ctx.stroke(); } ctx.restore(); }
+  if (W.tdTarget && !W.tdTarget.down) { const n = W.tdTarget; ctx.save(); ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.lineDashOffset = -t * 20; ctx.beginPath(); ctx.arc(n.x, n.y, 19, 0, TAU); ctx.stroke(); ctx.restore(); }
   // indicadores sobre cabezas
   for (const n of W.npcs) {
     if (n.gone || n.carried || n.hidden || !(n.vis || n.markT > 0)) continue;
@@ -763,7 +793,13 @@ function drawHUDInner() {
       edgeArrow(s.x, s.y, n.state === 'alert' ? '#ff3b4e' : n.type === 'civ' ? '#ff8c5a' : '#ff9a2e', n.type === 'civ' ? 'phone' : n.state === 'alert' ? 'bell' : 'eye');
     }
     const total0 = W.secured + W.pocket, vz = L.vanZone;
-    if ((p.bag || total0 >= L.minTake) && !inVanZone(p.x, p.y)) {
+    const ck = W.coach;
+    if (ck && ck.target) {
+      const tx = ck.target.x, ty = ck.target.y, s = toHud(tx, ty), d = Math.round(dist(p.x, p.y, tx, ty) / T);
+      if (s.x > 30 && s.x < VW - 30 && s.y > 40 && s.y < VH - 30) {
+        if (d > 1) { const bob = Math.sin(t * 4) * 4, yy = s.y - 46 + bob; ctx.save(); ctx.translate(s.x, yy); ctx.rotate(Math.PI / 4); ctx.fillStyle = 'rgba(10,13,19,0.88)'; rr(ctx, -13, -13, 26, 26, 5); ctx.fill(); ctx.strokeStyle = ck.col; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); drawIcon(ctx, ck.icon, s.x, yy, 15, ck.col); ctx.fillStyle = ck.col; ctx.beginPath(); ctx.moveTo(s.x - 5, yy + 21); ctx.lineTo(s.x + 5, yy + 21); ctx.lineTo(s.x, yy + 27); ctx.fill(); }
+      } else edgeArrow(s.x, s.y, ck.col, ck.icon, d + ' m');
+    } else if (!ck && (p.bag || total0 >= L.minTake) && !inVanZone(p.x, p.y)) {
       const s = toHud((vz.x0 + vz.x1) / 2, (vz.y0 + vz.y1) / 2), d = Math.round(dist(p.x, p.y, (vz.x0 + vz.x1) / 2, (vz.y0 + vz.y1) / 2) / T);
       if (s.x > 30 && s.x < VW - 30 && s.y > 30 && s.y < VH - 30) { const bob = Math.sin(t * 4) * 4; ctx.fillStyle = 'rgba(10,13,19,0.85)'; ctx.beginPath(); ctx.arc(s.x, s.y - 54 + bob, 15, 0, TAU); ctx.fill(); ctx.strokeStyle = '#6fdc8c'; ctx.lineWidth = 2; ctx.stroke(); drawIcon(ctx, 'van', s.x, s.y - 54 + bob, 17, '#6fdc8c'); }
       else edgeArrow(s.x, s.y, '#6fdc8c', 'van', d + ' m');
@@ -776,7 +812,7 @@ function drawHUDInner() {
   objs.push({ done: total >= L.minTake, text: `Botín: ${fmt$(total)} / ${fmt$(L.minTake)}`, prog: clamp(total / L.minTake, 0, 1) });
   if (W.tg.special) objs.push({ done: W.specialSecured || W.specialTaken, text: 'Opcional: ' + W.tg.special.name, opt: true });
   objs.push({ done: !W.alarm, text: W.alarm ? 'Sigilo perdido' : 'Sin alarma: +25 %', fail: W.alarm, opt: true });
-  objs.push({ done: false, text: total >= L.minTake ? 'Escapa en la furgoneta' : 'Lleva el botín a la furgoneta' });
+  if (!W.coach) objs.push({ done: false, text: total >= L.minTake ? 'Escapa en la furgoneta' : 'Lleva el botín a la furgoneta' });
   const oh = 44 + objs.length * 23 + 12;
   hudPanel(ox, oy, ow, oh, 0.8, W.tg.color);
   txt(W.tg.name.toUpperCase(), ox + 14, oy + 22, { s: 21, w: 400, f: DFONT, c: '#fff' });
@@ -823,6 +859,23 @@ function drawHUDInner() {
   const cws = chips.map(c => ctx.measureText(c[1]).width + 36), ctot = cws.reduce((a, b) => a + b, 0) + (chips.length - 1) * 6;
   let cx0 = clamp(scx - ctot / 2, 8, VW - ctot - 8); const cy0 = 12 + shh + 6;
   chips.forEach((c, i) => { hudPanel(cx0, cy0, cws[i], 24, 0.75); drawIcon(ctx, c[0], cx0 + 14, cy0 + 12, 13, c[2]); txt(c[1], cx0 + 26, cy0 + 12.5, { s: 11, w: 700, c: c[2] }); cx0 += cws[i] + 6; });
+  // ----- guía: siguiente paso -----
+  if (W.coach && !W.showMap && !W.minigame) {
+    const ck = W.coach;
+    const x0 = small ? ox + ow + 8 : Math.max(ox + ow + 16, VW / 2 - 280), x1 = small ? VW - 8 : Math.min(VW - (W.minimap ? (TM ? 196 : 236) : 0) - 16, VW / 2 + 280);
+    const cw = x1 - x0, y0 = small ? Math.max(cy0 + 30, 96) : cy0 + 32;
+    ctx.font = `600 13px ${FONT}`;
+    const words = ck.text.split(' '), lines = []; let line = '';
+    for (const w of words) { const tt = line ? line + ' ' + w : w; if (ctx.measureText(tt).width > cw - 50 && line) { lines.push(line); line = w; } else line = tt; }
+    lines.push(line);
+    const lw = Math.min(cw, Math.max(...lines.map(l => ctx.measureText(l).width)) + 50), ch = lines.length * 17 + 14;
+    const px = small ? x0 : VW / 2 - lw / 2;
+    hudPanel(px, y0, lw, ch, 0.86);
+    ctx.fillStyle = ck.col; rr(ctx, px, y0, 3.5, ch, 1.5); ctx.fill();
+    if (ck.urgent) { ctx.strokeStyle = ck.col; ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 8); ctx.lineWidth = 2; rr(ctx, px, y0, lw, ch, 12); ctx.stroke(); ctx.globalAlpha = 1; }
+    drawIcon(ctx, ck.icon, px + 20, y0 + ch / 2, 16, ck.col);
+    lines.forEach((l, k) => txt(l, px + 36, y0 + 15 + k * 17, { s: 13, w: 600, c: '#eef2f8' }));
+  }
   // ----- minimapa -----
   let mapBottom = 0;
   if (W.minimap && !small) {
@@ -844,7 +897,9 @@ function drawHUDInner() {
   let my0 = TM ? Math.max(VH * 0.42, oy + oh + 122 + (p.bag || p.carry ? 62 : 0)) : VH * 0.42;
   if (TM && small) my0 = Math.max(my0, oy + oh + 330);
   ctx.font = `600 14px ${FONT}`;
+  let mshown = 0;
   for (const m of W.msgs) {
+    if (++mshown > (TM ? 2 : 3)) break;
     const a = clamp(m.t / m.max * 4, 0, 1); ctx.globalAlpha = a;
     const words = m.text.split(' '), maxW = Math.min(VW - 60, 620); let line = '', lines = [];
     for (const w of words) { const tt = line ? line + ' ' + w : w; if (ctx.measureText(tt).width > maxW && line) { lines.push(line); line = w; } else line = tt; }
@@ -932,6 +987,11 @@ function drawHUDInner() {
   const gear = [['ties', p.ties, null], ['coin', p.coins, 'X'], ['smoke', p.smoke, '4'], ['ecm', p.ecm, '3'], ['medkit', p.medkits, '5'], ['flame', p.thermite, 'H'], ['laptop', p.hackerUses, '1'], ['scope', p.sniperUses, '2']].filter(g => g[1] > 0 || g[0] === 'ties' || g[0] === 'coin');
   const gy = compact ? py0 + 48 : py0 + 68;
   gear.forEach((g, i) => { const x = px0 + 24 + i * 30, y = gy; drawIcon(ctx, g[0], x, y, 17, g[1] > 0 ? '#dfe6f0' : '#5b6575'); txt(String(g[1]), x + 11, y + 6, { s: 10, w: 800, c: g[1] > 0 ? '#f2c14e' : '#5b6575' }); if (!TM && g[2]) keyCap(g[2], x, y + 17); });
+  // ----- acciones de contexto (derribo / gritar) -----
+  if (!TM && !W.minigame && !W.showMap && p.masked) {
+    const ctxActs = []; if (W.tdTarget) ctxActs.push(['F', 'fist', 'Derribo silencioso']); if (W.shoutOk) ctxActs.push(['Q', 'shout', 'Gritar: los civiles se tiran al suelo']);
+    ctxActs.forEach((a, i) => { const y = VH - 160 - (W.acts && W.acts.length ? 50 : 0) - i * 36 - 44; ctx.font = `700 13px ${FONT}`; const w = ctx.measureText(a[2]).width + 74; hudPanel(VW / 2 - w / 2, y - 15, w, 30, 0.85); keyCap(a[0], VW / 2 - w / 2 + 18, y, '#f2c14e', '#1a1205'); drawIcon(ctx, a[1], VW / 2 - w / 2 + 40, y, 15, '#f2c14e'); txt(a[2], VW / 2 - w / 2 + 54, y + 0.5, { s: 13, w: 700 }); });
+  }
   // ----- interacción -----
   if (W.acts && W.acts.length && !W.minigame && !W.showMap) {
     const shown = [W.acts.find(a => a.key === 'KeyE'), W.acts.find(a => a.key === 'KeyH')].filter(Boolean);
@@ -947,7 +1007,7 @@ function drawHUDInner() {
       const kx = VW / 2 - w / 2 + 26;
       const active = !a.blocked && !needMask;
       ctx.fillStyle = active ? '#f2c14e' : '#3a4250'; ctx.beginPath(); ctx.arc(kx, y, 14, 0, TAU); ctx.fill();
-      if (TM) drawIcon(ctx, 'hand', kx, y, 16, active ? '#1a1205' : '#95a1b3'); else txt(key, kx, y + 1, { s: 14, w: 800, a: 'center', c: active ? '#1a1205' : '#95a1b3' });
+      if (TM) drawIcon(ctx, key === 'H' ? 'flame' : 'hand', kx, y, 16, active ? '#1a1205' : '#95a1b3'); else txt(key, kx, y + 1, { s: 14, w: 800, a: 'center', c: active ? '#1a1205' : '#95a1b3' });
       if (W.inter && W.inter.id === a.id) { ctx.strokeStyle = '#6fdc8c'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(kx, y, 18, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(W.interProg / a.time, 0, 1)); ctx.stroke(); }
       txt(lab, kx + 24, y - (sub2 ? 7 : 0), { s: 15, w: 700, c: a.blocked ? '#95a1b3' : '#fff' });
       if (sub2) txt(sub2, kx + 24, y + 11, { s: 11, w: 600, c: a.blocked ? '#ff9aa5' : needMask ? '#ff8c5a' : '#95a1b3' });
@@ -986,7 +1046,7 @@ function update(dt) {
   updateNPCs(dt);
   updateCams(dt); updateLasers(dt); updateDrills(dt); updatePagers(dt); updatePolice(dt); updateBags(dt); updateMisc(dt);
   if (!W.demo) {
-    computeVisibility();
+    computeVisibility(); if (!W.ended) updateCoach(dt);
     Sound.listener(W.player.x, W.player.y);
     if (!W.alarm && !W.ended) Sound.music.set(W.npcs.some(n => n.state === 'alert' || (n.type === 'civ' && n.state === 'flee')) || W.cams.some(c => c.susp > 0.3) || W.npcs.some(n => n.susp > 0.35) ? 1 : 0);
     if (W.alarm && !W.ended) { const ws = W.police.phase; W.loops.alarm.set(ws === 'waiting' ? 0.05 : 0.02); W.loops.siren.set(ws === 'assault' ? 0.05 : ws === 'break' ? 0.02 : 0); }
@@ -1014,9 +1074,10 @@ function startWorld(contract, loadout, profile, demo) {
   if (!demo) {
     computeVisibility();
     banner(W.tg.name.toUpperCase(), (L.night ? 'De noche' : 'De día') + ' · Botín mínimo ' + fmt$(L.minTake), W.tg.color, 3.5);
-    if (!W.player.masked) { msg('Estás de incógnito: recorre las zonas públicas, marca guardias [T] y busca el cuadro eléctrico y las cámaras.', '#9fe6ff', 9); msg('Mantén [M] para ponerte la máscara cuando estés listo.', '#ff8c5a', 9); }
-    else msg('Es de noche: todo el edificio es zona restringida. Muévete agachado [C] y evita las linternas.', '#9fe6ff', 8);
-    if (W.mods.length) msg('Condiciones: ' + W.mods.map(m => MODS[m].name).join(', '), '#f2c14e', 7);
+    const coachOn = !(profile.settings && profile.settings.coach === false), TM = Input.touchMode;
+    if (!W.player.masked) { if (!coachOn) { msg('Estás de incógnito: recorre las zonas públicas, marca guardias y busca el cuadro eléctrico y las cámaras.', '#9fe6ff', 9, 'eye'); msg(TM ? 'Mantén el botón Máscara cuando estés listo.' : 'Mantén [M] para ponerte la máscara cuando estés listo.', '#ff8c5a', 9, 'mask'); } }
+    else msg('Es de noche: todo el edificio es zona restringida y los guardias llevan linterna. Muévete agachado' + (TM ? '' : ' [C]') + ' por las zonas oscuras.', '#9fe6ff', 8, 'moon');
+    if (W.mods.length) msg('Condiciones: ' + W.mods.map(m => MODS[m].name).join(', '), '#f2c14e', 7, 'info');
     Sound.music.start(); Sound.music.set(0);
   }
 }
