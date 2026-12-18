@@ -45,7 +45,9 @@ const Input = {
 addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   Input.press(e.code);
-  if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft'].includes(e.code)) e.preventDefault();
+  // en los menús, Tab / Espacio / flechas deben navegar y pulsar botones con normalidad
+  const playing = typeof Game !== 'undefined' && Game.state === 'play' && !Game.paused && typeof W !== 'undefined' && W && !W.ended && !(e.target && e.target.closest && e.target.closest('#ui, #dialog-root'));
+  if (playing && ['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft'].includes(e.code)) e.preventDefault();
 });
 addEventListener('keyup', e => Input.release(e.code));
 addEventListener('blur', () => { for (const k in Input.keys) Input.keys[k] = false; Input.mdown = false; });

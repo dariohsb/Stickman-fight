@@ -1,60 +1,134 @@
 'use strict';
-// ===== Controles táctiles: doble joystick y botones =====
+// ===== Controles táctiles: doble joystick, arco de acciones, fila de estados y bandeja de equipo =====
 const Touch = (() => {
   const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
   const root = document.getElementById('touch');
-  let visible = false;
+  let visible = false, gearOpen = false, size = 'n';
   const sticks = {};
+  const btn = (k, ic, label, cls = '', aria) => `<button class="tb ${cls}" data-k="${k}" aria-label="${aria || label}">${icon(ic)}<span>${label}</span></button>`;
+  // equipo: tecla, icono, etiqueta, campo del jugador
+  const GEAR_BTNS = [['KeyX', 'coin', 'Moneda', 'coins'], ['Digit4', 'smoke', 'Humo', 'smoke'], ['Digit3', 'ecm', 'ECM', 'ecm'], ['Digit5', 'medkit', 'Botiquín', 'medkits'], ['Digit1', 'laptop', 'Hacker', 'hackerUses'], ['Digit2', 'scope', 'Tirador', 'sniperUses'], ['KeyT', 'flag', 'Marcar', null]];
   function build() {
     root.innerHTML = `
-      <div class="stick left" id="tsL"><div class="knob"></div></div>
-      <div class="stick right" id="tsR"><div class="knob"></div></div>
-      <div class="tbtns">
-        <button data-k="KeyE" class="tb big">✋</button>
-        <button data-k="KeyF" class="tb">👊</button>
-        <button data-k="KeyQ" class="tb">📢</button>
-        <button data-k="KeyG" class="tb">🎒</button>
-        <button data-k="KeyC" class="tb">🧎</button>
-        <button data-k="KeyR" class="tb">⟳</button>
-        <button data-k="KeyM" class="tb">🎭</button>
-        <button data-k="sprint" class="tb">🏃</button>
-      </div>
-      <div class="tgear">
-        <button data-k="KeyX" class="tb s">🪙</button><button data-k="KeyT" class="tb s">🎯</button><button data-k="Digit1" class="tb s">💻</button><button data-k="Digit3" class="tb s">📡</button><button data-k="Digit4" class="tb s">☁</button><button data-k="Digit5" class="tb s">✚</button><button data-k="KeyH" class="tb s">🔥</button><button data-k="Tab" class="tb s">🗺</button><button data-k="Escape" class="tb s">⏸</button>
-      </div>`;
+      <div class="stick left" id="tsL" aria-label="Joystick de movimiento"><div class="knob">${icon('run')}</div><span class="lbl">Mover</span></div>
+      <div class="stick right" id="tsR" aria-label="Joystick para apuntar y disparar"><div class="knob">${icon('target')}</div><span class="lbl">Apuntar · borde = disparar</span></div>
+      ${btn('KeyE', 'hand', 'Usar', 'use act', 'Usar o interactuar (mantener)')}
+      ${btn('KeyF', 'fist', 'Derribo', 'act', 'Derribo silencioso')}
+      ${btn('KeyQ', 'shout', 'Gritar', 'act', 'Gritar para intimidar')}
+      ${btn('KeyG', 'bag', 'Lanzar', 'act', 'Lanzar bolsa o soltar cuerpo')}
+      ${btn('KeyC', 'crouch', 'Agachar', 'row', 'Agacharse')}
+      ${btn('sprint', 'run', 'Correr', 'row', 'Correr (activar o desactivar)')}
+      ${btn('KeyR', 'reload', 'Recargar', 'row', 'Recargar')}
+      ${btn('KeyM', 'mask', 'Máscara', 'row', 'Ponerse la máscara (mantener)')}
+      ${btn('gear', 'tools', 'Equipo', 'row', 'Abrir el equipo')}
+      ${btn('Tab', 'map', 'Plano', 'sm top', 'Plano del edificio')}
+      ${btn('Escape', 'pause', 'Pausa', 'sm top', 'Pausa')}
+      <div class="tgear hidden" id="tgear" role="group" aria-label="Equipo">${GEAR_BTNS.map(([k, ic, l]) => `<button class="tb" data-k="${k}" data-gear="1" aria-label="${l}">${icon(ic)}<span>${l}</span><b class="badge"></b></button>`).join('')}</div>`;
     for (const side of ['L', 'R']) {
       const s = root.querySelector('#ts' + side), knob = s.querySelector('.knob');
-      const st = sticks[side] = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
-      s.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[0]; st.id = t.identifier; const r = s.getBoundingClientRect(); st.ox = r.left + r.width / 2; st.oy = r.top + r.height / 2; move(t); }, { passive: false });
+      const st = sticks[side] = { id: null, ox: 0, oy: 0, x: 0, y: 0, el: s };
+      s.addEventListener('touchstart', e => { e.preventDefault(); Sound.init(); const t = e.changedTouches[0]; st.id = t.identifier; const r = s.getBoundingClientRect(); st.ox = r.left + r.width / 2; st.oy = r.top + r.height / 2; move(t); }, { passive: false });
       s.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === st.id) move(t); }, { passive: false });
-      const end = e => { for (const t of e.changedTouches) if (t.identifier === st.id) { st.id = null; st.x = st.y = 0; knob.style.transform = ''; apply(); } };
+      const end = e => { for (const t of e.changedTouches) if (t.identifier === st.id) { st.id = null; st.x = st.y = 0; knob.style.transform = ''; s.classList.remove('fire'); apply(); } };
       s.addEventListener('touchend', end); s.addEventListener('touchcancel', end);
-      function move(t) { let dx = t.clientX - st.ox, dy = t.clientY - st.oy; const m = 50, d = Math.hypot(dx, dy); if (d > m) { dx = dx / d * m; dy = dy / d * m; } st.x = dx / m; st.y = dy / m; knob.style.transform = `translate(${dx}px,${dy}px)`; apply(); }
+      function move(t) { const m = s.offsetWidth * 0.38; let dx = t.clientX - st.ox, dy = t.clientY - st.oy; const d = Math.hypot(dx, dy); if (d > m) { dx = dx / d * m; dy = dy / d * m; } st.x = dx / m; st.y = dy / m; knob.style.transform = `translate(${dx}px,${dy}px)`; apply(); }
     }
     root.querySelectorAll('.tb').forEach(b => {
       const k = b.dataset.k;
       b.addEventListener('touchstart', e => {
         e.preventDefault(); Sound.init();
-        if (k === 'sprint') { Input.touchSprint = !Input.touchSprint; b.classList.toggle('on', Input.touchSprint); return; }
-        if (k === 'Escape') { if (Game.state === 'play' && !W.minigame) { if (W.showMap) W.showMap = false; else showPause(); } return; }
-        if (k === 'KeyE') { Input.touchUse = true; Input.touchUseHit = true; setTimeout(() => Input.touchUseHit = false, 50); }
+        if (k === 'sprint') { Input.touchSprint = !Input.touchSprint; return; }
+        if (k === 'gear') { gearOpen = !gearOpen; refresh(); return; }
+        if (k === 'Escape') { if (Game.state === 'play' && !W.minigame && !W.ended) { if (W.showMap) W.showMap = false; else showPause(); } return; }
+        if (b.dataset.gear) { gearOpen = false; }
         Input.press(k); b.classList.add('on');
       }, { passive: false });
-      const up = e => { e.preventDefault(); if (k === 'sprint' || k === 'Escape') return; if (k === 'KeyE') Input.touchUse = false; Input.release(k); b.classList.remove('on'); };
+      const up = e => { e.preventDefault(); if (k === 'sprint' || k === 'Escape' || k === 'gear') return; Input.release(k); b.classList.remove('on'); };
       b.addEventListener('touchend', up); b.addEventListener('touchcancel', up);
     });
+    layout();
   }
   function apply() {
     Input.touchMove.x = sticks.L.x; Input.touchMove.y = sticks.L.y;
     const r = sticks.R; const m = Math.hypot(r.x, r.y);
-    Input.touchAim.active = m > 0.25; Input.touchAim.x = r.x; Input.touchAim.y = r.y; Input.touchAim.fire = m > 0.75;
+    Input.touchAim.active = m > 0.25; Input.touchAim.x = r.x; Input.touchAim.y = r.y; Input.touchAim.fire = m > 0.8;
+    r.el.classList.toggle('fire', m > 0.8);
   }
-  // toques sobre el lienzo (minijuegos) como ratón
+  // colocación según el tamaño de pantalla (apaisado o vertical)
+  function layout() {
+    if (!root.firstChild) return;
+    const ts = size === 'g' ? 1.18 : 1; root.style.setProperty('--ts', ts);
+    const VWp = innerWidth, VHp = innerHeight, portrait = VHp > VWp;
+    const S = 132 * ts, m = 16, B = 54 * ts, U = 74 * ts;
+    const put = (el, x, y) => { el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px'; };
+    const L = root.querySelector('#tsL'), R = root.querySelector('#tsR');
+    const by = VHp - S - m - 12; put(L, m + 4, by); put(R, VWp - S - m - 4, by);
+    // arco de acciones alrededor del joystick derecho
+    const cx = VWp - S / 2 - m - 4, cy = by + S / 2, rad = S / 2 + 58 * ts;
+    const acts = [['KeyE', 180, U], ['KeyF', 145, B], ['KeyG', 112, B], ['KeyQ', 80, B]];
+    for (const [k, deg, sz] of acts) { const a = deg * Math.PI / 180, el = root.querySelector(`.act[data-k="${k}"]`); const rr = k === 'KeyE' ? rad + 8 * ts : rad; put(el, cx + Math.cos(a) * rr - sz / 2, cy - Math.sin(a) * rr - sz / 2); }
+    // fila de estados
+    const row = [...root.querySelectorAll('.tb.row')], gap = 8, rw = row.length * B + (row.length - 1) * gap;
+    let rx, ry;
+    if (portrait) { rx = m + 4; ry = by - B - 34 * ts - 90 * ts; }
+    else { rx = Math.max(m + S + 26, Math.min((VWp - rw) / 2, cx - rad - U / 2 - rw - 16)); ry = VHp - B - m - 6; }
+    row.forEach((el, i) => put(el, rx + i * (B + gap), ry));
+    // plano y pausa arriba a la derecha (junto al minimapa)
+    const tops = [...root.querySelectorAll('.tb.top')], sb = 46 * ts;
+    const hs = clamp(Math.min(VHp / 600, VWp / 1000), 0.62, 1) * ({ s: 0.85, m: 1, l: 1.15 }[(typeof Profile !== 'undefined' && Profile.settings.hud) || 'm']);
+    const mapW = VWp / hs < 760 ? 0 : 196 * hs;
+    tops.forEach((el, i) => put(el, VWp - mapW - (tops.length - i) * (sb + 8) - 6, 8));
+    // bandeja de equipo sobre el botón Equipo
+    const g = root.querySelector('#tgear'), gb = root.querySelector('[data-k="gear"]');
+    g.style.left = Math.max(8, Math.min(VWp - 8 - 7 * (B + 8) - 16, parseFloat(gb.style.left) - 2 * (B + 8))) + 'px';
+    g.style.top = 'auto'; g.style.bottom = (VHp - parseFloat(gb.style.top) + 10) + 'px';
+    g.style.maxWidth = (VWp - 16) + 'px';
+  }
+  // estado de los botones según la situación del jugador
+  function refresh() {
+    if (!isTouch || !visible || !W || !W.player) return;
+    root.classList.toggle('mg', !!W.minigame);
+    const p = W.player;
+    const q = k => root.querySelector(`.tb[data-k="${k}"]:not([data-gear])`);
+    const use = q('KeyE'), act = W.acts && W.acts.find(a => a.key === 'KeyE');
+    use.classList.toggle('ready', !!act && !act.blocked && !(act.needMask && !p.masked));
+    use.querySelector('span').textContent = act ? (act.blocked ? 'Bloqueado' : 'Usar') : 'Usar';
+    use.setAttribute('aria-label', act ? act.label : 'Usar o interactuar');
+    q('KeyF').classList.toggle('off', !p.masked || !!p.carry);
+    q('KeyQ').classList.toggle('off', !p.masked);
+    const g = q('KeyG'); g.classList.toggle('off', !p.bag && !p.carry); g.querySelector('span').textContent = p.carry ? 'Soltar' : 'Lanzar';
+    q('KeyR').classList.toggle('off', !(p.masked && p.ammo < p.weapon.mag && p.reserve > 0));
+    q('KeyC').classList.toggle('on', p.crouch);
+    q('sprint').classList.toggle('on', !!Input.touchSprint);
+    const mk = q('KeyM'); mk.classList.toggle('hidden', p.masked); mk.querySelector('span').textContent = p.maskT > 0 ? Math.round(p.maskT / 0.8 * 100) + ' %' : 'Máscara';
+    q('Tab').classList.toggle('on', !!W.showMap);
+    // bandeja
+    const tray = root.querySelector('#tgear'); tray.classList.toggle('hidden', !gearOpen || !!W.minigame);
+    q('gear').classList.toggle('on', gearOpen);
+    for (const [k, , , f] of GEAR_BTNS) {
+      const b = tray.querySelector(`[data-k="${k}"]`), n = f ? (p[f] || 0) : -1;
+      const show = f === null || n > 0 || k === 'KeyX';
+      b.classList.toggle('hidden', !show); b.classList.toggle('off', f !== null && n <= 0);
+      b.querySelector('.badge').textContent = n >= 0 ? n : ''; b.querySelector('.badge').classList.toggle('hidden', n < 0);
+    }
+  }
+  setInterval(refresh, 100);
+  addEventListener('resize', layout);
+  addEventListener('orientationchange', () => setTimeout(layout, 200));
+  // toques sobre el lienzo: minijuegos y francotirador (como ratón) y marcar enemigos tocándolos
   const cvs = document.getElementById('game');
-  cvs.addEventListener('touchstart', e => { const t = e.changedTouches[0]; Input.mx = t.clientX; Input.my = t.clientY; Input.mdown = true; Input.mclick = true; e.preventDefault(); }, { passive: false });
+  cvs.addEventListener('touchstart', e => {
+    const t = e.changedTouches[0]; Input.mx = t.clientX; Input.my = t.clientY; Input.mdown = true; Input.mclick = true; e.preventDefault();
+    if (gearOpen) { gearOpen = false; refresh(); }
+    if (Game.state === 'play' && W && !W.minigame && !W.sniperMode && !W.showMap) Input.tapMark = true;
+  }, { passive: false });
   cvs.addEventListener('touchmove', e => { const t = e.changedTouches[0]; Input.mx = t.clientX; Input.my = t.clientY; e.preventDefault(); }, { passive: false });
   cvs.addEventListener('touchend', () => { Input.mdown = false; });
   if (isTouch) { build(); Input.touchMode = true; document.body.classList.add('touch'); }
-  setInterval(() => { if (!isTouch || !visible) return; root.classList.toggle('mg', !!(W && W.minigame)); }, 100);
-  return { show(v) { visible = v && isTouch; root.classList.toggle('hidden', !visible); }, isTouch };
+  return {
+    isTouch,
+    show(v) { visible = v && isTouch; gearOpen = false; root.classList.toggle('hidden', !visible); if (visible) { layout(); refresh(); } else { for (const k in Input.keys) Input.keys[k] = false; Input.touchSprint = false; for (const s of Object.values(sticks)) { s.x = s.y = 0; s.id = null; s.el.querySelector('.knob').style.transform = ''; } if (isTouch) apply(); } },
+    setSize(v) { size = v || 'n'; layout(); },
+    layout
+  };
 })();

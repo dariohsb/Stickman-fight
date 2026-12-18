@@ -149,5 +149,13 @@ function mgPanel(c, cx, cy, w, h, title) {
   c.strokeStyle = 'rgba(242,193,78,0.35)'; c.lineWidth = 1.5; rr(c, cx - w / 2, cy - h / 2, w, h, 16); c.stroke();
   c.fillStyle = '#f2c14e'; c.font = 'bold 15px "Segoe UI", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.fillText(title, cx, cy - h / 2 + 22);
+  // botón de cancelar (necesario en táctil, donde no hay tecla ESC)
+  const bw = Input.touchMode ? 140 : 150, bh = 44; let bx = cx - bw / 2, by = cy + h / 2 + 14;
+  if (by + bh > VH - 6) { bx = Math.min(cx + w / 2 + 14, VW - bw - 8); by = cy - h / 2; }
+  mgCancelRect = { x: bx, y: by, w: bw, h: bh };
+  c.fillStyle = 'rgba(14,18,26,0.96)'; rr(c, bx, by, bw, bh, 10); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 1; c.stroke();
+  c.fillStyle = '#e8eef7'; c.font = '700 13px ' + FONT; c.fillText(Input.touchMode ? '✕ Cancelar' : '✕ Cancelar [Esc]', bx + bw / 2, by + bh / 2 + 1);
 }
-function mgHelp(c, x, y, text) { c.fillStyle = 'rgba(220,230,245,0.75)'; c.font = '12px "Segoe UI", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y); }
+let mgCancelRect = null;
+function mgHelp(c, x, y, text) { c.fillStyle = 'rgba(220,230,245,0.75)'; c.font = '600 12px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y); }

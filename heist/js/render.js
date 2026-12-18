@@ -619,7 +619,7 @@ function drawInter(c, it, t) {
     case 'fuse': {
       const x = it.x, y = it.y; c.save(); c.translate(x, y);
       c.fillStyle = 'rgba(0,0,0,0.4)'; c.fillRect(-8, -9, 18, 20);
-      c.fillStyle = '#c7b23a'; c.fillRect(-9, -10, 18, 20); c.fillStyle = '#222'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('⚡', 0, 1);
+      c.fillStyle = '#c7b23a'; c.fillRect(-9, -10, 18, 20); drawIcon(c, 'bolt', 0, 0, 13, '#222', 2.6);
       c.restore(); break;
     }
     case 'search': {

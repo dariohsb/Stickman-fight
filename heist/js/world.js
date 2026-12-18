@@ -193,11 +193,11 @@ function moveEnt(e, dx, dy, isNPC) {
 }
 
 // ---------- mensajes, ruido, partículas ----------
-function msg(text, col = '#fff', dur = 4) { W.msgs.unshift({ text, col, t: dur, max: dur }); if (W.msgs.length > 6) W.msgs.pop(); }
+function msg(text, col = '#fff', dur = 4, icon) { W.msgs.unshift({ text, col, t: dur, max: dur, icon }); if (W.msgs.length > 6) W.msgs.pop(); }
 function banner(text, sub, col = '#ff3b4e', dur = 3) { W.banner = { text, sub, col, t: dur, max: dur }; }
 function floatText(x, y, text, col = '#6fdc8c') { W.texts.push({ x, y, text, col, t: 1.6, max: 1.6 }); }
 function say(n, text, dur = 2.4) { n.speech = text; n.speechT = dur; }
-function hint(key, text) { if (W.hintsShown[key] || W.demo) return; W.hintsShown[key] = true; msg('💡 ' + text, '#9fe6ff', 7); }
+function hint(key, text) { if (W.hintsShown[key] || W.demo) return; if (W.profile && W.profile.settings && W.profile.settings.hints === false) return; W.hintsShown[key] = true; msg(text, '#9fe6ff', 7, 'bulb'); }
 function part(x, y, o) { if (W.particles.length > 900) return; W.particles.push({ x, y, vx: o.vx || 0, vy: o.vy || 0, life: o.life || 0.6, max: o.life || 0.6, size: o.size || 2, col: o.col || '#fff', type: o.type || 'dot', drag: o.drag ?? 2, g: o.g || 0, rot: o.rot || 0, vr: o.vr || 0 }); }
 function sparks(x, y, n, col = '#ffd27a', spd = 220) { for (let k = 0; k < n; k++) { const a = rnd.range(0, TAU), s = rnd.range(0.3, 1) * spd; part(x, y, { vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rnd.range(0.15, 0.45), size: rnd.range(1, 2.2), col, type: 'spark', drag: 4 }); } }
 function lightFlash(x, y, r, life = 0.08, col = '#ffd890') { W.flashes.push({ x, y, r, t: life, max: life, col }); }
@@ -657,7 +657,7 @@ function useHacker() { const p = W.player; if (p.hackerUses <= 0) return; p.hack
 function useECM() { const p = W.player; if (p.ecm <= 0) return; p.ecm--; W.ecmT = 15; msg('ECM activado: cámaras y móviles bloqueados 15 s', '#3be1ff'); Sound.play('radio'); }
 function useSmoke(x, y) { const p = W.player; if (p.smoke <= 0) return; p.smoke--; const d = Math.min(260, dist(p.x, p.y, x, y)); const a = p.ang; W.smokes.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, r: 110, t: 12 }); Sound.play('smoke', 0.8); }
 function useMedkit() { const p = W.player; if (p.medkits <= 0 || p.hp >= p.maxHp) return; p.medkits--; p.hp = p.maxHp; msg('Salud restaurada', '#6fdc8c'); Sound.play('uiok'); }
-function throwCoin(x, y) { const p = W.player; if (p.coins <= 0) return; p.coins--; const d = Math.min(300, dist(p.x, p.y, x, y)); const a = Math.atan2(y - p.y, x - p.x); W.coins.push({ x: p.x, y: p.y, tx: p.x + Math.cos(a) * d, ty: p.y + Math.sin(a) * d, t: 0, dur: 0.45 + d / 900 }); Sound.play('throw', 0.4); }
+function throwCoin(x, y) { const p = W.player; if (p.coins <= 0) return; p.coins--; const d = Math.min(300, dist(p.x, p.y, x, y)); const a = Math.atan2(y - p.y, x - p.x); W.coins.push({ x: p.x, y: p.y, ox: p.x, oy: p.y, tx: p.x + Math.cos(a) * d, ty: p.y + Math.sin(a) * d, t: 0, dur: 0.45 + d / 900 }); Sound.play('throw', 0.4); }
 function cutPower() { if (W.fuseUsed) return; W.fuseUsed = true; W.power = false; W.powerT = W.has('apagon') ? 70 : 38; if (!W.lightOff) W.lightOff = buildLightCanvas(W.L, false); computeLightGrid(W.L, W.L.light, false); msg('Apagón: luces, cámaras y láseres fuera de servicio', '#f2c14e', 5); Sound.play('thud', 1); banner('APAGÓN', fmtTime(W.powerT) + ' de oscuridad', '#f2c14e', 2.2);
   const g = nearestGuard(W.L.fuse.x, W.L.fuse.y); if (g && !W.alarm) investigate(g, W.L.fuse.x, W.L.fuse.y, 6);
 }

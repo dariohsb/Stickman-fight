@@ -23,12 +23,16 @@ function updatePlayer(dt) {
   if (p.downed || W.ended) { p.vx = p.vy = 0; return; }
   if (W.minigame) {
     p.vx = p.vy = 0;
-    if (Input.hit('Escape') || Input.hit('Backspace')) { W.minigame = null; Input.pressed.Escape = false; return; }
+    const cb = mgCancelRect;
+    const tapCancel = Input.mclick && cb && Input.mx > cb.x && Input.mx < cb.x + cb.w && Input.my > cb.y && Input.my < cb.y + cb.h;
+    if (Input.hit('Escape') || Input.hit('Backspace') || tapCancel) { W.minigame = null; Input.pressed.Escape = false; Input.mclick = false; Sound.play('ui', 0.5); return; }
     const r = W.minigame.update(dt);
     if (r !== undefined) { const m = W.minigame; W.minigame = null; m.onDone(r); }
     return;
   }
-  const mw = toWorld(Input.mx, Input.my);
+  const tapW = toWorld(Input.mx, Input.my);
+  // en táctil no hay ratón: el punto objetivo está delante del jugador, en la dirección del joystick derecho
+  const mw = Input.touchMode ? aimPoint(p) : tapW;
   // movimiento
   let mx = 0, my = 0;
   if (Input.down('KeyW') || Input.down('ArrowUp')) my -= 1; if (Input.down('KeyS') || Input.down('ArrowDown')) my += 1;
@@ -64,8 +68,8 @@ function updatePlayer(dt) {
   if (p.moving) { p.stepT -= moved / (p.sprint ? 52 : 40); if (p.stepT <= 0) { p.stepT = 1; Sound.play('step', p.crouch ? 0.12 : p.sprint ? 0.55 : 0.28); if (p.masked && !p.crouch) makeNoise(p.x, p.y, p.sprint ? 150 : 46, 'step'); } }
   // disparo
   const wantFire = Input.touchMode ? Input.touchAim.fire : (p.weapon.auto ? Input.mdown : Input.mclick);
-  if (W.sniperMode) { if (Input.mclick) sniperShot(mw); if (Input.hit('Escape') || Input.mrclick) W.sniperMode = false; }
-  else if (wantFire) { if (p.masked) playerFire(); else if (Input.mclick || Input.touchAim.fire) hint('nomask', 'Mantén [M] para ponerte la máscara y sacar el arma.'); }
+  if (W.sniperMode) { if (Input.mclick) sniperShot(tapW); if (Input.hit('Escape') || Input.mrclick) W.sniperMode = false; }
+  else if (wantFire) { if (p.masked) playerFire(); else if (Input.mclick || Input.touchAim.fire) hint('nomask', Input.touchMode ? 'Mantén el botón Máscara para ponértela y sacar el arma.' : 'Mantén [M] para ponerte la máscara y sacar el arma.'); }
   if (Input.hit('KeyR')) startReload();
   p.fireT -= dt; p.flashT -= dt;
   if (p.reloadT > 0) { p.reloadT -= dt; if (p.reloadT <= 0) { const need = p.weapon.mag - p.ammo, take = Math.min(need, p.reserve); p.ammo += take; p.reserve -= take; } }
@@ -81,6 +85,7 @@ function updatePlayer(dt) {
   if (Input.hit('Digit4')) useSmoke(mw.x, mw.y);
   if (Input.hit('Digit5')) useMedkit();
   if (Input.hit('KeyT')) markTarget(mw);
+  if (Input.tapMark) { Input.tapMark = false; if (!W.sniperMode && !W.showMap) markTarget(tapW); }
   if (Input.hit('Tab')) W.showMap = !W.showMap;
   updateInteraction(dt);
   // botín directo a la furgoneta
@@ -89,6 +94,12 @@ function updatePlayer(dt) {
   // munición
   for (let i = W.pickups.length - 1; i >= 0; i--) { const k = W.pickups[i]; k.t -= dt; if (k.t <= 0) { W.pickups.splice(i, 1); continue; } if (dist(k.x, k.y, p.x, p.y) < 24) { const add = Math.round(p.weapon.mag * 1.2); p.reserve += add; floatText(k.x, k.y - 10, '+' + add + ' munición', '#f2c14e'); Sound.play('reload', 0.4); W.pickups.splice(i, 1); } }
   if (p.masked) { const [tx, ty] = tileOf(p.x, p.y); if (W.L.vault && W.L.room[W.L.idx(tx, ty)] === W.L.vault.id) hint('vault', 'Estás en la bóveda: embolsa el botín [E] y llévalo a la furgoneta. Las bolsas pesadas te frenan.'); }
+}
+function aimPoint(p) {
+  // punto a ~7 casillas en la dirección de apuntado, recortado contra las paredes
+  let d = 220; const ca = Math.cos(p.ang), sa = Math.sin(p.ang);
+  for (let k = 16; k <= 220; k += 16) { if (!losClear(p.x, p.y, p.x + ca * k, p.y + sa * k)) { d = k - 16; break; } }
+  return { x: p.x + ca * Math.max(24, d), y: p.y + sa * Math.max(24, d) };
 }
 function shout() {
   const p = W.player; if (!p.masked || (W.shoutT || 0) > W.t) return;
@@ -122,7 +133,7 @@ function sniperShot(mw) {
   for (const n of W.npcs) { if (n.down || n.dead || n.gone || !n.vis || n.type === 'civ') continue; const d = dist(mw.x, mw.y, n.x, n.y); if (d < bd) { bd = d; best = n; } }
   if (!best) { msg('Sin objetivo', '#aab', 1.5); return; }
   p.sniperUses--; W.sniperMode = false;
-  setTimeout(() => { if (!W || best.down) return; Sound.at('silenced', best.x, best.y, 2000, 1); sparks(best.x, best.y, 6, '#fff'); npcDown(best, W.alarm ? 'shot' : 'ko'); W.hitmark = { t: 0.25, kill: true }; }, 500);
+  const w0 = W; setTimeout(() => { if (W !== w0 || W.ended || best.down || best.dead) return; Sound.at('silenced', best.x, best.y, 2000, 1); sparks(best.x, best.y, 6, '#fff'); npcDown(best, W.alarm ? 'shot' : 'ko'); W.hitmark = { t: 0.25, kill: true }; }, 500);
 }
 function markTarget(mw) {
   let best = null, bd = 50;
@@ -264,7 +275,7 @@ function updateInteraction(dt) {
   for (const act of [prim, sec]) {
     if (!act) continue;
     const k = act.key;
-    const down = Input.down(k) || (k === 'KeyE' && Input.touchUse), hit = Input.hit(k) || (k === 'KeyE' && Input.touchUseHit);
+    const down = Input.down(k), hit = Input.hit(k);
     if (act.blocked) { if (hit) { Sound.play('fail', 0.4); msg(act.blocked, '#aab', 2); } continue; }
     if (act.needMask && !p.masked) { if (hit) { msg('Necesitas la máscara: mantén [M]', '#ff8c5a', 2.5); Sound.play('fail', 0.4); } continue; }
     if (!act.time) { if (hit) act.fn(); continue; }
@@ -272,7 +283,7 @@ function updateInteraction(dt) {
       holding = true;
       if (!W.inter || W.inter.id !== act.id) { W.inter = act; W.interProg = 0; }
       W.interProg += dt;
-      if (W.interProg >= act.time) { W.inter = null; W.interProg = 0; act.fn(); Input.keys[k] = false; Input.touchUse = false; }
+      if (W.interProg >= act.time) { W.inter = null; W.interProg = 0; act.fn(); Input.keys[k] = false; }
       break;
     }
   }
@@ -339,7 +350,7 @@ function updatePagers(dt) {
   if (W.alarm) return;
   for (const n of W.npcs) {
     const pg = n.pager; if (!pg) continue;
-    if (!pg.active) { pg.delay -= dt; if (pg.delay <= 0) { pg.active = true; Sound.at('pager', n.x, n.y, 1000, 1); msg('📟 El buscapersonas del guardia está sonando', '#f2c14e', 3); pg.beepT = 1.5; } continue; }
+    if (!pg.active) { pg.delay -= dt; if (pg.delay <= 0) { pg.active = true; Sound.at('pager', n.x, n.y, 1000, 1); msg('El buscapersonas del guardia está sonando', '#f2c14e', 3, 'pager'); pg.beepT = 1.5; } continue; }
     if (W.inter && W.inter.id === 'pg' + n.id) continue;
     pg.t -= dt; pg.beepT -= dt;
     if (pg.beepT <= 0) { pg.beepT = 1.6; Sound.at('pager', n.x, n.y, 900, 0.6); }
@@ -382,7 +393,7 @@ function updateMisc(dt) {
   if (W.shiftT > 0 && !W.shiftDone && W.t > W.shiftT && !W.alarm && !W.demo) {
     W.shiftDone = true; const fd = W.L.frontDoor;
     for (let k = 0; k < 2; k++) { const rooms = W.L.rooms.filter(r => r.role !== 'boveda'); const route = []; for (let j = 0; j < 3; j++) { const p = W.L.randFree(rnd.pick(rooms)); route.push({ x: p.x, y: p.y, wait: rnd.range(2, 4) }); } spawnNPC('guard', fd.x + (k ? 20 : -20), fd.y + 30, { route }); }
-    msg('⏱ Cambio de turno: dos guardias más acaban de entrar', '#ff8c5a', 5);
+    msg('Cambio de turno: dos guardias más acaban de entrar', '#ff8c5a', 5, 'clock');
   }
 }
 function computeVisibility() {
@@ -438,7 +449,7 @@ function endHeist(escaped, reason) {
 // ---------- render ----------
 function render() {
   const L = W.L, z = ZOOM, p = W.player;
-  const shx = W.shake ? rnd.range(-W.shake, W.shake) : 0, shy = W.shake ? rnd.range(-W.shake, W.shake) : 0;
+  const shOn = W.shake && !(W.profile.settings && W.profile.settings.shake === false); const shx = shOn ? rnd.range(-W.shake, W.shake) : 0, shy = shOn ? rnd.range(-W.shake, W.shake) : 0;
   const cx = W.cam.x + shx / z, cy = W.cam.y + shy / z;
   const vw = VW / z, vh = VH / z;
   const wt = () => ctx.setTransform(z * DPR, 0, 0, z * DPR, -cx * z * DPR, -cy * z * DPR);
@@ -457,7 +468,7 @@ function render() {
   // objetos
   for (const it of L.inter) if (inView(it.x, it.y)) drawInter(ctx, it, t);
   for (const k of W.pickups) { ctx.fillStyle = '#3d4a2f'; rr(ctx, k.x - 7, k.y - 5, 14, 10, 2); ctx.fill(); ctx.fillStyle = '#f2c14e'; ctx.fillRect(k.x - 4, k.y - 2, 8, 2); }
-  for (const c of W.coins) { const f = c.t / c.dur; const x = lerp(p.x, c.tx, f), y = lerp(p.y, c.ty, f) - Math.sin(f * Math.PI) * 40; ctx.fillStyle = '#f2c14e'; ctx.beginPath(); ctx.arc(x, y, 3, 0, TAU); ctx.fill(); }
+  for (const c of W.coins) { const f = c.t / c.dur; const x = lerp(c.ox, c.tx, f), y = lerp(c.oy, c.ty, f) - Math.sin(f * Math.PI) * 40; ctx.fillStyle = '#f2c14e'; ctx.beginPath(); ctx.arc(x, y, 3, 0, TAU); ctx.fill(); }
   for (const d of W.drills) drawDrill(ctx, d, t);
   // bolsas
   for (const b of W.bags) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(b.x + 2, b.y + 4, 10, 6, 0, 0, TAU); ctx.fill(); ctx.save(); ctx.translate(b.x, b.y - b.z * 0.6); ctx.rotate(b.rot || 0); ctx.fillStyle = '#2b2a2f'; rr(ctx, -9, -7, 18, 14, 5); ctx.fill(); ctx.fillStyle = LOOT_TYPES[b.type]?.color || '#6fdc8c'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('$', 0, 1); ctx.restore(); }
@@ -624,7 +635,7 @@ function drawWorldUI() {
     if (n.down && n.pager && n.pager.active && !W.alarm) {
       const f = clamp(n.pager.t / 12, 0, 1); ctx.fillStyle = 'rgba(10,12,18,0.8)'; ctx.beginPath(); ctx.arc(hx, hy, 11, 0, TAU); ctx.fill();
       ctx.strokeStyle = f < 0.35 ? '#ff3b4e' : '#f2c14e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(hx, hy, 11, -Math.PI / 2, -Math.PI / 2 + TAU * f); ctx.stroke();
-      ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('📟', hx, hy + 1);
+      drawIcon(ctx, 'pager', hx, hy, 12, '#f2c14e');
       continue;
     }
     if (n.down || n.dead || n.tied) continue;
@@ -635,7 +646,7 @@ function drawWorldUI() {
       ctx.fillStyle = '#ff3b4e'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', hx, hy + 1);
     } else if (n.type === 'civ' && n.state === 'flee' && !W.alarm && n.callT > 0) {
       const f = clamp(n.callT / 4.5, 0, 1); ctx.fillStyle = 'rgba(10,12,18,0.85)'; ctx.beginPath(); ctx.arc(hx, hy, 11, 0, TAU); ctx.fill();
-      ctx.strokeStyle = '#ff8c5a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(hx, hy, 11, -Math.PI / 2, -Math.PI / 2 + TAU * f); ctx.stroke(); ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('📞', hx, hy + 1);
+      ctx.strokeStyle = '#ff8c5a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(hx, hy, 11, -Math.PI / 2, -Math.PI / 2 + TAU * f); ctx.stroke(); drawIcon(ctx, 'phone', hx, hy, 11, '#ff8c5a');
     } else if (n.state === 'cower' && !W.alarm && n.cowerT < 8) {
       ctx.fillStyle = '#f2c14e'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(Math.ceil(n.cowerT) + 's', hx, hy);
     } else if (n.susp > 0.03 && !W.alarm && n.state !== 'combat') {
@@ -680,165 +691,287 @@ function drawRain() {
 }
 
 // ---------- HUD ----------
-const FONT = '"Segoe UI", system-ui, -apple-system, sans-serif';
-function hudPanel(x, y, w, h, a = 0.72) { ctx.fillStyle = `rgba(10,13,19,${a})`; rr(ctx, x, y, w, h, 10); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.07)'; ctx.lineWidth = 1; ctx.stroke(); }
-function txt(s, x, y, o = {}) { ctx.font = `${o.w || 600} ${o.s || 13}px ${o.f || FONT}`; ctx.textAlign = o.a || 'left'; ctx.textBaseline = o.b || 'middle'; if (o.sh) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(s, x + 1, y + 1); } ctx.fillStyle = o.c || '#e8eef7'; ctx.fillText(s, x, y); }
-function drawHUD() {
-  // escala del HUD: en pantallas pequeñas (móvil apaisado) se reduce para no tapar el juego
-  const hs = Input.touchMode ? clamp(Math.min(VH / 600, VW / 1000), 0.62, 1) : clamp(Math.min(VW / 1150, VH / 700), 0.72, 1);
-  const rw = VW, rh = VH;
-  ctx.save(); ctx.scale(hs, hs); VW = rw / hs; VH = rh / hs;
-  try { drawHUDInner(); } finally { VW = rw; VH = rh; ctx.restore(); }
-  // retícula
-  const p = W.player;
-  if (!Input.touchMode && !W.minigame) {
-    const m = { x: Input.mx, y: Input.my };
-    const spread = p.masked ? (p.weapon.spread * (p.moving ? 1.6 : 1) * (p.crouch ? 0.6 : 1)) * dist(0, 0, (Input.mx - VW / 2), (Input.my - VH / 2)) + 6 : 4;
-    ctx.strokeStyle = p.masked ? 'rgba(255,255,255,0.9)' : 'rgba(159,230,255,0.6)'; ctx.lineWidth = 1.5;
-    if (p.masked) { const s = clamp(spread, 6, 40); ctx.beginPath(); ctx.moveTo(m.x - s - 6, m.y); ctx.lineTo(m.x - s, m.y); ctx.moveTo(m.x + s, m.y); ctx.lineTo(m.x + s + 6, m.y); ctx.moveTo(m.x, m.y - s - 6); ctx.lineTo(m.x, m.y - s); ctx.moveTo(m.x, m.y + s); ctx.lineTo(m.x, m.y + s + 6); ctx.stroke(); }
-    else { ctx.beginPath(); ctx.arc(m.x, m.y, 5, 0, TAU); ctx.stroke(); }
-    if (W.hitmark) { ctx.strokeStyle = W.hitmark.kill ? '#ff3b4e' : '#fff'; ctx.lineWidth = 2; for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { ctx.beginPath(); ctx.moveTo(m.x + a * 6, m.y + b * 6); ctx.lineTo(m.x + a * 12, m.y + b * 12); ctx.stroke(); } }
-  }
-  if (W.minigame) W.minigame.draw(ctx, VW, VH);
+const FONT = '"Barlow", "Segoe UI", system-ui, -apple-system, sans-serif';
+const DFONT = '"Bebas Neue", Impact, "Arial Narrow", sans-serif';
+let HUDS = 1; // escala actual del HUD
+function hudPanel(x, y, w, h, a = 0.78, accent) {
+  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, `rgba(20,26,36,${a})`); g.addColorStop(1, `rgba(9,12,18,${a})`);
+  ctx.fillStyle = g; rr(ctx, x, y, w, h, 12); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.09)'; ctx.lineWidth = 1; ctx.stroke();
+  if (accent) { ctx.fillStyle = accent; rr(ctx, x + 12, y, Math.min(42, w - 24), 2.5, 1.2); ctx.fill(); }
 }
-function drawHUDInner() {
-  const p = W.player, L = W.L, t = W.t, small = VW < 760, TM = Input.touchMode;
-  // viñeta de daño
+function txt(s, x, y, o = {}) { ctx.font = `${o.w || 600} ${o.s || 13}px ${o.f || FONT}`; ctx.textAlign = o.a || 'left'; ctx.textBaseline = o.b || 'middle'; if (o.sh) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillText(s, x + 1, y + 1.5); } ctx.fillStyle = o.c || '#eef2f8'; ctx.fillText(s, x, y); }
+function keyCap(k, x, y, col = '#2a3341', tc = '#fff') { ctx.font = `800 10px ${FONT}`; const w = Math.max(16, ctx.measureText(k).width + 8); ctx.fillStyle = col; rr(ctx, x - w / 2, y - 8, w, 16, 4); ctx.fill(); txt(k, x, y + 0.5, { s: 10, w: 800, a: 'center', c: tc }); return w; }
+// visibilidad del jugador (0 = oculto, 1 = expuesto), para el medidor de sigilo
+function playerExposure() { const p = W.player; let v = lerp(0.25, 1, playerLight()); if (p.crouch) v *= 0.6; if (p.sprint) v = Math.min(1, v * 1.2); return clamp(v, 0, 1); }
+function drawHUD() {
+  // escala del HUD: en pantallas pequeñas (móvil) se reduce; el jugador puede ajustarla
+  const pref = { s: 0.85, m: 1, l: 1.15 }[(W.profile.settings && W.profile.settings.hud) || 'm'] || 1;
+  const hs = (Input.touchMode ? clamp(Math.min(VH / 600, VW / 1000), 0.62, 1) : clamp(Math.min(VW / 1150, VH / 700), 0.72, 1)) * pref;
+  HUDS = hs;
+  // viñeta permanente (cine) y de daño, a pantalla completa
+  if (!W.vign || W.vign.w !== VW || W.vign.h !== VH) { const c = mkCanvas(Math.ceil(VW / 4), Math.ceil(VH / 4)), x = c.getContext('2d'); const g = x.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * 0.35, c.width / 2, c.height / 2, Math.hypot(c.width, c.height) * 0.6); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.55)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); W.vign = { c, w: VW, h: VH }; }
+  ctx.drawImage(W.vign.c, 0, 0, VW, VH);
+  const p = W.player, t = W.t;
   if (W.hurtFlash > 0 || p.hp < 35) {
     const a = Math.max(W.hurtFlash * 0.5, p.hp < 35 ? 0.25 + 0.15 * Math.sin(t * 6) : 0);
     const g = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, Math.max(VW, VH) * 0.7); g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, `rgba(200,0,20,${a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
   }
-  if (W.hitDirs) for (const h of W.hitDirs) if (h.t > 0) { const a = h.a; ctx.save(); ctx.translate(VW / 2, VH / 2); ctx.rotate(a); ctx.fillStyle = `rgba(255,50,60,${h.t * 0.7})`; ctx.beginPath(); ctx.moveTo(110, -16); ctx.lineTo(130, 0); ctx.lineTo(110, 16); ctx.fill(); ctx.restore(); }
-  // objetivos (arriba izquierda)
-  const ox = 14, oy = 14, ow = small ? 220 : 290;
+  if (W.alarm && !W.ended) { ctx.fillStyle = `rgba(255,40,60,${0.05 + 0.04 * Math.sin(t * 6)})`; ctx.fillRect(0, 0, VW, 4); ctx.fillRect(0, VH - 4, VW, 4); }
+  const rw = VW, rh = VH;
+  ctx.save(); ctx.scale(hs, hs); VW = rw / hs; VH = rh / hs;
+  try { drawHUDInner(); } finally { VW = rw; VH = rh; ctx.restore(); }
+  // retícula
+  if (!Input.touchMode && !W.minigame && !W.showMap) {
+    const m = { x: Input.mx, y: Input.my };
+    const spread = p.masked ? (p.weapon.spread * (p.moving ? 1.6 : 1) * (p.crouch ? 0.6 : 1)) * dist(0, 0, (Input.mx - VW / 2), (Input.my - VH / 2)) + 6 : 4;
+    const rc = p.masked ? (p.reloadT > 0 ? 'rgba(255,200,90,0.9)' : 'rgba(255,255,255,0.92)') : 'rgba(159,230,255,0.7)';
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 3.5;
+    const cross = () => { if (p.masked) { const s = clamp(spread, 6, 40); ctx.beginPath(); ctx.moveTo(m.x - s - 7, m.y); ctx.lineTo(m.x - s, m.y); ctx.moveTo(m.x + s, m.y); ctx.lineTo(m.x + s + 7, m.y); ctx.moveTo(m.x, m.y - s - 7); ctx.lineTo(m.x, m.y - s); ctx.moveTo(m.x, m.y + s); ctx.lineTo(m.x, m.y + s + 7); ctx.stroke(); } else { ctx.beginPath(); ctx.arc(m.x, m.y, 5, 0, TAU); ctx.stroke(); } };
+    cross(); ctx.strokeStyle = rc; ctx.lineWidth = 1.6; cross();
+    if (p.masked) { ctx.fillStyle = rc; ctx.fillRect(m.x - 1, m.y - 1, 2, 2); }
+    if (p.reloadT > 0) { ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(m.x, m.y, 18, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - p.reloadT / p.weapon.reload)); ctx.stroke(); }
+    if (W.hitmark) { ctx.strokeStyle = W.hitmark.kill ? '#ff3b4e' : '#fff'; ctx.lineWidth = 2; for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { ctx.beginPath(); ctx.moveTo(m.x + a * 6, m.y + b * 6); ctx.lineTo(m.x + a * 12, m.y + b * 12); ctx.stroke(); } }
+  }
+  if (W.minigame) W.minigame.draw(ctx, VW, VH);
+}
+// posición en pantalla (coordenadas del HUD) de un punto del mundo
+function toHud(x, y) { return { x: (x - W.cam.x) * ZOOM / HUDS, y: (y - W.cam.y) * ZOOM / HUDS }; }
+function edgeArrow(x, y, col, ic, label) {
+  // flecha en el borde de la pantalla hacia (x, y)
+  const cx = VW / 2, cy = VH / 2, a = Math.atan2(y - cy, x - cx), mx = VW / 2 - 46, my = VH / 2 - 46;
+  const k = Math.min(Math.abs(mx / Math.cos(a)), Math.abs(my / Math.sin(a)));
+  const ex = cx + Math.cos(a) * k, ey = cy + Math.sin(a) * k;
+  ctx.save(); ctx.translate(ex, ey);
+  ctx.fillStyle = 'rgba(10,13,19,0.85)'; ctx.beginPath(); ctx.arc(0, 0, 17, 0, TAU); ctx.fill();
+  ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+  ctx.rotate(a); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(25, 0); ctx.lineTo(17, -7); ctx.lineTo(17, 7); ctx.fill(); ctx.rotate(-a);
+  drawIcon(ctx, ic, 0, 0, 18, col);
+  ctx.restore();
+  if (label) txt(label, ex, ey + 28, { s: 11, w: 700, a: 'center', c: col, sh: true });
+}
+function drawHUDInner() {
+  const p = W.player, L = W.L, t = W.t, small = VW < 760, TM = Input.touchMode;
+  if (W.hitDirs) for (const h of W.hitDirs) if (h.t > 0) { const a = h.a; ctx.save(); ctx.translate(VW / 2, VH / 2); ctx.rotate(a); ctx.fillStyle = `rgba(255,50,60,${h.t * 0.7})`; ctx.beginPath(); ctx.moveTo(110, -18); ctx.quadraticCurveTo(136, 0, 110, 18); ctx.lineTo(118, 0); ctx.fill(); ctx.restore(); }
+  // ----- indicadores fuera de pantalla: amenazas y furgoneta -----
+  if (!W.showMap && !W.minigame) {
+    if (!W.alarm) for (const n of W.npcs) {
+      if (n.down || n.dead || n.tied || n.gone) continue;
+      const threat = n.state === 'alert' ? 1 : (n.type === 'civ' && n.state === 'flee' && n.callT > 0) ? 0.9 : n.susp > 0.08 ? n.susp : 0;
+      if (!threat) continue;
+      const s = toHud(n.x, n.y); if (s.x > 20 && s.x < VW - 20 && s.y > 20 && s.y < VH - 20) continue;
+      edgeArrow(s.x, s.y, n.state === 'alert' ? '#ff3b4e' : n.type === 'civ' ? '#ff8c5a' : '#ff9a2e', n.type === 'civ' ? 'phone' : n.state === 'alert' ? 'bell' : 'eye');
+    }
+    const total0 = W.secured + W.pocket, vz = L.vanZone;
+    if ((p.bag || total0 >= L.minTake) && !inVanZone(p.x, p.y)) {
+      const s = toHud((vz.x0 + vz.x1) / 2, (vz.y0 + vz.y1) / 2), d = Math.round(dist(p.x, p.y, (vz.x0 + vz.x1) / 2, (vz.y0 + vz.y1) / 2) / T);
+      if (s.x > 30 && s.x < VW - 30 && s.y > 30 && s.y < VH - 30) { const bob = Math.sin(t * 4) * 4; ctx.fillStyle = 'rgba(10,13,19,0.85)'; ctx.beginPath(); ctx.arc(s.x, s.y - 54 + bob, 15, 0, TAU); ctx.fill(); ctx.strokeStyle = '#6fdc8c'; ctx.lineWidth = 2; ctx.stroke(); drawIcon(ctx, 'van', s.x, s.y - 54 + bob, 17, '#6fdc8c'); }
+      else edgeArrow(s.x, s.y, '#6fdc8c', 'van', d + ' m');
+    }
+  }
+  // ----- objetivos (arriba izquierda) -----
+  const ox = 14, oy = 14, ow = small ? 236 : 300;
   const total = W.secured + W.pocket;
   const objs = [];
-  objs.push({ done: total >= L.minTake, text: `Botín: ${fmt$(total)} / ${fmt$(L.minTake)}`, sub: `${fmt$(W.secured)} en la furgoneta · ${fmt$(W.pocket)} en los bolsillos` });
+  objs.push({ done: total >= L.minTake, text: `Botín: ${fmt$(total)} / ${fmt$(L.minTake)}`, prog: clamp(total / L.minTake, 0, 1) });
   if (W.tg.special) objs.push({ done: W.specialSecured || W.specialTaken, text: 'Opcional: ' + W.tg.special.name, opt: true });
-  objs.push({ done: !W.alarm, text: W.alarm ? 'Sigilo perdido' : 'Bonus: sin alarma (+25 %)', fail: W.alarm, opt: true });
+  objs.push({ done: !W.alarm, text: W.alarm ? 'Sigilo perdido' : 'Sin alarma: +25 %', fail: W.alarm, opt: true });
   objs.push({ done: false, text: total >= L.minTake ? 'Escapa en la furgoneta' : 'Lleva el botín a la furgoneta' });
-  const oh = 38 + objs.length * 22 + 14;
-  hudPanel(ox, oy, ow, oh);
-  txt(W.tg.name.toUpperCase(), ox + 12, oy + 16, { s: 12, w: 800, c: W.tg.color });
-  if (!small) txt(DIFF[W.contract.diff].name + (W.L.night ? ' · Noche' : ' · Día'), ox + ow - 12, oy + 16, { s: 11, a: 'right', c: '#8b97a8' });
+  const oh = 44 + objs.length * 23 + 12;
+  hudPanel(ox, oy, ow, oh, 0.8, W.tg.color);
+  txt(W.tg.name.toUpperCase(), ox + 14, oy + 22, { s: 21, w: 400, f: DFONT, c: '#fff' });
+  if (!small) { drawIcon(ctx, L.night ? 'moon' : 'sun', ox + ow - 18, oy + 21, 14, '#95a1b3'); txt(DIFF[W.contract.diff].name, ox + ow - 30, oy + 21, { s: 11, a: 'right', c: '#95a1b3' }); }
   objs.forEach((o, i) => {
-    const y = oy + 40 + i * 22;
-    ctx.strokeStyle = o.fail ? '#ff3b4e' : o.done ? '#6fdc8c' : '#8b97a8'; ctx.lineWidth = 1.6; rr(ctx, ox + 12, y - 6, 12, 12, 3); ctx.stroke();
-    if (o.done) { ctx.strokeStyle = '#6fdc8c'; ctx.beginPath(); ctx.moveTo(ox + 14.5, y); ctx.lineTo(ox + 17.5, y + 3); ctx.lineTo(ox + 22, y - 3); ctx.stroke(); }
-    txt(o.text, ox + 32, y, { s: 12, w: o.opt ? 500 : 650, c: o.fail ? '#ff6b7a' : o.done ? '#9be8b0' : '#e8eef7' });
+    const y = oy + 50 + i * 23;
+    const cc = o.fail ? '#ff3b4e' : o.done ? '#6fdc8c' : '#95a1b3';
+    ctx.strokeStyle = cc; ctx.lineWidth = 1.6; rr(ctx, ox + 14, y - 7, 14, 14, 4); ctx.stroke();
+    if (o.done) { ctx.fillStyle = 'rgba(111,220,140,0.2)'; ctx.fill(); drawIcon(ctx, 'check', ox + 21, y, 12, '#6fdc8c', 3); }
+    else if (o.fail) drawIcon(ctx, 'close', ox + 21, y, 10, '#ff3b4e', 3);
+    txt(o.text, ox + 36, y, { s: 13, w: o.opt ? 500 : 700, c: o.fail ? '#ff6b7a' : o.done ? '#9be8b0' : '#eef2f8' });
+    if (o.prog != null && !o.done) { bar(ox + 36, y + 9, ow - 52, 3, o.prog, '#6fdc8c'); }
   });
-  // estado (centro arriba)
-  let st = 'SIGILO', col = '#6fdc8c', sub = '';
+  // ----- estado (centro arriba) -----
+  let st = 'SIGILO', col = '#6fdc8c', sub = '', sic = 'eyeoff';
   const alertN = W.npcs.find(n => n.state === 'alert' && !n.down);
   const caller = W.npcs.find(n => n.type === 'civ' && n.state === 'flee' && n.callT > 0 && !W.alarm);
   const susp = Math.max(0, ...W.npcs.filter(n => !n.down).map(n => n.susp), ...W.cams.map(c => c.susp));
   if (W.alarm) {
-    const P = W.police; st = 'ALARMA'; col = '#ff3b4e';
-    if (P.phase === 'waiting') sub = 'Policía en ' + fmtTime(P.arriveT); else if (P.phase === 'assault') sub = 'Asalto · Oleada ' + P.wave; else if (P.phase === 'break') sub = 'Pausa · ' + fmtTime(P.t);
-  } else if (alertN) { st = '¡DETECTADO!'; col = '#ff3b4e'; sub = 'Radio en ' + alertN.radioT.toFixed(1) + ' s'; }
-  else if (caller) { st = '¡LLAMADA!'; col = '#ff8c5a'; sub = 'Un civil llama a la policía'; }
-  else if (susp > 0.05) { st = 'SOSPECHA'; col = '#ff9a2e'; }
-  else if (!p.masked) { st = 'DE INCÓGNITO'; col = '#9fe6ff'; sub = L.open ? 'Explora sin levantar sospechas' : ''; }
-  const sw = small ? 180 : 230, sx = VW / 2 - sw / 2;
-  hudPanel(sx, 12, sw, sub ? 50 : 34, 0.8);
+    const P = W.police; st = 'ALARMA'; col = '#ff3b4e'; sic = 'bell';
+    if (P.phase === 'waiting') sub = 'Policía en ' + fmtTime(P.arriveT); else if (P.phase === 'assault') sub = 'Asalto · oleada ' + P.wave + ' · ' + fmtTime(P.t); else if (P.phase === 'break') sub = 'Pausa · ' + fmtTime(P.t);
+  } else if (alertN) { st = '¡DETECTADO!'; col = '#ff3b4e'; sub = 'Radio en ' + Math.max(0, alertN.radioT).toFixed(1) + ' s'; sic = 'warn'; }
+  else if (caller) { st = '¡LLAMADA!'; col = '#ff8c5a'; sub = 'Un civil llama a la policía'; sic = 'phone'; }
+  else if (susp > 0.05) { st = 'SOSPECHA'; col = '#ff9a2e'; sic = 'eye'; sub = 'Te están viendo'; }
+  else if (!p.masked) { st = 'DE INCÓGNITO'; col = '#9fe6ff'; sic = 'users'; sub = L.open ? 'Explora sin levantar sospechas' : ''; }
+  const sw = small ? 190 : 240, sx = small ? Math.max(VW / 2 - sw / 2, ox + ow + 8) : VW / 2 - sw / 2, scx = sx + sw / 2, shh = sub ? 52 : 36;
+  hudPanel(sx, 12, sw, shh, 0.84);
   const pulse = (W.alarm || alertN) ? 0.6 + 0.4 * Math.sin(t * 10) : 1;
-  ctx.globalAlpha = pulse; txt(st, VW / 2, 29, { s: 16, w: 900, a: 'center', c: col }); ctx.globalAlpha = 1;
-  if (sub) txt(sub, VW / 2, 49, { s: 11, a: 'center', c: '#c7d0dc' });
+  ctx.globalAlpha = pulse;
+  ctx.font = `400 24px ${DFONT}`; const stw = ctx.measureText(st).width;
+  drawIcon(ctx, sic, scx - stw / 2 - 12, 31, 18, col);
+  txt(st, scx + 10, 32, { s: 24, w: 400, f: DFONT, a: 'center', c: col }); ctx.globalAlpha = 1;
+  if (sub) txt(sub, scx, 51, { s: 12, a: 'center', c: '#c7d0dc' });
+  if (W.alarm && W.police.phase === 'waiting') { const f = clamp(W.police.arriveT / Math.max(1, W.tg.police * W.diff.police), 0, 1); bar(sx + 14, 12 + shh - 6, sw - 28, 3, f, '#ff3b4e'); }
   // chips de estado
   const chips = [];
-  if (W.camsLoopT > 0) chips.push(['📷 Bucle ' + Math.ceil(W.camsLoopT) + 's', '#3be1ff']);
-  if (W.ecmT > 0) chips.push(['📡 ECM ' + Math.ceil(W.ecmT) + 's', '#3be1ff']);
-  if (!W.power) chips.push(['⚡ Apagón ' + Math.ceil(W.powerT) + 's', '#f2c14e']);
-  if (W.terminalHacked) chips.push(['🛡 Seguridad hackeada', '#3be1ff']);
-  if (W.L.security && !operatorOk() && !W.terminalHacked) chips.push(['👁 Sin operador', '#6fdc8c']);
-  if (!W.alarm) chips.push(['📟 ' + W.pagersUsed + '/' + W.pagersMax, W.pagersUsed >= W.pagersMax ? '#ff3b4e' : '#c7d0dc']);
-  let cxp = VW / 2 - chips.length * 62;
-  chips.forEach((c, i) => { const x = VW / 2 - (chips.length * 124) / 2 + i * 124; hudPanel(x, sub ? 68 : 52, 118, 22, 0.7); txt(c[0], x + 59, (sub ? 68 : 52) + 11, { s: 11, a: 'center', c: c[1] }); });
-  // minimapa
+  if (W.camsLoopT > 0) chips.push(['camera', 'Bucle ' + Math.ceil(W.camsLoopT) + ' s', '#3be1ff']);
+  if (W.ecmT > 0) chips.push(['ecm', 'ECM ' + Math.ceil(W.ecmT) + ' s', '#3be1ff']);
+  if (!W.power) chips.push(['bolt', 'Apagón ' + Math.ceil(W.powerT) + ' s', '#f2c14e']);
+  if (W.terminalHacked) chips.push(['laptop', 'Seguridad hackeada', '#3be1ff']);
+  if (W.L.security && !operatorOk() && !W.terminalHacked) chips.push(['eyeoff', 'Cámaras sin vigilar', '#6fdc8c']);
+  if (!W.alarm) chips.push(['pager', 'Buscas ' + W.pagersUsed + '/' + W.pagersMax, W.pagersUsed >= W.pagersMax ? '#ff3b4e' : '#c7d0dc']);
+  ctx.font = `700 11px ${FONT}`;
+  const cws = chips.map(c => ctx.measureText(c[1]).width + 36), ctot = cws.reduce((a, b) => a + b, 0) + (chips.length - 1) * 6;
+  let cx0 = clamp(scx - ctot / 2, 8, VW - ctot - 8); const cy0 = 12 + shh + 6;
+  chips.forEach((c, i) => { hudPanel(cx0, cy0, cws[i], 24, 0.75); drawIcon(ctx, c[0], cx0 + 14, cy0 + 12, 13, c[2]); txt(c[1], cx0 + 26, cy0 + 12.5, { s: 11, w: 700, c: c[2] }); cx0 += cws[i] + 6; });
+  // ----- minimapa -----
   let mapBottom = 0;
   if (W.minimap && !small) {
-    const mw = 210, mh = Math.round(mw * L.H / L.W), mx = VW - mw - 14, my = 14;
-    mapBottom = my + mh + (TM ? 12 : 24);
-    hudPanel(mx - 6, my - 6, mw + 12, mh + 12, 0.8);
-    ctx.save(); rr(ctx, mx, my, mw, mh, 6); ctx.clip();
+    const mw = TM ? 170 : 210, mh = Math.round(mw * L.H / L.W), mx = VW - mw - 16, my = 16;
+    mapBottom = my + mh + (TM ? 12 : 26);
+    hudPanel(mx - 6, my - 6, mw + 12, mh + 12, 0.85);
+    ctx.save(); rr(ctx, mx, my, mw, mh, 7); ctx.clip();
     ctx.imageSmoothingEnabled = false; ctx.drawImage(W.minimap, mx, my, mw, mh); ctx.imageSmoothingEnabled = true;
     const sc = mw / (L.W * T);
     const vz = L.vanZone; ctx.fillStyle = '#6fdc8c'; ctx.fillRect(mx + vz.x0 * sc, my + vz.y0 * sc, (vz.x1 - vz.x0) * sc, (vz.y1 - vz.y0) * sc);
-    for (const n of W.npcs) if ((n.markT > 0 || (n.vis && n.type !== 'civ')) && !n.down) { ctx.fillStyle = n.type === 'civ' ? '#bbb' : '#ff9a2e'; ctx.fillRect(mx + n.x * sc - 1.5, my + n.y * sc - 1.5, 3, 3); }
+    for (const n of W.npcs) if ((n.markT > 0 || (n.vis && n.type !== 'civ')) && !n.down) { ctx.fillStyle = n.type === 'civ' ? '#bbb' : n.state === 'alert' || n.state === 'combat' ? '#ff3b4e' : '#ff9a2e'; ctx.beginPath(); ctx.arc(mx + n.x * sc, my + n.y * sc, 2, 0, TAU); ctx.fill(); }
     for (const c of W.cams) if (c.seen && !c.dead) { ctx.fillStyle = '#ff3b4e'; ctx.fillRect(mx + c.x * sc - 1, my + c.y * sc - 1, 2, 2); }
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(mx + p.x * sc, my + p.y * sc, 2.6, 0, TAU); ctx.fill();
+    // jugador con dirección
+    ctx.save(); ctx.translate(mx + p.x * sc, my + p.y * sc); ctx.rotate(p.ang); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(-3.5, -3.5); ctx.lineTo(-2, 0); ctx.lineTo(-3.5, 3.5); ctx.fill(); ctx.restore();
     ctx.restore();
-    if (!TM) txt('[TAB] mapa', mx + mw, my + mh + 16, { s: 10, a: 'right', c: '#6b778a' });
+    if (!TM) { const kw = keyCap('TAB', mx + mw - 54, my + mh + 15); txt('Plano', mx + mw, my + mh + 15, { s: 11, a: 'right', c: '#95a1b3' }); }
   }
-  // mensajes
-  let my0 = TM ? Math.max(VH * 0.42, oy + oh + 122) : VH * 0.42;
+  // ----- mensajes -----
+  let my0 = TM ? Math.max(VH * 0.42, oy + oh + 122 + (p.bag || p.carry ? 62 : 0)) : VH * 0.42;
   if (TM && small) my0 = Math.max(my0, oy + oh + 330);
-  ctx.font = `600 13px ${FONT}`;
+  ctx.font = `600 14px ${FONT}`;
   for (const m of W.msgs) {
     const a = clamp(m.t / m.max * 4, 0, 1); ctx.globalAlpha = a;
-    // partir en líneas si no cabe
-    const words = m.text.split(' '), maxW = VW - 40; let line = '';
-    for (const w of words) { const tt = line ? line + ' ' + w : w; if (ctx.measureText(tt).width > maxW && line) { txt(line, 16, my0, { s: 13, c: m.col, sh: true, w: 600 }); my0 += 18; line = w; } else line = tt; }
-    txt(line, 16, my0, { s: 13, c: m.col, sh: true, w: 600 }); my0 += 22;
+    const words = m.text.split(' '), maxW = Math.min(VW - 60, 620); let line = '', lines = [];
+    for (const w of words) { const tt = line ? line + ' ' + w : w; if (ctx.measureText(tt).width > maxW && line) { lines.push(line); line = w; } else line = tt; }
+    lines.push(line);
+    const lw = Math.max(...lines.map(l => ctx.measureText(l).width)) + (m.icon ? 40 : 22), lh = lines.length * 18 + 12;
+    ctx.fillStyle = 'rgba(8,11,16,0.62)'; rr(ctx, 12, my0 - 15, lw, lh, 9); ctx.fill();
+    ctx.fillStyle = m.col; rr(ctx, 12, my0 - 15, 3, lh, 1.5); ctx.fill();
+    if (m.icon) drawIcon(ctx, m.icon, 31, my0 - 15 + lh / 2, 15, m.col);
+    lines.forEach((l, k) => txt(l, m.icon ? 46 : 24, my0 - 1 + k * 18, { s: 14, c: m.col, w: 600 }));
+    my0 += lh + 6;
+    ctx.font = `600 14px ${FONT}`;
   }
   ctx.globalAlpha = 1;
-  // banner
-  if (W.banner) { const b = W.banner; const a = clamp(Math.min(b.t, b.max - b.t) * 3, 0, 1); ctx.globalAlpha = a; txt(b.text, VW / 2, VH * 0.24, { s: small ? 26 : 38, w: 900, a: 'center', c: b.col, sh: true }); if (b.sub) txt(b.sub, VW / 2, VH * 0.24 + (small ? 26 : 34), { s: 15, a: 'center', c: '#e8eef7', sh: true }); ctx.globalAlpha = 1; }
-  // vida y blindaje
-  const bx = 16, by = TM ? oy + oh + 22 : VH - 92;
-  hudPanel(bx - 6, by - 10, 250, 84, 0.72);
-  txt('BLINDAJE', bx + 4, by + 2, { s: 10, w: 800, c: '#8fb7ff' }); bar(bx + 70, by - 3, 160, 9, p.armor / p.maxArmor, '#5f9cff');
-  txt('SALUD', bx + 4, by + 20, { s: 10, w: 800, c: '#ff8c8c' }); bar(bx + 70, by + 15, 160, 9, p.hp / p.maxHp, p.hp < 35 ? '#ff3b4e' : '#6fdc8c');
-  txt('AGUANTE', bx + 4, by + 38, { s: 10, w: 800, c: '#c7d0dc' }); bar(bx + 70, by + 34, 160, 6, p.stamina, '#e8eef7');
-  const status = [p.masked ? '🎭 Máscara' : (p.maskT > 0 ? '🎭 ' + Math.round(p.maskT / 0.8 * 100) + ' %' : '🙂 Sin máscara [M]'), p.crouch ? '· Agachado' : '', p.keycard ? '· 💳' : '', p.code ? '· 🔢' : ''].filter(Boolean).join(' ');
-  txt(status, bx + 4, by + 58, { s: 11, c: p.masked ? '#ff8c5a' : '#9fe6ff' });
-  if (!p.masked && p.maskT > 0) bar(bx + 4, by + 66, 120, 3, p.maskT / 0.8, '#ff8c5a');
-  // bolsa
-  if (p.bag || p.carry) {
-    const tx = TM ? bx : bx + 258, ty = TM ? by + 100 : VH - 58;
-    hudPanel(tx - 6, ty - 18, 196, 42, 0.72);
-    if (p.bag) { const lt = LOOT_TYPES[p.bag.type]; txt('🎒 ' + (p.bag.name || lt.name) + (p.bag.type === 'joyas' ? ` (${p.bag.cases}/4)` : ''), tx + 4, ty - 4, { s: 12, c: lt.color, w: 700 }); txt(fmt$(p.bag.value) + ' · peso ' + p.bag.weight.toFixed(1) + ' · [G] lanzar', tx + 4, ty + 12, { s: 10, c: '#aab4c3' }); }
-    else { txt('🧍 Cargando un cuerpo', tx + 4, ty - 4, { s: 12, c: '#ff8c5a', w: 700 }); txt('[E] esconder · [G] soltar', tx + 4, ty + 12, { s: 10, c: '#aab4c3' }); }
+  // ----- rótulo cinematográfico -----
+  if (W.banner) {
+    const b = W.banner; const a = clamp(Math.min(b.t, b.max - b.t) * 3, 0, 1), e = 1 - Math.pow(1 - clamp((b.max - b.t) * 3, 0, 1), 3);
+    const yb = VH * 0.25, bh = b.sub ? 92 : 66;
+    ctx.globalAlpha = a;
+    const g = ctx.createLinearGradient(0, 0, VW, 0); g.addColorStop(0, 'rgba(6,8,12,0)'); g.addColorStop(0.2, 'rgba(6,8,12,0.78)'); g.addColorStop(0.8, 'rgba(6,8,12,0.78)'); g.addColorStop(1, 'rgba(6,8,12,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, yb - bh / 2, VW, bh);
+    ctx.fillStyle = b.col; const lw2 = VW * 0.3 * e; ctx.fillRect(VW / 2 - lw2, yb - bh / 2, lw2 * 2, 2); ctx.fillRect(VW / 2 - lw2, yb + bh / 2 - 2, lw2 * 2, 2);
+    txt(b.text, VW / 2, yb - (b.sub ? 10 : 0) + 3, { s: small ? 40 : 56, w: 400, f: DFONT, a: 'center', c: b.col, sh: true });
+    if (b.sub) txt(b.sub, VW / 2, yb + 30, { s: 16, a: 'center', c: '#eef2f8', w: 600 });
+    ctx.globalAlpha = 1;
   }
-  // arma y equipo
-  const rx = TM && small ? 16 + 262 : VW - 16, wy = TM ? (small ? by + 84 + 130 : Math.max(mapBottom, 14) + 92) : VH;
-  hudPanel(rx - 262, wy - 92, 268, 84, 0.72);
-  txt(p.weapon.name + (p.silenced ? ' · silenciada' : ''), rx - 250, wy - 76, { s: 11, c: '#aab4c3' });
-  txt(p.reloadT > 0 ? 'RECARGANDO' : String(p.ammo), rx - 250, wy - 52, { s: p.reloadT > 0 ? 16 : 28, w: 900, c: p.ammo === 0 ? '#ff3b4e' : '#fff' });
-  if (p.reloadT <= 0) txt('/ ' + p.reserve, rx - 250 + ctx.measureText(String(p.ammo)).width + 30, wy - 48, { s: 13, c: '#8b97a8' });
-  const gear = [['➰', p.ties, 'bridas'], ['🪙', p.coins, 'X'], ['☁', p.smoke, '4'], ['📡', p.ecm, '3'], ['✚', p.medkits, '5'], ['🔥', p.thermite, 'H'], ['💻', p.hackerUses, '1'], ['🎯', p.sniperUses, '2']].filter(g => g[1] > 0 || g[0] === '➰' || g[0] === '🪙');
-  gear.forEach((g, i) => { const x = rx - 250 + i * 31, y = wy - 24; txt(g[0], x, y, { s: 14 }); txt(String(g[1]), x + 17, y + 2, { s: 10, w: 800, c: '#f2c14e' }); });
-  // interacción
-  if (W.acts && W.acts.length && !W.minigame) {
+  // ----- vitales y sigilo -----
+  const bx = 16, by = TM ? oy + oh + 22 : VH - 104;
+  hudPanel(bx - 4, by - 12, 268, 96, 0.8);
+  drawIcon(ctx, 'shield', bx + 10, by + 2, 14, '#8fb7ff');
+  const segs = Math.round(p.maxArmor / 40), sgw = (196 - (segs - 1) * 3) / segs;
+  for (let k = 0; k < segs; k++) { const f = clamp(p.armor / 40 - k, 0, 1); ctx.fillStyle = 'rgba(255,255,255,0.08)'; rr(ctx, bx + 26 + k * (sgw + 3), by - 2, sgw, 8, 3); ctx.fill(); if (f > 0) { ctx.fillStyle = '#5f9cff'; rr(ctx, bx + 26 + k * (sgw + 3), by - 2, sgw * f, 8, 3); ctx.fill(); } }
+  txt(String(Math.ceil(p.armor)), bx + 252, by + 2, { s: 11, w: 700, a: 'right', c: '#8fb7ff' });
+  drawIcon(ctx, 'medkit', bx + 10, by + 20, 14, p.hp < 35 ? '#ff3b4e' : '#ff8c8c');
+  bar(bx + 26, by + 16, 196, 9, p.hp / p.maxHp, p.hp < 35 ? '#ff3b4e' : '#6fdc8c');
+  txt(String(Math.ceil(p.hp)), bx + 252, by + 21, { s: 11, w: 700, a: 'right', c: p.hp < 35 ? '#ff3b4e' : '#9be8b0' });
+  drawIcon(ctx, 'run', bx + 10, by + 37, 13, '#c7d0dc');
+  bar(bx + 26, by + 35, 196, 5, p.stamina, '#e8eef7');
+  // sigilo / visibilidad
+  if (!W.alarm) {
+    const ex = playerExposure(), hidden = ex < 0.42;
+    drawIcon(ctx, hidden ? 'eyeoff' : 'eye', bx + 10, by + 56, 14, hidden ? '#6fdc8c' : ex > 0.75 ? '#ff9a2e' : '#f2c14e');
+    const gx = bx + 26, gw = 120;
+    const gg = ctx.createLinearGradient(gx, 0, gx + gw, 0); gg.addColorStop(0, '#6fdc8c'); gg.addColorStop(0.5, '#f2c14e'); gg.addColorStop(1, '#ff6b4e');
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'; rr(ctx, gx, by + 52, gw, 7, 3.5); ctx.fill();
+    ctx.save(); rr(ctx, gx, by + 52, gw * ex, 7, 3.5); ctx.clip(); ctx.fillStyle = gg; ctx.fillRect(gx, by + 52, gw, 7); ctx.restore();
+    txt(hidden ? 'Oculto' : ex > 0.75 ? 'Muy visible' : 'Visible', gx + gw + 8, by + 56, { s: 11, w: 700, c: hidden ? '#9be8b0' : '#c7d0dc' });
+  } else { drawIcon(ctx, 'bell', bx + 10, by + 56, 14, '#ff3b4e'); txt('Modo ruidoso: aguanta y huye', bx + 26, by + 56, { s: 11, w: 700, c: '#ff8a96' }); }
+  // estado: máscara, tarjeta, código
+  let sxp = bx + 4; const sy = by + 74;
+  const chip = (ic, label, c) => { drawIcon(ctx, ic, sxp + 7, sy, 13, c); txt(label, sxp + 18, sy + 0.5, { s: 11, w: 700, c }); ctx.font = `700 11px ${FONT}`; sxp += 26 + ctx.measureText(label).width; };
+  if (p.masked) chip('mask', 'Máscara', '#ff8c5a'); else if (p.maskT > 0) chip('mask', Math.round(p.maskT / 0.8 * 100) + ' %', '#ff8c5a'); else chip('mask', TM ? 'Sin máscara' : 'Sin máscara · mantén M', '#9fe6ff');
+  if (p.crouch) chip('crouch', 'Agachado', '#c7d0dc');
+  if (p.keycard) chip('keycard', 'Tarjeta', '#f2c14e');
+  if (p.code) chip('keypad', 'Código', '#3be1ff');
+  if (!p.masked && p.maskT > 0) bar(bx + 4, by + 81, 120, 3, p.maskT / 0.8, '#ff8c5a');
+  // ----- bolsa o cuerpo -----
+  if (p.bag || p.carry) {
+    const tx = TM ? bx : bx + 276, ty = TM ? by + 112 : VH - 62;
+    hudPanel(tx - 4, ty - 22, 214, 50, 0.8, p.bag ? (LOOT_TYPES[p.bag.type] || {}).color : '#ff8c5a');
+    if (p.bag) {
+      const lt = LOOT_TYPES[p.bag.type];
+      drawIcon(ctx, 'bag', tx + 14, ty - 2, 22, lt.color);
+      txt((p.bag.name || lt.name) + (p.bag.type === 'joyas' ? ` · ${p.bag.cases}/4 vitrinas` : ''), tx + 32, ty - 8, { s: 13, c: lt.color, w: 700 });
+      txt(fmt$(p.bag.value) + ' · peso ' + p.bag.weight.toFixed(1), tx + 32, ty + 9, { s: 11, c: '#aab4c3' });
+      if (!TM) { keyCap('G', tx + 186, ty + 9); }
+    } else { drawIcon(ctx, 'users', tx + 14, ty - 2, 20, '#ff8c5a'); txt('Cargando un cuerpo', tx + 32, ty - 8, { s: 13, c: '#ff8c5a', w: 700 }); txt(TM ? 'Escóndelo o suéltalo' : 'E esconder · G soltar', tx + 32, ty + 9, { s: 11, c: '#aab4c3' }); }
+  }
+  // ----- arma y equipo -----
+  // táctil apaisado: panel compacto bajo el minimapa (deja libre el arco de botones); vertical: en la columna izquierda
+  const compact = TM && !small;
+  const PW = compact ? 250 : 280, PH = compact ? 64 : 96;
+  const px0 = compact ? VW - 16 - PW : TM ? 12 : VW - 16 - PW;
+  const py0 = compact ? Math.max(mapBottom, 14) + 2 : TM ? by + 96 + (p.bag || p.carry ? 62 : 0) : VH - 8 - PH;
+  hudPanel(px0, py0, PW, PH, 0.8);
+  const ammoY = compact ? py0 + 24 : py0 + 46, ax0 = px0 + 16;
+  drawIcon(ctx, 'gun', compact ? px0 + PW - 18 : px0 + 22, compact ? py0 + 18 : py0 + 18, 15, '#95a1b3');
+  if (!compact) txt(p.weapon.name + (p.silenced ? ' · silenciada' : ''), px0 + 36, py0 + 18, { s: 12, c: '#aab4c3', w: 600 });
+  if (!p.masked) txt('Arma guardada', ax0, ammoY - 2, { s: 22, w: 400, f: DFONT, c: '#6b778a' });
+  else if (p.reloadT > 0) { txt('RECARGANDO', ax0, ammoY - 2, { s: 26, w: 400, f: DFONT, c: '#f2c14e' }); bar(ax0, ammoY + 12, 130, 3, 1 - p.reloadT / p.weapon.reload, '#f2c14e'); }
+  else {
+    txt(String(p.ammo), ax0, ammoY, { s: compact ? 32 : 38, w: 400, f: DFONT, c: p.ammo === 0 ? '#ff3b4e' : p.ammo <= p.weapon.mag * 0.25 ? '#ff9a2e' : '#fff' });
+    ctx.font = `400 ${compact ? 32 : 38}px ${DFONT}`; txt('/ ' + p.reserve, ax0 + ctx.measureText(String(p.ammo)).width + 6, ammoY + 3, { s: 18, w: 400, f: DFONT, c: '#95a1b3' });
+    if (!TM && p.ammo <= p.weapon.mag * 0.25 && p.reserve > 0) { keyCap('R', px0 + PW - 24, ammoY - 2, '#f2c14e', '#1a1205'); txt('Recargar', px0 + PW - 36, ammoY - 2, { s: 11, a: 'right', c: '#f2c14e' }); }
+  }
+  const gear = [['ties', p.ties, null], ['coin', p.coins, 'X'], ['smoke', p.smoke, '4'], ['ecm', p.ecm, '3'], ['medkit', p.medkits, '5'], ['flame', p.thermite, 'H'], ['laptop', p.hackerUses, '1'], ['scope', p.sniperUses, '2']].filter(g => g[1] > 0 || g[0] === 'ties' || g[0] === 'coin');
+  const gy = compact ? py0 + 48 : py0 + 68;
+  gear.forEach((g, i) => { const x = px0 + 24 + i * 30, y = gy; drawIcon(ctx, g[0], x, y, 17, g[1] > 0 ? '#dfe6f0' : '#5b6575'); txt(String(g[1]), x + 11, y + 6, { s: 10, w: 800, c: g[1] > 0 ? '#f2c14e' : '#5b6575' }); if (!TM && g[2]) keyCap(g[2], x, y + 17); });
+  // ----- interacción -----
+  if (W.acts && W.acts.length && !W.minigame && !W.showMap) {
     const shown = [W.acts.find(a => a.key === 'KeyE'), W.acts.find(a => a.key === 'KeyH')].filter(Boolean);
     shown.forEach((a, i) => {
-      const y = TM ? VH * 0.36 - i * 40 : VH - 150 - i * 40;
+      const y = TM ? VH * 0.36 - i * 44 : VH - 160 - i * 44;
       const key = a.key === 'KeyH' ? 'H' : 'E';
-      const lab = a.blocked ? a.label : (a.needMask && !p.masked ? a.label + ' — ponte la máscara' : a.label);
-      ctx.font = `600 14px ${FONT}`; const w = ctx.measureText(lab).width + (a.time > 0 && !a.blocked ? 120 : 70);
-      hudPanel(VW / 2 - w / 2, y - 17, w, 34, 0.82);
-      const kx = VW / 2 - w / 2 + 22;
-      ctx.fillStyle = a.blocked ? '#4a4f5a' : '#f2c14e'; rr(ctx, kx - 12, y - 11, 24, 22, 5); ctx.fill();
-      txt(Input.touchMode ? '✋' : key, kx, y + 1, { s: 13, w: 900, a: 'center', c: '#111' });
-      if (W.inter && W.inter.id === a.id) { ctx.strokeStyle = '#6fdc8c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(kx, y, 16, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(W.interProg / a.time, 0, 1)); ctx.stroke(); }
-      txt(lab, kx + 22, y + 1, { s: 14, c: a.blocked ? '#8b97a8' : (a.needMask && !p.masked ? '#ff8c5a' : '#fff') });
-      if (a.time > 0 && !a.blocked && !(W.inter && W.inter.id === a.id)) txt('mantener', VW / 2 + w / 2 - 8, y + 1, { s: 9, a: 'right', c: '#6b778a' });
+      const needMask = a.needMask && !p.masked;
+      const lab = a.blocked ? a.label : a.label;
+      const sub2 = a.blocked ? a.blocked : needMask ? (TM ? 'Necesitas la máscara' : 'Necesitas la máscara · mantén M') : (a.time > 0 ? 'Mantener' : '');
+      ctx.font = `700 15px ${FONT}`; const w1 = ctx.measureText(lab).width; ctx.font = `600 11px ${FONT}`; const w2 = ctx.measureText(sub2).width;
+      const w = Math.max(w1, w2) + 76, h = sub2 ? 46 : 36;
+      hudPanel(VW / 2 - w / 2, y - h / 2, w, h, 0.88);
+      const kx = VW / 2 - w / 2 + 26;
+      const active = !a.blocked && !needMask;
+      ctx.fillStyle = active ? '#f2c14e' : '#3a4250'; ctx.beginPath(); ctx.arc(kx, y, 14, 0, TAU); ctx.fill();
+      if (TM) drawIcon(ctx, 'hand', kx, y, 16, active ? '#1a1205' : '#95a1b3'); else txt(key, kx, y + 1, { s: 14, w: 800, a: 'center', c: active ? '#1a1205' : '#95a1b3' });
+      if (W.inter && W.inter.id === a.id) { ctx.strokeStyle = '#6fdc8c'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(kx, y, 18, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(W.interProg / a.time, 0, 1)); ctx.stroke(); }
+      txt(lab, kx + 24, y - (sub2 ? 7 : 0), { s: 15, w: 700, c: a.blocked ? '#95a1b3' : '#fff' });
+      if (sub2) txt(sub2, kx + 24, y + 11, { s: 11, w: 600, c: a.blocked ? '#ff9aa5' : needMask ? '#ff8c5a' : '#95a1b3' });
     });
   }
-  // mapa grande
+  // ----- plano a pantalla completa -----
   if (W.showMap && W.minimap) {
-    ctx.fillStyle = 'rgba(4,6,10,0.85)'; ctx.fillRect(0, 0, VW, VH);
-    const s = Math.min((VW - 80) / (L.W * T), (VH - 120) / (L.H * T)), mw = L.W * T * s, mh = L.H * T * s, mx = (VW - mw) / 2, my = (VH - mh) / 2 + 20;
+    ctx.fillStyle = 'rgba(4,6,10,0.9)'; ctx.fillRect(0, 0, VW, VH);
+    const s = Math.min((VW - 80) / (L.W * T), (VH - 140) / (L.H * T)), mw = L.W * T * s, mh = L.H * T * s, mx = (VW - mw) / 2, my = (VH - mh) / 2 + 20;
+    ctx.fillStyle = '#0b1a2c'; rr(ctx, mx - 10, my - 10, mw + 20, mh + 20, 12); ctx.fill();
     ctx.imageSmoothingEnabled = false; ctx.drawImage(W.minimap, mx, my, mw, mh); ctx.imageSmoothingEnabled = true;
-    txt('PLANO · ' + W.tg.name, VW / 2, my - 24, { s: 18, w: 800, a: 'center', c: W.tg.color });
-    ctx.font = `600 ${Math.max(9, 11 * s * 3)}px ${FONT}`;
-    for (const r of L.rooms) if (W.seen[L.idx(Math.floor(r.cx / T), Math.floor(r.cy / T))] || W.revealed) txt(r.name, mx + r.cx * s, my + r.cy * s, { s: 10, a: 'center', c: r.role === 'boveda' ? '#9fe6ff' : '#8b97a8' });
-    const vz = L.vanZone; ctx.fillStyle = '#6fdc8c'; ctx.fillRect(mx + vz.x0 * s, my + vz.y0 * s, (vz.x1 - vz.x0) * s, (vz.y1 - vz.y0) * s); txt('FURGONETA', mx + (vz.x0 + vz.x1) / 2 * s, my + vz.y1 * s + 10, { s: 10, a: 'center', c: '#6fdc8c' });
-    if (L.fuse && (W.seen[L.idx(...tileOf(L.fuse.x, L.fuse.y))] || W.revealed)) txt('⚡', mx + L.fuse.x * s, my + L.fuse.y * s, { s: 12, a: 'center' });
-    for (const n of W.npcs) if ((n.markT > 0 || n.vis) && !n.down && !n.gone) { ctx.fillStyle = n.type === 'civ' ? '#ccc' : '#ff9a2e'; ctx.beginPath(); ctx.arc(mx + n.x * s, my + n.y * s, 3, 0, TAU); ctx.fill(); }
-    for (const c of W.cams) if (c.seen && !c.dead) { ctx.fillStyle = '#ff3b4e'; ctx.beginPath(); ctx.arc(mx + c.x * s, my + c.y * s, 2.5, 0, TAU); ctx.fill(); }
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(mx + p.x * s, my + p.y * s, 4, 0, TAU); ctx.fill();
-    txt((TM ? '🗺 cerrar' : '[TAB] cerrar') + ' · ⚡ cuadro eléctrico · ● guardias marcados · ● cámaras', VW / 2, my + mh + 26, { s: 12, a: 'center', c: '#8b97a8' });
+    txt('Plano · ' + W.tg.name, VW / 2, my - 34, { s: 32, w: 400, f: DFONT, a: 'center', c: W.tg.color });
+    for (const r of L.rooms) if (W.seen[L.idx(Math.floor(r.cx / T), Math.floor(r.cy / T))] || W.revealed) txt(r.name, mx + r.cx * s, my + r.cy * s, { s: 11, w: 700, a: 'center', c: r.role === 'boveda' ? '#9fe6ff' : '#aab4c3', sh: true });
+    const vz = L.vanZone; ctx.fillStyle = '#6fdc8c'; ctx.fillRect(mx + vz.x0 * s, my + vz.y0 * s, (vz.x1 - vz.x0) * s, (vz.y1 - vz.y0) * s); txt('Furgoneta', mx + (vz.x0 + vz.x1) / 2 * s, my + vz.y1 * s + 12, { s: 12, w: 700, a: 'center', c: '#6fdc8c' });
+    if (L.fuse && (W.seen[L.idx(...tileOf(L.fuse.x, L.fuse.y))] || W.revealed)) { ctx.fillStyle = 'rgba(10,13,19,0.9)'; ctx.beginPath(); ctx.arc(mx + L.fuse.x * s, my + L.fuse.y * s, 9, 0, TAU); ctx.fill(); drawIcon(ctx, 'bolt', mx + L.fuse.x * s, my + L.fuse.y * s, 13, '#f2c14e'); }
+    for (const n of W.npcs) if ((n.markT > 0 || n.vis) && !n.down && !n.gone) { ctx.fillStyle = n.type === 'civ' ? '#ccc' : '#ff9a2e'; ctx.beginPath(); ctx.arc(mx + n.x * s, my + n.y * s, 3.5, 0, TAU); ctx.fill(); }
+    for (const c of W.cams) if (c.seen && !c.dead) { ctx.fillStyle = '#ff3b4e'; ctx.beginPath(); ctx.arc(mx + c.x * s, my + c.y * s, 3, 0, TAU); ctx.fill(); }
+    ctx.save(); ctx.translate(mx + p.x * s, my + p.y * s); ctx.rotate(p.ang); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-5, -5.5); ctx.lineTo(-2.5, 0); ctx.lineTo(-5, 5.5); ctx.fill(); ctx.restore();
+    // leyenda
+    const leg = [['bolt', 'Cuadro eléctrico', '#f2c14e'], [null, 'Guardias', '#ff9a2e'], [null, 'Civiles', '#cccccc'], [null, 'Cámaras', '#ff3b4e'], [null, 'Furgoneta', '#6fdc8c']];
+    ctx.font = `600 12px ${FONT}`; const lws = leg.map(l => ctx.measureText(l[1]).width + 30), ltot = lws.reduce((a, b) => a + b, 0);
+    let lx = VW / 2 - ltot / 2; const ly = my + mh + 34;
+    leg.forEach((l, i) => { if (l[0]) drawIcon(ctx, l[0], lx + 7, ly, 13, l[2]); else { ctx.fillStyle = l[2]; ctx.beginPath(); ctx.arc(lx + 7, ly, 4, 0, TAU); ctx.fill(); } txt(l[1], lx + 17, ly + 0.5, { s: 12, c: '#c7d0dc' }); lx += lws[i]; });
+    if (!TM) { keyCap('TAB', VW / 2 - 28, ly + 26); txt('Cerrar', VW / 2 - 10, ly + 26, { s: 12, c: '#95a1b3' }); }
   }
 }
 function bar(x, y, w, h, f, col) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; rr(ctx, x, y, w, h, h / 2); ctx.fill(); if (f > 0) { ctx.fillStyle = col; rr(ctx, x, y, Math.max(h, w * clamp(f, 0, 1)), h, h / 2); ctx.fill(); } }

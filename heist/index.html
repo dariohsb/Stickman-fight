@@ -6,13 +6,18 @@
 <meta name="theme-color" content="#07090d">
 <title>Golpe Maestro</title>
 <meta name="claude:search" content="Juego de atracos de acción y sigilo con vista cenital. Planeas el golpe, entras de incógnito, esquivas guardias, cámaras y láseres, abres cajas fuertes con minijuegos y huyes en la furgoneta con el botín o resistes a la policía. Edificios generados al azar, iluminación nocturna, progresión con tienda y controles táctiles. Heist game, stealth, top-down shooter.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@500;600;700;800&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<canvas id="game"></canvas>
+<canvas id="game" role="img" aria-label="Escena del atraco"></canvas>
 <div id="ui" class="hidden"></div>
-<div id="touch" class="hidden"></div>
+<div id="touch" class="hidden" aria-label="Controles táctiles"></div>
+<div id="dialog-root"></div>
 <script src="js/core.js"></script>
+<script src="js/icons.js"></script>
 <script src="js/data.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/mapgen.js"></script>

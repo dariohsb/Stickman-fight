@@ -42,16 +42,16 @@ const DIFFS = [
 const DIFF = Object.fromEntries(DIFFS.map(d => [d.id, d]));
 
 const MODS = {
-  lluvia: { name: 'Lluvia', icon: '🌧', desc: 'Los ruidos se oyen un 40 % menos, pero la visibilidad exterior baja.', good: true },
-  refuerzos: { name: 'Refuerzos', icon: '🛡', desc: '+2 guardias en el edificio.', good: false },
-  camaras: { name: 'Cámaras nuevas', icon: '📷', desc: '+3 cámaras y detecten un 25 % más rápido.', good: false },
-  planos: { name: 'Planos filtrados', icon: '🗺', desc: 'Un contacto te pasa los planos: mapa revelado.', good: true },
-  botin: { name: 'Botín extra', icon: '💰', desc: 'Todo el botín vale un 30 % más.', good: true },
-  alerta: { name: 'Alerta máxima', icon: '🚨', desc: 'La policía llega un 40 % antes.', good: false },
-  buscas: { name: 'Buscas nuevos', icon: '📟', desc: 'Solo puedes responder 2 buscapersonas.', good: false },
-  turno: { name: 'Cambio de turno', icon: '⏱', desc: 'A mitad del golpe llegan dos guardias más por la entrada.', good: false },
-  apagon: { name: 'Red inestable', icon: '⚡', desc: 'El cuadro eléctrico corta la luz durante el doble de tiempo.', good: true },
-  laseres: { name: 'Láseres extra', icon: '🔴', desc: 'Más láseres en la bóveda y las galerías.', good: false }
+  lluvia: { name: 'Lluvia', icon: 'smoke', desc: 'Los ruidos se oyen un 40 % menos, pero la visibilidad exterior baja.', good: true },
+  refuerzos: { name: 'Refuerzos', icon: 'shield', desc: '+2 guardias en el edificio.', good: false },
+  camaras: { name: 'Cámaras nuevas', icon: 'camera', desc: '+3 cámaras y detecten un 25 % más rápido.', good: false },
+  planos: { name: 'Planos filtrados', icon: 'map', desc: 'Un contacto te pasa los planos: mapa revelado.', good: true },
+  botin: { name: 'Botín extra', icon: 'cash', desc: 'Todo el botín vale un 30 % más.', good: true },
+  alerta: { name: 'Alerta máxima', icon: 'bell', desc: 'La policía llega un 40 % antes.', good: false },
+  buscas: { name: 'Buscas nuevos', icon: 'pager', desc: 'Solo puedes responder 2 buscapersonas.', good: false },
+  turno: { name: 'Cambio de turno', icon: 'clock', desc: 'A mitad del golpe llegan dos guardias más por la entrada.', good: false },
+  apagon: { name: 'Red inestable', icon: 'bolt', desc: 'El cuadro eléctrico corta la luz durante el doble de tiempo.', good: true },
+  laseres: { name: 'Láseres extra', icon: 'warn', desc: 'Más láseres en la bóveda y las galerías.', good: false }
 };
 
 const WEAPONS = {
@@ -73,20 +73,20 @@ const UPGRADES = {
 };
 
 const GEAR = {
-  bridas: { name: 'Bridas', icon: '➰', price: 250, qty: 4, desc: '+4 bridas para atar civiles intimidados.' },
-  humo: { name: 'Granada de humo', icon: '☁', price: 700, qty: 1, desc: '[4] Nube que bloquea la visión durante 12 s.' },
-  ecm: { name: 'Inhibidor ECM', icon: '📡', price: 1800, qty: 1, desc: '[3] Apaga cámaras y móviles durante 15 s.' },
-  botiquin: { name: 'Botiquín', icon: '✚', price: 900, qty: 1, desc: '[5] Recupera toda la salud.' },
-  termita: { name: 'Termita', icon: '🔥', price: 3500, qty: 1, desc: 'Abre una bóveda en 12 s. Muy llamativa.' },
-  cortavidrios: { name: 'Cortavidrios', icon: '◇', price: 500, qty: 1, desc: 'Abre vitrinas en silencio. Reutilizable.' }
+  bridas: { name: 'Bridas', icon: 'ties', price: 250, qty: 4, desc: '+4 bridas para atar civiles intimidados.' },
+  humo: { name: 'Granada de humo', icon: 'smoke', price: 700, qty: 1, desc: '[4] Nube que bloquea la visión durante 12 s.' },
+  ecm: { name: 'Inhibidor ECM', icon: 'ecm', price: 1800, qty: 1, desc: '[3] Apaga cámaras y móviles durante 15 s.' },
+  botiquin: { name: 'Botiquín', icon: 'medkit', price: 900, qty: 1, desc: '[5] Recupera toda la salud.' },
+  termita: { name: 'Termita', icon: 'flame', price: 3500, qty: 1, desc: 'Abre una bóveda en 12 s. Muy llamativa.' },
+  cortavidrios: { name: 'Cortavidrios', icon: 'gem', price: 500, qty: 1, desc: 'Abre vitrinas en silencio. Reutilizable.' }
 };
 
 const ASSETS = {
-  hacker: { name: 'Hacker remoto', icon: '💻', price: 2500, desc: '[1] Pone las cámaras en bucle 20 s. Dos usos.' },
-  planos: { name: 'Planos del edificio', icon: '🗺', price: 1500, desc: 'Mapa revelado y guardias marcados al empezar.' },
-  conductor: { name: 'Conductor experto', icon: '🚐', price: 1500, desc: 'La policía tarda un 50 % más en llegar.' },
-  tirador: { name: 'Francotirador', icon: '🎯', price: 4000, desc: '[2] Neutraliza en silencio al objetivo bajo el cursor. Dos usos.' },
-  topo: { name: 'Infiltrado', icon: '🕵', price: 3000, desc: 'Un guardia menos y empiezas con la tarjeta de acceso.' }
+  hacker: { name: 'Hacker remoto', icon: 'laptop', price: 2500, desc: '[1] Pone las cámaras en bucle 20 s. Dos usos.' },
+  planos: { name: 'Planos del edificio', icon: 'map', price: 1500, desc: 'Mapa revelado y guardias marcados al empezar.' },
+  conductor: { name: 'Conductor experto', icon: 'van', price: 1500, desc: 'La policía tarda un 50 % más en llegar.' },
+  tirador: { name: 'Francotirador', icon: 'scope', price: 4000, desc: '[2] Neutraliza en silencio al objetivo bajo el cursor. Dos usos.' },
+  topo: { name: 'Infiltrado', icon: 'keycard', price: 3000, desc: 'Un guardia menos y empiezas con la tarjeta de acceso.' }
 };
 
 const MASKS = [
