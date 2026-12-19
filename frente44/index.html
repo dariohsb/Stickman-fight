@@ -6,7 +6,11 @@
 <meta name="claude:search" content="Frente 44: shooter en primera persona de la Segunda Guerra Mundial ambientado en un pueblo de Normandía en 1944, con gráficos 3D realistas, escuadra aliada e IA enemiga que busca cobertura.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <link rel="stylesheet" href="css/style.css">
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }</script>
+<script type="importmap">{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.1/build/index.module.js"
+} }</script>
 </head>
 <body>
 <canvas id="c"></canvas>

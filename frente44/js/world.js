@@ -1,6 +1,6 @@
 // Mundo físico: suelo, cajas de colisión, rayos (BVH), rejilla de navegación y coberturas
 import * as THREE from 'three';
-import { MeshBVH } from '../vendor/three-mesh-bvh.js';
+import { MeshBVH } from 'three-mesh-bvh';
 
 export const MAT_ID = { ground: 0, stone: 1, wood: 2, metal: 3, sand: 4, dirt: 5, foliage: 6, flesh: 7 };
 export const MAT_NAME = Object.fromEntries(Object.entries(MAT_ID).map(([k, v]) => [v, k]));
