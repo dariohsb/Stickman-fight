@@ -1,0 +1,131 @@
+// Jugador: movimiento con inercia, agacharse, asomarse, saltar obstáculos, salud con recuperación y armas
+import * as THREE from 'three';
+import { Input } from './input.js';
+import { WEAPONS } from './weapons.js';
+
+const EYE = 1.62, EYE_C = 1.06, R = 0.32;
+export class Player {
+  constructor(game, x, z, loadout) {
+    this.g = game; const w = game.world;
+    this.pos = new THREE.Vector3(x, w.heightAt(x, z), z); this.vel = new THREE.Vector3();
+    this.yaw = 0; this.pitch = 0; this.eye = EYE; this.crouch = false; this.lean = 0; this.onGround = true;
+    this.hp = 100; this.regenT = 0; this.stamina = 1; this.dead = false;
+    this.slots = loadout.map(k => ({ key: k, ammo: WEAPONS[k].mag, reserve: WEAPONS[k].reserve }));
+    this.cur = 0; this.fireT = 0; this.reloadT = 0; this.grenades = 4; this.bolt = 0;
+    this.walk = 0; this.bobAmp = 0; this.landDip = 0; this.recoilP = 0; this.recoilY = 0; this.spreadK = 0;
+    this.stepAcc = 0; this.ads = false; this.sprint = false; this.vaultT = -1;
+    this.stats = { shots: 0, hits: 0, kills: 0, heads: 0 };
+    this.suppress = 0;
+  }
+  get weapon() { return this.slots[this.cur]; }
+  get def() { return WEAPONS[this.weapon.key]; }
+  eyePos(out) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return out.set(this.pos.x - s * this.lean * 0.38, this.pos.y + this.eye - Math.abs(this.lean) * 0.08, this.pos.z + c * this.lean * 0.38); }
+  forward(out) { const cp = Math.cos(this.pitch); return out.set(Math.cos(this.yaw) * cp, Math.sin(this.pitch), Math.sin(this.yaw) * cp); }
+  update(dt) {
+    const g = this.g, w = g.world, S = g.settings;
+    if (this.dead) return;
+    // mirar
+    const sens = (S.sens || 1) * 0.0022 * (this.ads ? 1 / this.def.zoom : 1);
+    this.yaw += Input.mdx * sens; this.pitch -= Input.mdy * sens * (S.invert ? -1 : 1);
+    // el retroceso sube el arma en unas centésimas, no de golpe
+    const rk = Math.min(1, dt * 28), rp = this.recoilP * rk, ry = this.recoilY * rk;
+    this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch + rp)); this.yaw += ry;
+    this.recoilP -= rp; this.recoilY -= ry;
+    // movimiento relativo a la mirada
+    let mx = 0, mz = 0;
+    if (Input.down('KeyW')) mz += 1; if (Input.down('KeyS')) mz -= 1; if (Input.down('KeyA')) mx -= 1; if (Input.down('KeyD')) mx += 1;
+    if (Input.touch) { mx += Input.move.x; mz += Input.move.y; }
+    const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
+    if (Input.hit('KeyC') || Input.hit('ControlLeft')) this.crouch = !this.crouch;
+    const moving = ml > 0.1;
+    this.sprint = (Input.down('ShiftLeft') || Input.down('ShiftRight')) && mz > 0.3 && !this.ads && this.stamina > 0.05 && this.reloadT <= 0;
+    if (this.sprint && this.crouch) this.crouch = false;
+    if (this.sprint) this.stamina = Math.max(0, this.stamina - dt * 0.16); else this.stamina = Math.min(1, this.stamina + dt * 0.12);
+    let speed = this.crouch ? 1.75 : this.sprint ? 6.4 : 3.6;
+    if (this.ads) speed *= 0.55;
+    if (mz < 0) speed *= 0.8;
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
+    const tx = (cy * mz - sy * mx) * speed, tz = (sy * mz + cy * mx) * speed;
+    const acc = this.onGround ? (moving ? 10 : 13) : 1.5;
+    this.vel.x += (tx - this.vel.x) * Math.min(1, dt * acc); this.vel.z += (tz - this.vel.z) * Math.min(1, dt * acc);
+    // asomarse (Q/E)
+    const tl = Input.down('KeyQ') ? -1 : Input.down('KeyE') ? 1 : 0;
+    this.lean += (tl - this.lean) * Math.min(1, dt * 9);
+    if (this.lean) { const e = this.eyePos(_v); const side = _v2.set(-sy * Math.sign(this.lean), 0, cy * Math.sign(this.lean)); if (w.raycast(_v3.set(this.pos.x, e.y, this.pos.z), side, Math.abs(this.lean) * 0.38 + 0.15)) this.lean *= 0.5; }
+    // salto / saltar por encima de obstáculos bajos
+    if (Input.hit('Space') && this.onGround) {
+      const f = _v.set(cy, 0, sy); let top = -1;
+      for (const b of w.boxesNear(this.pos.x + cy * 0.8, this.pos.z + sy * 0.8, 0.5)) { const px = this.pos.x + cy * 0.75, pz = this.pos.z + sy * 0.75; if (px > b.min.x - 0.3 && px < b.max.x + 0.3 && pz > b.min.z - 0.3 && pz < b.max.z + 0.3 && b.max.y - this.pos.y < 1.25 && b.max.y - this.pos.y > 0.4) top = Math.max(top, b.max.y); }
+      if (top > 0) { this.vaultT = 0; this.vaultFrom = this.pos.clone(); this.vaultTo = new THREE.Vector3(this.pos.x + cy * 1.6, top, this.pos.z + sy * 1.6); this.vel.set(0, 0, 0); g.audio.step('dirt', true); }
+      else { this.vel.y = 4.2; this.onGround = false; }
+      if (this.crouch) this.crouch = false;
+    }
+    const ox = this.pos.x, oz = this.pos.z;
+    if (this.vaultT >= 0) {
+      this.vaultT += dt / 0.45; const t = Math.min(1, this.vaultT);
+      this.pos.lerpVectors(this.vaultFrom, this.vaultTo, t); this.pos.y += Math.sin(t * Math.PI) * 0.45 + (this.vaultTo.y - this.vaultFrom.y) * 0 ;
+      if (t >= 1) { this.vaultT = -1; this.pos.y = w.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.2); }
+    } else {
+      this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
+      const h = this.crouch ? 1.2 : 1.8;
+      w.collideCircle(this.pos, R, this.pos.y + 0.42, this.pos.y + h);
+      // gravedad y suelo (sube escalones pequeños)
+      const gy = w.groundAt(this.pos.x, this.pos.z, this.pos.y, 0.45, R);
+      this.vel.y -= 14 * dt; this.pos.y += this.vel.y * dt;
+      if (this.pos.y <= gy) { if (!this.onGround && this.vel.y < -3) { this.landDip = Math.min(0.15, -this.vel.y * 0.02); g.audio.step(this.surface(), true, 0, 0, 0, true); } this.pos.y = gy; this.vel.y = 0; this.onGround = true; }
+      else if (this.pos.y - gy > 0.08) this.onGround = false;
+    }
+    // altura de los ojos
+    this.eye += ((this.crouch ? EYE_C : EYE) - this.eye) * Math.min(1, dt * 10);
+    // balanceo al andar y pasos
+    const moved = Math.hypot(this.pos.x - ox, this.pos.z - oz);
+    this.walk += moved * 1.9; const hs = moved / Math.max(dt, 1e-4);
+    this.bobAmp += ((this.onGround && hs > 0.5 ? Math.min(1.4, hs / 3.6) : 0) - this.bobAmp) * Math.min(1, dt * 8);
+    this.stepAcc += moved; const stride = this.sprint ? 2.0 : this.crouch ? 1.1 : 1.55;
+    if (this.stepAcc > stride && this.onGround) { this.stepAcc = 0; g.audio.step(this.surface(), true, 0, 0, 0, this.sprint); if (!this.crouch) g.noise(this.pos, this.sprint ? 22 : 10); }
+    this.landDip *= Math.exp(-dt * 8);
+    // salud: se recupera tras unos segundos sin recibir daño
+    this.regenT -= dt; if (this.regenT <= 0 && this.hp < 100) this.hp = Math.min(100, this.hp + dt * 22);
+    this.suppress = Math.max(0, this.suppress - dt * 0.5);
+    this.weaponLogic(dt);
+  }
+  surface() { const w = this.g.world; for (const b of w.boxesNear(this.pos.x, this.pos.z, 0.3)) if (Math.abs(b.max.y - this.pos.y) < 0.05 && this.pos.x > b.min.x && this.pos.x < b.max.x && this.pos.z > b.min.z && this.pos.z < b.max.z) return b.mat; const r = Math.abs(this.pos.z - this.g.level.roadZ(this.pos.x)); return r < 3.5 && this.pos.x > -49 && this.pos.x < 57 ? 'stone' : 'dirt'; }
+  weaponLogic(dt) {
+    const g = this.g, wp = this.weapon, d = this.def;
+    this.fireT -= dt; this.bolt -= dt;
+    this.ads = (Input.mouse[2] || Input.down('Aim')) && !this.sprint && this.reloadT <= 0 && this.g.vm.throwT < 0;
+    // cambio de arma
+    let sw = -1; if (Input.hit('Digit1')) sw = 0; if (Input.hit('Digit2')) sw = 1; if (Input.wheel || Input.hit('Swap')) sw = (this.cur + 1) % this.slots.length;
+    if (sw >= 0 && sw !== this.cur && sw < this.slots.length) { this.cur = sw; this.reloadT = 0; this.fireT = 0.45; g.vm.set(this.weapon.key); g.audio.click(0, 0.2, 900); }
+    // recarga
+    if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) { const need = d.mag - wp.ammo, take = Math.min(need, wp.reserve); wp.ammo += take; wp.reserve -= take; } return; }
+    if ((Input.hit('KeyR') || Input.hit('Reload')) && wp.ammo < d.mag && wp.reserve > 0) return this.startReload();
+    // granada
+    if ((Input.hit('KeyG') || Input.hit('Grenade')) && this.grenades > 0 && g.vm.throwT < 0) { this.grenades--; g.vm.throwT = 0; this.fireT = 0.7; setTimeout(() => g.throwGrenade(this, 'player'), 260); return; }
+    const trig = Input.mouse[0] || Input.down('Fire'), trigHit = Input.mhit[0] || Input.hit('Fire');
+    const want = d.mode === 'auto' ? trig : trigHit;
+    if (want && this.fireT <= 0 && !this.sprint && g.vm.throwT < 0) {
+      if (wp.ammo <= 0) { if (trigHit) { g.audio.click(0, 0.3, 2500); if (wp.reserve > 0) this.startReload(); } return; }
+      wp.ammo--; this.fireT = 60 / d.rpm; if (d.mode === 'bolt') this.fireT = Math.max(this.fireT, 1.0);
+      this.stats.shots++;
+      g.playerFire(this, d);
+      this.recoilP += d.rec[0] * (this.crouch ? 0.7 : 1) * (this.ads ? 0.8 : 1) * (0.8 + Math.random() * 0.4);
+      this.recoilY += (Math.random() - 0.4) * d.rec[1];
+      this.spreadK = Math.min(1, this.spreadK + (d.mode === 'auto' ? 0.12 : 0.45));
+      g.vm.fire(d);
+      if (wp.ammo === 0 && wp.key === 'garand') g.audio.ping();
+      if (wp.ammo === 0 && wp.reserve > 0) setTimeout(() => { if (this.weapon === wp && wp.ammo === 0) this.startReload(); }, 350);
+    }
+    this.spreadK = Math.max(0, this.spreadK - dt * 2.2);
+  }
+  startReload() { const d = this.def; this.reloadT = d.reload; this.g.vm.reload(d.reload); this.g.audio.reload(this.weapon.key); }
+  // dispersión actual (radianes)
+  spread() { const d = this.def; let s = this.ads ? d.ads : d.hip; const mv = Math.hypot(this.vel.x, this.vel.z); s *= 1 + mv * (this.ads ? 0.25 : 0.12) + (this.onGround ? 0 : 2); if (this.crouch) s *= 0.75; return s + this.spreadK * (this.ads ? d.ads * 2 + 0.004 : 0.02); }
+  damage(n, from) {
+    if (this.dead || this.g.god) return;
+    this.hp -= n * (this.g.diff.dmgTaken || 1); this.regenT = 5; this.g.audio.hurt(); this.g.hurtFlash = Math.min(1, this.g.hurtFlash + n / 60);
+    if (from) this.g.hud.damageDir(from);
+    if (this.hp <= 0) { this.hp = 0; this.dead = true; this.g.playerDied(); }
+  }
+}
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();

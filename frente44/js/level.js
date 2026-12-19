@@ -1,0 +1,623 @@
+// Nivel: Le Mesnil-Sauveur, Normandía, junio de 1944. Terreno, pueblo en ruinas, setos, árboles y atrezo
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { World } from './world.js';
+import { vnoise, rng, leafTex, grassTuftTex } from './tex.js';
+
+const B = { x0: -140, x1: 140, z0: -90, z1: 90 };
+const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// carretera: recta en el pueblo, ondulada fuera
+export function roadZ(x) { return x < -50 ? Math.sin((x + 50) * 0.035) * 6 : x > 58 ? Math.sin((x - 58) * 0.04) * 5 : 0; }
+const TRENCH = [[60, -9], [64, -16], [60, -24], [65, -32], [61, -41], [64, -50]];
+const CRATERS = [[-84, 18, 4, 1.1], [-78, -22, 5, 1.3], [-66, 30, 3.5, 0.9], [-104, -12, 3, 0.8], [-58, -14, 3, 0.8], [-30, 10.5, 2.2, 0.5], [12, 2, 2.5, 0.6], [38, -14, 2.4, 0.6], [80, -18, 4.5, 1.2], [96, 10, 4, 1], [88, -42, 5, 1.3], [110, -20, 3.5, 0.9], [74, 28, 3, 0.8], [-112, 40, 4, 1.0], [52, 24, 3, 0.8]];
+function segDist(px, pz, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(px - ax - dx * t, pz - az - dz * t); }
+function trenchDist(x, z) { let d = 1e9; for (let i = 0; i < TRENCH.length - 1; i++) d = Math.min(d, segDist(x, z, TRENCH[i][0], TRENCH[i][1], TRENCH[i + 1][0], TRENCH[i + 1][1])); return d; }
+
+export function heightAt(x, z) {
+  // el pueblo y la carretera son llanos; los campos ondulan
+  const rz = roadZ(x), dr = Math.abs(z - rz);
+  const inVillage = ss(62, 52, x) * ss(-58, -48, x) * ss(46, 38, Math.abs(z + 10));
+  let amp = 1.9 * ss(4, 26, dr) * (1 - inVillage);
+  let h = (vnoise(x * 0.018 + 50, z * 0.018 + 50, 1e6, 3) - 0.5) * 2 * amp + (vnoise(x * 0.07 + 9, z * 0.07 + 9, 1e6, 5) - 0.5) * 0.5 * amp;
+  // colinas al fondo, fuera de la zona jugable
+  const edge = Math.max(0, Math.abs(z) - 75) + Math.max(0, Math.abs(x) - 128);
+  h += 18 * ss(0, 45, edge) + (vnoise(x * 0.03 + 7, z * 0.03 + 3, 1e6, 11) - 0.5) * 9 * ss(0, 30, edge);
+  for (const [cx, cz, r, d] of CRATERS) { const q = Math.hypot(x - cx, z - cz) / r; if (q < 1.35) h += q < 1 ? -d * (1 - q * q) : d * 0.35 * Math.sin((q - 1) / 0.35 * Math.PI); }
+  const td = trenchDist(x, z); if (td < 1.6) h -= 1.55 * ss(1.6, 0.85, td);
+  return h;
+}
+
+// alfa recortado que no desaparece a lo lejos: compensa la pérdida de cobertura de los mipmaps
+function mipAlpha(sh, size = 512) {
+  sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    { vec2 mdx = dFdx(vMapUv * ${size}.0), mdy = dFdy(vMapUv * ${size}.0); float ml = max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))); diffuseColor.a *= 1.0 + ml * 0.3; }`);
+}
+// ---------- utilidades de geometría ----------
+// coordenadas de textura en metros del mundo, según hacia dónde mira cada cara
+function worldUV(g, sc = 0.5) {
+  const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv || new THREE.BufferAttribute(new Float32Array(p.count * 2), 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    let u, v;
+    if (ay >= ax && ay >= az) { u = p.getX(i); v = p.getZ(i); } else if (ax >= az) { u = p.getZ(i); v = p.getY(i); } else { u = p.getX(i); v = p.getY(i); }
+    uv.setXY(i, u * sc, v * sc);
+  }
+  g.setAttribute('uv', uv); return g;
+}
+function boxGeo(x0, y0, z0, x1, y1, z1, sc) { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return worldUV(g, sc); }
+
+export function buildLevel(engine, T, q) {
+  const scene = engine.scene, world = new World(B); world.heightFn = heightAt;
+  const R = rng(1944);
+  const parts = {}; // material -> geometrías
+  const add = (mat, g) => { (parts[mat] || (parts[mat] = [])).push(g.index ? g : g); };
+  const UVS = { stone: 0.5, plaster: 0.33, roof: 0.5, wood: 0.5, cobble: 0.33, sack: 1, metalOlive: 0.5, metalGrey: 0.5, metalBurnt: 0.5, bark: 0.5, dirt: 0.25, darkWood: 0.5 };
+  const MATKIND = { stone: 'stone', plaster: 'stone', roof: 'stone', wood: 'wood', darkWood: 'wood', cobble: 'stone', sack: 'sand', metalOlive: 'metal', metalGrey: 'metal', metalBurnt: 'metal', bark: 'wood', dirt: 'dirt' };
+  // caja visible + colisión
+  const solid = (mat, x0, y0, z0, x1, y1, z1, o = {}) => {
+    if (o.visual !== false) add(mat, boxGeo(x0, y0, z0, x1, y1, z1, UVS[mat] ?? 0.5));
+    if (o.collide !== false) world.addBox({ x: x0, y: y0, z: z0 }, { x: x1, y: y1, z: z1 }, MATKIND[mat] || 'stone', o);
+  };
+  const deco = (mat, g) => add(mat, worldUV(g, UVS[mat] ?? 0.5));
+  const info = { spawns: {}, fires: [], smokes: [], doors: [], items: [], zones: {}, mgNests: [], windows: [] };
+
+  // ================= terreno =================
+  const TW = B.x1 - B.x0 + 160, TD = B.z1 - B.z0 + 160;
+  const segX = 220 + 80, segZ = 140 + 60;
+  const tg = new THREE.PlaneGeometry(TW, TD, segX, segZ); tg.rotateX(-Math.PI / 2);
+  const tp = tg.attributes.position, splat = new Float32Array(tp.count * 3);
+  for (let i = 0; i < tp.count; i++) {
+    const x = tp.getX(i), z = tp.getZ(i); tp.setY(i, heightAt(x, z));
+    const rz = roadZ(x), dr = Math.abs(z - rz);
+    let cob = (x > -49 && x < 57) ? ss(3.6, 3.0, dr) : 0;
+    if (x > 2 && x < 32 && z < -3 && z > -37) cob = Math.max(cob, ss(0, 1.2, Math.min(x - 2, 32 - x, -3 - z, z + 37)));
+    let dirt = (x <= -49 || x >= 57) ? ss(3.4, 2.2, dr) : 0;
+    // rodadas y barro alrededor
+    dirt = Math.max(dirt, ss(5.5, 3.3, dr) * 0.6 * (1 - cob));
+    for (const [cx, cz, r] of CRATERS) dirt = Math.max(dirt, ss(r * 1.5, r * 0.8, Math.hypot(x - cx, z - cz)));
+    dirt = Math.max(dirt, ss(3, 1.2, trenchDist(x, z)));
+    const pn = vnoise(x * 0.06, z * 0.06, 1e6, 11); dirt = Math.max(dirt, ss(0.68, 0.8, pn) * 0.8);
+    // el suelo del pueblo, fuera de calles: tierra pisada
+    const inV = x > -52 && x < 58 && Math.abs(z) < 30 ? 0.5 : 0; dirt = Math.max(dirt, inV * (1 - cob));
+    dirt *= 1 - cob;
+    splat[i * 3] = Math.max(0, 1 - dirt - cob); splat[i * 3 + 1] = dirt; splat[i * 3 + 2] = cob;
+  }
+  tg.setAttribute('splat', new THREE.BufferAttribute(splat, 3)); tg.computeVertexNormals();
+  const tm = new THREE.MeshStandardMaterial({ map: T.grass.map, normalMap: T.grass.normalMap, roughnessMap: T.grass.roughnessMap, roughness: 1, metalness: 0 });
+  tm.onBeforeCompile = (sh) => {
+    sh.uniforms.mapB = { value: T.dirt.map }; sh.uniforms.mapC = { value: T.cobble.map };
+    sh.uniforms.nB = { value: T.dirt.normalMap }; sh.uniforms.nC = { value: T.cobble.normalMap };
+    sh.uniforms.rB = { value: T.dirt.roughnessMap }; sh.uniforms.rC = { value: T.cobble.roughnessMap };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 splat; varying vec3 vSplat; varying vec2 vW;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSplat = splat; vW = (modelMatrix * vec4(position,1.0)).xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mapB, mapC, nB, nC, rB, rC; varying vec3 vSplat; varying vec2 vW;')
+      .replace('#include <map_fragment>', `
+        vec2 uA = vW / 4.0, uB = vW / 4.0, uC = vW / 3.0;
+        // variación a gran escala para que no se note la repetición
+        float big = texture2D(map, vW / 61.0).g;
+        vec3 w = vSplat; w = max(w + vec3(0.0, 0.0, 0.0), 0.0);
+        vec4 cA = texture2D(map, uA) * (0.82 + big * 0.4), cB = texture2D(mapB, uB), cC = texture2D(mapC, uC);
+        diffuseColor *= cA * w.x + cB * w.y + cC * w.z;`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness; roughnessFactor *= texture2D(roughnessMap, uA).g * w.x + texture2D(rB, uB).g * w.y + texture2D(rC, uC).g * w.z;`)
+      .replace('#include <normal_fragment_maps>', `
+        vec3 mapN = (texture2D(normalMap, uA).xyz * w.x + texture2D(nB, uB).xyz * w.y + texture2D(nC, uC).xyz * w.z) * 2.0 - 1.0;
+        mapN.xy *= normalScale;
+        normal = normalize( tbn * mapN );`);
+  };
+  // la geometría usa uv = coordenadas de mundo (para tangentes del mapa de normales)
+  { const uv = tg.attributes.uv; for (let i = 0; i < tp.count; i++) uv.setXY(i, tp.getX(i) / 4, tp.getZ(i) / 4); }
+  const terrain = new THREE.Mesh(tg, tm); terrain.receiveShadow = true; scene.add(terrain);
+  info.terrain = terrain;
+
+  // ================= casas =================
+  // pared con huecos (puertas/ventanas) y daños; construida por celdas de 0,4 m y fusionada en rectángulos
+  const CELL = 0.4;
+  function wall(mat, axis, fixed, a0, a1, y0, H, thick, openings, damage, seed) {
+    const nA = Math.round((a1 - a0) / CELL), nY = Math.round(H / CELL), r = rng(seed);
+    const solidC = new Uint8Array(nA * nY);
+    // perfil superior roto
+    const prof = new Float32Array(nA); const hole = damage > 0 ? { c: r() * nA, w: nA * (0.25 + damage * 0.5), d: nY * damage * (0.6 + r() * 0.5) } : null;
+    for (let i = 0; i < nA; i++) {
+      let h = nY;
+      if (hole) { const q = Math.abs(i - hole.c) / (hole.w / 2); if (q < 1) h -= hole.d * (1 - q * q) + (r() - 0.5) * 3 * damage; }
+      if (damage > 0) h -= Math.floor(r() * r() * 3 * damage);
+      prof[i] = Math.max(damage > 0.6 ? 2 : 4, Math.min(nY, Math.round(h)));
+    }
+    for (let i = 0; i < nA; i++) for (let j = 0; j < nY; j++) {
+      const a = a0 + (i + 0.5) * CELL, y = (j + 0.5) * CELL;
+      let s = j < prof[i];
+      for (const o of openings) if (a > o.a && a < o.a + o.w && y > o.y0 && y < o.y1) s = false;
+      solidC[j * nA + i] = s ? 1 : 0;
+    }
+    // rectángulos codiciosos
+    const used = new Uint8Array(nA * nY);
+    for (let j = 0; j < nY; j++) for (let i = 0; i < nA; i++) {
+      const k = j * nA + i; if (!solidC[k] || used[k]) continue;
+      let w = 1; while (i + w < nA && solidC[k + w] && !used[k + w]) w++;
+      let h = 1; outer: while (j + h < nY) { for (let q = 0; q < w; q++) { const kk = (j + h) * nA + i + q; if (!solidC[kk] || used[kk]) break outer; } h++; }
+      for (let jj = 0; jj < h; jj++) for (let q = 0; q < w; q++) used[(j + jj) * nA + i + q] = 1;
+      const A0 = a0 + i * CELL, A1 = a0 + (i + w) * CELL, Y0 = y0 + j * CELL, Y1 = y0 + (j + h) * CELL;
+      if (axis === 'x') solid(mat, A0, Y0, fixed - thick / 2, A1, Y1, fixed + thick / 2);
+      else solid(mat, fixed - thick / 2, Y0, A0, fixed + thick / 2, Y1, A1);
+    }
+    // escombros al pie de las zonas rotas
+    if (damage > 0.15) for (let i = 0; i < nA; i += 2) if (prof[i] < nY - 3 && r() < 0.6) {
+      const a = a0 + i * CELL + r() * 0.4, out = (r() - 0.3) * 1.6;
+      for (let k = 0; k < 3; k++) {
+        const s = 0.18 + r() * 0.3, px = axis === 'x' ? a + (r() - 0.5) * 0.8 : fixed + out + (r() - 0.5) * 0.6, pz = axis === 'x' ? fixed + out + (r() - 0.5) * 0.6 : a + (r() - 0.5) * 0.8;
+        const g = new THREE.DodecahedronGeometry(s, 0); g.scale(1, 0.6, 1.2); g.rotateY(r() * 6); g.translate(px, heightAt(px, pz) + s * 0.4, pz); deco(mat === 'plaster' ? 'stone' : mat, g);
+      }
+    }
+    return prof;
+  }
+  // ventana: marco de madera y contraventanas
+  function windowDeco(axis, fixed, a, w, y0, y1, side, thick, seed) {
+    const r = rng(seed), fw = 0.07;
+    const P = (A0, Y0, A1, Y1, t0, t1, mat = 'darkWood') => { if (axis === 'x') solid(mat, A0, Y0, fixed + t0, A1, Y1, fixed + t1, { collide: false }); else solid(mat, fixed + t0, Y0, A0, fixed + t1, Y1, A1, { collide: false }); };
+    const t = thick / 2;
+    P(a, y0, a + w, y0 + fw, -t - 0.06, t + 0.06); P(a, y1 - fw, a + w, y1, -t, t);
+    P(a, y0, a + fw, y1, -t, t); P(a + w - fw, y0, a + w, y1, -t, t);
+    // contraventanas abiertas o rotas
+    if (r() < 0.75) {
+      const o = side * (t + 0.05);
+      if (r() < 0.8) P(a - w / 2 - 0.02, y0 + 0.05, a - 0.02, y1 - 0.05, o, o + side * 0.04);
+      if (r() < 0.6) P(a + w + 0.02, y0 + 0.05, a + w + w / 2 + 0.02, y1 - 0.05, o, o + side * 0.04);
+    }
+  }
+  function house(o) {
+    const { x0, z0, w, d } = o, floors = o.floors || 1, H = floors * 3.2 + 0.4, th = 0.5, mat = o.mat || 'stone';
+    const x1 = x0 + w, z1 = z0 + d, gy = 0, seed = Math.floor(x0 * 31 + z0 * 7);
+    const r = rng(seed);
+    const mkOpen = (len, doorAt) => {
+      const ops = [];
+      const nW = Math.max(1, Math.floor((len - 1.2) / 2.8));
+      for (let f = 0; f < floors; f++) for (let k = 0; k < nW; k++) {
+        const c = (k + 0.5) / nW * len, base = f * 3.2;
+        if (f === 0 && doorAt != null && Math.abs(c - doorAt) < 1.6) continue;
+        ops.push({ a: c - 0.55, w: 1.1, y0: base + 0.95, y1: base + 2.25, win: true });
+      }
+      if (doorAt != null) ops.push({ a: doorAt - 0.65, w: 1.3, y0: -1, y1: 2.3, door: true });
+      return ops;
+    };
+    const dmg = o.ruin || 0;
+    const sides = [
+      { axis: 'x', fixed: z0 + th / 2, a0: x0, a1: x1, out: -1, door: o.door === 'n' ? (o.doorAt ?? w / 2) : null },
+      { axis: 'x', fixed: z1 - th / 2, a0: x0, a1: x1, out: 1, door: o.door === 's' ? (o.doorAt ?? w / 2) : null },
+      { axis: 'z', fixed: x0 + th / 2, a0: z0 + th, a1: z1 - th, out: -1, door: o.door === 'w' ? (o.doorAt ?? d / 2) - th : null },
+      { axis: 'z', fixed: x1 - th / 2, a0: z0 + th, a1: z1 - th, out: 1, door: o.door === 'e' ? (o.doorAt ?? d / 2) - th : null }
+    ];
+    const profs = [];
+    sides.forEach((s, si) => {
+      const len = s.a1 - s.a0;
+      const ops = mkOpen(len, s.door).map(p => ({ ...p, a: p.a + s.a0 }));
+      // brecha extra en casas muy dañadas
+      if (dmg > 0.5 && si === (seed & 3)) ops.push({ a: s.a0 + len * 0.3, w: 1.8, y0: -1, y1: 2.1 + r() * 0.8 });
+      const sd = dmg * (0.5 + r() * 0.8) * (si === (seed >> 2 & 3) ? 1.3 : 0.7);
+      profs.push(wall(mat, s.axis, s.fixed, s.a0, s.a1, gy, H, th, ops, Math.min(0.95, sd), seed + si * 101));
+      for (const p of ops) if (p.win) {
+        windowDeco(s.axis, s.fixed, p.a, p.w, p.y0, p.y1, s.out, th, seed + p.a * 13);
+        if (p.y0 < 2) info.windows.push({ x: s.axis === 'x' ? p.a + p.w / 2 : s.fixed - s.out * 0.7, z: s.axis === 'x' ? s.fixed - s.out * 0.7 : p.a + p.w / 2, nx: s.axis === 'z' ? s.out : 0, nz: s.axis === 'x' ? s.out : 0, house: o });
+      }
+      if (s.door != null) info.doors.push({ x: s.axis === 'x' ? s.a0 + s.door : s.fixed, z: s.axis === 'x' ? s.fixed : s.a0 + s.door + th, house: o });
+    });
+    // esquinas reforzadas con sillares
+    if (mat === 'plaster') for (const [cx, cz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
+      const hh = H * (dmg > 0.4 ? 0.55 : 0.95);
+      for (let y = 0; y < hh; y += 0.42) { const l = (Math.floor(y / 0.42) % 2) ? 0.55 : 0.3; const sx = cx === x0 ? 1 : -1, sz = cz === z0 ? 1 : -1; solid('stone', Math.min(cx, cx + sx * l) - 0.02, y, Math.min(cz, cz + sz * 0.12) - 0.02, Math.max(cx, cx + sx * l) + 0.02, y + 0.4, Math.max(cz, cz + sz * 0.12) + 0.02, { collide: false }); }
+    }
+    // zócalo
+    solid('stone', x0 - 0.06, 0, z0 - 0.06, x1 + 0.06, 0.5, z0 + th, { collide: false }); solid('stone', x0 - 0.06, 0, z1 - th, x1 + 0.06, 0.5, z1 + 0.06, { collide: false });
+    // suelo interior de tablas
+    solid('wood', x0 + th, 0, z0 + th, x1 - th, 0.06, z1 - th, { move: true, ray: true });
+    // forjado del piso superior
+    if (floors > 1) {
+      if (dmg < 0.55) solid('wood', x0 + th, 3.2, z0 + th, x1 - th, 3.4, z1 - th, { move: false });
+      else { solid('wood', x0 + th, 3.2, z0 + th, x0 + w * 0.45, 3.4, z1 - th, { move: false }); for (let k = 0; k < 4; k++) { const bx = x0 + w * 0.45 + k * 0.6; solid('darkWood', bx, 3.15, z0 + th, bx + 0.18, 3.35, z0 + th + d * (0.3 + r() * 0.6), { move: false }); } }
+    }
+    // tejado a dos aguas (intacto, roto o inexistente)
+    const roof = o.roof ?? (dmg < 0.3 ? 'intact' : dmg < 0.6 ? 'broken' : 'none');
+    if (roof !== 'none') {
+      const along = w >= d ? 'x' : 'z', span = along === 'x' ? d : w, len = along === 'x' ? w : d, rise = span * 0.42, ov = 0.45;
+      const slope = Math.atan2(rise, span / 2), sl = Math.hypot(rise, span / 2) + ov;
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+      const pieces = roof === 'intact' ? [[0, 1]] : [[0, 0.35], [0.75, 1]];
+      for (const side of [-1, 1]) for (const [p0, p1] of pieces) {
+        if (roof === 'broken' && side === 1 && p0 > 0) continue;
+        const L = len * (p1 - p0) + (p0 === 0 ? ov : 0) + (p1 === 1 ? ov : 0);
+        const g = new THREE.BoxGeometry(along === 'x' ? L : 0.14, 0.14, along === 'x' ? 0.14 : L);
+        const plank = new THREE.BoxGeometry(along === 'x' ? L : sl, 0.12, along === 'x' ? sl : L);
+        plank.rotateX(along === 'x' ? side * slope : 0); plank.rotateZ(along === 'z' ? -side * slope : 0);
+        const mid = (p0 + p1) / 2 * len - len / 2 + (p0 === 0 ? -ov / 2 : 0) + (p1 === 1 ? ov / 2 : 0);
+        const off = (span / 4 + ov / 4);
+        plank.translate(along === 'x' ? cx + mid : cx + side * off, H + rise / 2 - ov * Math.tan(slope) / 2 + 0.05, along === 'x' ? cz + side * off : cz + mid);
+        deco('roof', plank); g.dispose();
+        world.addRayGeo(plank.clone(), 'stone');
+      }
+      // vigas del tejado roto
+      if (roof === 'broken') for (let k = 0; k < Math.floor(len / 1.2); k++) {
+        if (r() < 0.3) continue;
+        const t = (k + 0.5) / Math.floor(len / 1.2) * len;
+        for (const side of [-1, 1]) {
+          const g = new THREE.BoxGeometry(0.16, 0.16, Math.hypot(rise, span / 2) * (0.6 + r() * 0.4)); g.translate(0, 0, side * g.parameters.depth / 2);
+          g.rotateX(-side * (Math.PI / 2 - slope) + Math.PI / 2 * side); g.rotateX(0);
+          const bg = new THREE.BoxGeometry(0.16, 0.16, Math.hypot(rise, span / 2));
+          bg.rotateX(side * slope); bg.translate(0, 0, 0);
+          if (along === 'x') bg.translate(x0 + t, H + rise / 2, cz + side * span / 4); else { bg.rotateY(Math.PI / 2); bg.translate(cx + side * span / 4, H + rise / 2, z0 + t); }
+          deco('darkWood', bg); g.dispose();
+        }
+      }
+      // piñones triangulares
+      for (const end of [0, 1]) {
+        const sh = new THREE.Shape(); sh.moveTo(-span / 2, 0); sh.lineTo(span / 2, 0); sh.lineTo(0, rise * (roof === 'intact' ? 1 : 0.6 + r() * 0.3)); sh.closePath();
+        const g = new THREE.ExtrudeGeometry(sh, { depth: th, bevelEnabled: false });
+        if (along === 'x') { g.rotateY(Math.PI / 2); g.translate(end ? x1 - th : x0, H, cz); } else { g.translate(cx, H, end ? z1 - th : z0); }
+        g.deleteAttribute('uv'); g.computeVertexNormals(); deco(mat, g);
+      }
+      // chimenea
+      if (r() < 0.7) { const chx = x0 + w * (0.2 + r() * 0.6), chz = z0 + d * (0.25 + r() * 0.5); solid('stone', chx - 0.35, H, chz - 0.35, chx + 0.35, H + rise + 0.9, chz + 0.35, { move: false }); }
+    } else {
+      // vigas carbonizadas sueltas sobre los muros
+      for (let k = 0; k < 3; k++) { const y = H - 0.6 - r() * 1.2; const g = new THREE.BoxGeometry(w * (0.5 + r() * 0.4), 0.18, 0.18); g.rotateZ((r() - 0.5) * 0.5); g.translate(x0 + w / 2, y, z0 + d * (0.25 + k * 0.25)); deco('darkWood', g); }
+    }
+    // muebles y escombros en el interior
+    const fr = rng(seed + 5);
+    const ix0 = x0 + th + 0.3, ix1 = x1 - th - 0.3, iz0 = z0 + th + 0.3, iz1 = z1 - th - 0.3;
+    if (fr() < 0.8) { const tx = ix0 + 0.6 + fr() * (ix1 - ix0 - 2.2), tz = iz0 + 0.6 + fr() * (iz1 - iz0 - 2); table(tx, tz, fr() * 0.4 - 0.2); }
+    if (fr() < 0.7) { const along = fr() < 0.5; const cx = along ? ix0 + 0.3 + fr() * (ix1 - ix0 - 1.6) : ix1 - 0.5, cz = along ? iz1 - 0.3 : iz0 + 0.3 + fr() * (iz1 - iz0 - 1.6); solid('wood', cx, 0, cz - 0.25, cx + (along ? 1.3 : 0.5), 1.9, cz + 0.25); }
+    if (dmg > 0.3) for (let k = 0; k < 10 * dmg; k++) { const px = ix0 + fr() * (ix1 - ix0), pz = iz0 + fr() * (iz1 - iz0), s = 0.2 + fr() * 0.35; const g = new THREE.DodecahedronGeometry(s, 0); g.scale(1.2, 0.5, 1); g.rotateY(fr() * 6); g.translate(px, s * 0.25, pz); deco('stone', g); }
+    o.bounds = { x0, z0, x1, z1 };
+    if (dmg > 0.55 && r() < 0.8) info.fires.push({ x: x0 + w * (0.3 + r() * 0.4), y: 0.3, z: z0 + d * (0.3 + r() * 0.4), s: 0.8 });
+    if (dmg > 0.4) info.smokes.push({ x: x0 + w / 2, y: H * 0.6, z: z0 + d / 2, s: 1 });
+    return o;
+  }
+  function table(x, z, rot) {
+    solid('wood', x, 0.74, z, x + 1.4, 0.8, z + 0.85, { move: false });
+    for (const [a, b] of [[0.05, 0.05], [1.27, 0.05], [0.05, 0.72], [1.27, 0.72]]) solid('wood', x + a, 0, z + b, x + a + 0.08, 0.74, z + b + 0.08, { collide: false });
+    world.addBox({ x: x, y: 0, z: z }, { x: x + 1.4, y: 0.8, z: z + 0.85 }, 'wood', { ray: false, cover: true });
+    for (const s of [-1, 1]) { const cx = x + 0.7 + s * 0.2, cz = s < 0 ? z - 0.45 : z + 1.0; solid('wood', cx - 0.2, 0.44, cz - 0.2, cx + 0.2, 0.48, cz + 0.2, { collide: false }); solid('wood', cx - 0.2, 0.48, s < 0 ? cz - 0.2 : cz + 0.16, cx + 0.2, 0.95, s < 0 ? cz - 0.16 : cz + 0.2, { collide: false }); for (const [a, b] of [[-0.18, -0.18], [0.14, -0.18], [-0.18, 0.14], [0.14, 0.14]]) solid('wood', cx + a, 0, cz + b, cx + a + 0.04, 0.44, cz + b + 0.04, { collide: false }); }
+  }
+  const houses = [];
+  const H_ = (x0, z0, w, d, o) => houses.push(house({ x0, z0, w, d, ...o }));
+  // lado norte (puertas hacia la carretera, al sur)
+  H_(-50, -13, 9, 8, { mat: 'plaster', floors: 2, ruin: 0.3, door: 's' });
+  H_(-38, -12, 8, 7, { mat: 'stone', floors: 2, ruin: 0.1, door: 's' });
+  H_(-27, -13, 10, 8, { mat: 'stone', floors: 1, ruin: 0.7, door: 's' });
+  H_(-13, -13, 8, 8, { mat: 'plaster', floors: 2, ruin: 0.45, door: 's' });
+  H_(36, -13, 9, 8, { mat: 'plaster', floors: 2, ruin: 0.25, door: 's' });
+  H_(48, -12, 8, 7, { mat: 'stone', floors: 1, ruin: 0.55, door: 's' });
+  // lado sur (puertas al norte)
+  H_(-49, 5, 8, 8, { mat: 'stone', floors: 2, ruin: 0.15, door: 'n' });
+  H_(-38, 5, 9, 7, { mat: 'plaster', floors: 1, ruin: 0.5, door: 'n' });
+  H_(-26, 5, 8, 8, { mat: 'stone', floors: 2, ruin: 0.75, door: 'n' });
+  H_(-14, 5, 10, 8, { mat: 'plaster', floors: 2, ruin: 0.05, door: 'n' });
+  H_(-1, 5, 8, 7, { mat: 'stone', floors: 1, ruin: 0.35, door: 'n' });
+  H_(10, 5, 9, 8, { mat: 'plaster', floors: 2, ruin: 0.2, door: 'n' });
+  const cp = house({ x0: 23, z0: 5, w: 11, d: 9, mat: 'stone', floors: 2, ruin: 0.0, door: 'n', doorAt: 3 }); houses.push(cp); info.commandPost = cp;
+  H_(38, 5, 8, 7, { mat: 'plaster', floors: 1, ruin: 0.8, door: 'n' });
+  // granja en ruinas junto al puesto avanzado
+  H_(-70, 12, 10, 7, { mat: 'stone', floors: 1, ruin: 0.6, door: 'n' });
+  H_(-104, -32, 9, 7, { mat: 'stone', floors: 1, ruin: 0.85, door: 'e' });
+  // granja del cruce (extracción)
+  H_(112, 16, 10, 8, { mat: 'stone', floors: 2, ruin: 0.2, door: 'n' });
+  H_(100, -24, 8, 7, { mat: 'plaster', floors: 1, ruin: 0.5, door: 's' });
+
+  // ================= iglesia =================
+  {
+    const x0 = 9, x1 = 25, z0 = -62, z1 = -38, th = 0.8, H = 8.5, r = rng(77);
+    const ops = (len, n, door) => { const o = []; for (let k = 0; k < n; k++) { const c = (k + 0.5) / n * len; o.push({ a: c - 0.6, w: 1.2, y0: 2.6, y1: 6.6 }); } if (door != null) o.push({ a: door - 1, w: 2, y0: -1, y1: 3.6 }); return o; };
+    wall('stone', 'z', x0 + th / 2, z0, z1, 0, H, th, ops(z1 - z0, 4).map(p => ({ ...p, a: p.a + z0 })), 0.45, 901);
+    wall('stone', 'z', x1 - th / 2, z0, z1, 0, H, th, ops(z1 - z0, 4).map(p => ({ ...p, a: p.a + z0 })), 0.7, 903);
+    wall('stone', 'x', z1 - th / 2, x0 + th, x1 - th, 0, H + 2, th, ops(x1 - x0 - 2 * th, 0, (x1 - x0) / 2 - th).map(p => ({ ...p, a: p.a + x0 + th })), 0.25, 905);
+    wall('stone', 'x', z0 + th / 2, x0 + th, x1 - th, 0, H + 3, th, [{ a: (x0 + x1) / 2 - 1, w: 2, y0: 3, y1: 8 }], 0.3, 907);
+    // campanario (cuadrado, cerca de la fachada)
+    const tx0 = x1 - 0.2, tz0 = z1 - 6, tw = 5, TH = 15;
+    wall('stone', 'x', tz0 + th / 2, tx0, tx0 + tw, 0, TH, th, [{ a: tx0 + 1.9, w: 1.2, y0: 11, y1: 13.5 }], 0.15, 911);
+    wall('stone', 'x', tz0 + tw - th / 2, tx0, tx0 + tw, 0, TH, th, [{ a: tx0 + 1.9, w: 1.2, y0: 11, y1: 13.5 }, { a: tx0 + 1.6, w: 1.6, y0: -1, y1: 2.6 }], 0.2, 913);
+    wall('stone', 'z', tx0 + th / 2, tz0 + th, tz0 + tw - th, 0, TH, th, [{ a: tz0 + 1.6, w: 1.2, y0: 11, y1: 13.5 }], 0.1, 915);
+    wall('stone', 'z', tx0 + tw - th / 2, tz0 + th, tz0 + tw - th, 0, TH, th, [{ a: tz0 + 1.6, w: 1.2, y0: 11, y1: 13.5 }], 0.3, 917);
+    // plataforma del francotirador en la torre
+    solid('wood', tx0 + th, 10.9, tz0 + th, tx0 + tw - th, 11.05, tz0 + tw - th, { move: false });
+    info.sniperSpot = { x: tx0 + tw / 2, y: 11.05, z: tz0 + tw / 2 };
+    // bancos volcados
+    for (let k = 0; k < 7; k++) { const z = z0 + 3 + k * 2.6; if (r() < 0.25) continue; const tilt = r() < 0.4; const g = new THREE.BoxGeometry(5, tilt ? 0.9 : 0.45, 0.5); g.rotateY((r() - 0.5) * 0.4); g.translate((x0 + x1) / 2 + (r() - 0.5), tilt ? 0.45 : 0.45, z); deco('wood', g); world.addBox({ x: (x0 + x1) / 2 - 2.5, y: 0, z: z - 0.3 }, { x: (x0 + x1) / 2 + 2.5, y: 0.9, z: z + 0.3 }, 'wood', { cover: true }); }
+    solid('stone', x0 + th, 0, z0 + th, x1 - th, 0.05, z1 - th, { collide: false });
+    info.smokes.push({ x: (x0 + x1) / 2, y: 6, z: (z0 + z1) / 2 + 3, s: 1.4 });
+    info.fires.push({ x: x0 + 4, y: 0.4, z: z0 + 7, s: 1.2 });
+  }
+
+  // ================= atrezo =================
+  // sacos terreros en arco o recta
+  const sackGeo = (() => { const g = new THREE.CapsuleGeometry(0.16, 0.42, 3, 10); g.rotateZ(Math.PI / 2); g.scale(1, 0.62, 1.15); return g; })();
+  function sandbags(pts, layers = 3, height) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[i + 1], len = Math.hypot(bx - ax, bz - az), ang = Math.atan2(bz - az, bx - ax), n = Math.max(1, Math.round(len / 0.62));
+      const gy = Math.min(heightAt(ax, az), heightAt(bx, bz));
+      for (let L = 0; L < layers; L++) for (let k = 0; k < n; k++) {
+        const t = (k + (L % 2) * 0.5 + 0.25) / n; if (t > 1) continue;
+        const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+        const g = sackGeo.clone(); g.rotateY(-ang + (R() - 0.5) * 0.25); g.translate(x, gy + 0.11 + L * 0.21, z);
+        add('sack', worldUV(g, 1));
+      }
+      // colisión en tramos de 1 m
+      const m = Math.ceil(len); for (let k = 0; k < m; k++) { const t0 = k / m, t1 = (k + 1) / m; const x0 = ax + (bx - ax) * t0, z0 = az + (bz - az) * t0, x1 = ax + (bx - ax) * t1, z1 = az + (bz - az) * t1; world.addBox({ x: Math.min(x0, x1) - 0.28, y: gy - 0.5, z: Math.min(z0, z1) - 0.28 }, { x: Math.max(x0, x1) + 0.28, y: gy + 0.2 + layers * 0.21, z: Math.max(z0, z1) + 0.28 }, 'sand', { cover: true }); }
+    }
+  }
+  const arc = (cx, cz, r, a0, a1, n = 6) => { const p = []; for (let k = 0; k <= n; k++) { const a = a0 + (a1 - a0) * k / n; p.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); } return p; };
+  // alambre de espino
+  const wireMat = new THREE.MeshStandardMaterial({ color: 0x3b3a36, roughness: 0.5, metalness: 0.7 });
+  const wireGeos = [];
+  function barbed(ax, az, bx, bz) {
+    const len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / 2.4);
+    for (let k = 0; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, y = heightAt(x, z); const g = new THREE.BoxGeometry(0.06, 1.1, 0.06); g.rotateZ((R() - 0.5) * 0.2); g.translate(x, y + 0.5, z); add('darkWood', worldUV(g)); }
+    const pts = []; const turns = len * 2.2;
+    for (let k = 0; k <= turns * 10; k++) { const t = k / (turns * 10), a = t * turns * Math.PI * 2; const x = ax + (bx - ax) * t, z = az + (bz - az) * t; const nx = -(bz - az) / len, nz = (bx - ax) / len; pts.push(new THREE.Vector3(x + nx * Math.cos(a) * 0.4, heightAt(x, z) + 0.5 + Math.sin(a) * 0.4, z + nz * Math.cos(a) * 0.4)); }
+    wireGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length, 0.008, 3, false));
+    const m = Math.ceil(len); for (let k = 0; k < m; k++) { const t0 = k / m, t1 = (k + 1) / m; world.addBox({ x: Math.min(ax + (bx - ax) * t0, ax + (bx - ax) * t1) - 0.4, y: heightAt(ax, az) - 0.5, z: Math.min(az + (bz - az) * t0, az + (bz - az) * t1) - 0.4 }, { x: Math.max(ax + (bx - ax) * t0, ax + (bx - ax) * t1) + 0.4, y: heightAt(ax, az) + 0.95, z: Math.max(az + (bz - az) * t0, az + (bz - az) * t1) + 0.4 }, 'metal', { ray: false }); }
+  }
+  // erizo checo
+  function hedgehog(x, z, rot) {
+    const y = heightAt(x, z);
+    for (let k = 0; k < 3; k++) { const g = new THREE.BoxGeometry(2, 0.14, 0.14); if (k === 1) g.rotateZ(Math.PI / 2.6); if (k === 2) { g.rotateY(Math.PI / 2); g.rotateX(Math.PI / 2.6); } g.rotateZ(k === 0 ? -0.6 : 0); g.rotateY(rot); g.translate(x, y + 0.65, z); add('metalGrey', worldUV(g)); }
+    world.addBox({ x: x - 0.7, y, z: z - 0.7 }, { x: x + 0.7, y: y + 1.2, z: z + 0.7 }, 'metal', { cover: true });
+  }
+  function crate(x, z, s = 1, rot = 0, y) {
+    y = y ?? heightAt(x, z);
+    const g = new THREE.BoxGeometry(s, s * 0.8, s * 0.7); g.rotateY(rot); g.translate(x, y + s * 0.4, z); add('wood', worldUV(g));
+    for (const dy of [0.08, s * 0.72]) { const b = new THREE.BoxGeometry(s + 0.02, 0.06, s * 0.7 + 0.02); b.rotateY(rot); b.translate(x, y + dy, z); add('darkWood', worldUV(b)); }
+    const e = Math.max(s, s * 0.7) * 0.55; world.addBox({ x: x - e, y, z: z - e }, { x: x + e, y: y + s * 0.8, z: z + e }, 'wood', { cover: true });
+  }
+  function barrel(x, z, tipped) {
+    const y = heightAt(x, z), g = new THREE.CylinderGeometry(0.3, 0.3, 0.9, 16, 1);
+    for (const h of [-0.32, 0, 0.32]) { const rg = new THREE.TorusGeometry(0.305, 0.015, 4, 20); rg.rotateX(Math.PI / 2); rg.translate(0, h, 0); add('metalBurnt', worldUV(tipped ? rg.rotateZ(Math.PI / 2).translate(x, y + 0.3, z) : rg.translate(x, y + 0.45, z))); }
+    if (tipped) { g.rotateZ(Math.PI / 2); g.translate(x, y + 0.3, z); } else g.translate(x, y + 0.45, z);
+    add('metalOlive', worldUV(g)); world.addBox({ x: x - 0.35, y, z: z - 0.35 }, { x: x + 0.35, y: y + (tipped ? 0.6 : 0.9), z: z + 0.35 }, 'metal', { cover: true });
+  }
+  // carro de madera
+  function cart(x, z, rot) {
+    const y = heightAt(x, z), grp = [];
+    const bed = new THREE.BoxGeometry(2.4, 0.12, 1.3); bed.translate(0, 0.75, 0); grp.push(['wood', bed]);
+    for (const s of [-1, 1]) { const side = new THREE.BoxGeometry(2.4, 0.4, 0.06); side.translate(0, 0.98, s * 0.64); grp.push(['wood', side]); const wh = new THREE.TorusGeometry(0.5, 0.06, 6, 18); wh.translate(0.1, 0.5, s * 0.75); grp.push(['darkWood', wh]); }
+    const sh = new THREE.BoxGeometry(2.2, 0.08, 0.08); sh.translate(2.1, 0.55, 0.3); sh.rotateZ(-0.25); grp.push(['wood', sh]);
+    for (const [m, g] of grp) { g.rotateY(rot); g.translate(x, y, z); add(m, worldUV(g)); }
+    world.addBox({ x: x - 1.3, y, z: z - 1.3 }, { x: x + 1.3, y: y + 1.2, z: z + 1.3 }, 'wood', { cover: true });
+  }
+  // pozo
+  function well(x, z) {
+    const y = heightAt(x, z), g = new THREE.CylinderGeometry(0.9, 0.95, 0.9, 20, 1, true); g.translate(x, y + 0.45, z); add('stone', worldUV(g));
+    const rim = new THREE.TorusGeometry(0.92, 0.12, 6, 24); rim.rotateX(Math.PI / 2); rim.translate(x, y + 0.9, z); add('stone', worldUV(rim));
+    for (const s of [-1, 1]) solid('darkWood', x + s * 0.85 - 0.06, y, z - 0.06, x + s * 0.85 + 0.06, y + 2.1, z + 0.06, { collide: false });
+    solid('darkWood', x - 0.95, y + 2.0, z - 0.06, x + 0.95, y + 2.12, z + 0.06, { collide: false });
+    world.addBox({ x: x - 0.95, y, z: z - 0.95 }, { x: x + 0.95, y: y + 1.0, z: z + 0.95 }, 'stone', { cover: true });
+  }
+  // postes de telégrafo con cables
+  const poleWires = [];
+  function poles(pts) {
+    let prev = null;
+    for (const [x, z] of pts) {
+      const y = heightAt(x, z), tilt = (R() - 0.5) * 0.08;
+      const g = new THREE.CylinderGeometry(0.1, 0.13, 7.5, 8); g.rotateZ(tilt); g.translate(x, y + 3.75, z); add('darkWood', worldUV(g));
+      const cb = new THREE.BoxGeometry(0.12, 0.1, 1.4); cb.translate(x + tilt * -7, y + 7, z); add('darkWood', worldUV(cb));
+      world.addBox({ x: x - 0.15, y, z: z - 0.15 }, { x: x + 0.15, y: y + 7.5, z: z + 0.15 }, 'wood');
+      if (prev) for (const s of [-0.6, 0.6]) { const a = new THREE.Vector3(prev.x, prev.y + 7.05, prev.z + s), b = new THREE.Vector3(x, y + 7.05, z + s); const m = a.clone().lerp(b, 0.5); m.y -= 0.6; poleWires.push(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 12, 0.012, 3, false)); }
+      prev = { x, y, z };
+    }
+  }
+  // cañón antiaéreo (objetivo)
+  function flak(x, z) {
+    const y = heightAt(x, z), parts = [];
+    const P = (m, g) => { g.translate(x, y, z); add(m, worldUV(g)); };
+    for (const r of [0, Math.PI / 2]) { const g = new THREE.BoxGeometry(5, 0.25, 0.4); g.rotateY(r); g.translate(0, 0.35, 0); P('metalOlive', g); }
+    for (const [a, b] of [[2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4]]) { const g = new THREE.CylinderGeometry(0.25, 0.3, 0.3, 10); g.translate(a, 0.15, b); P('metalGrey', g); }
+    const ped = new THREE.CylinderGeometry(0.5, 0.7, 1.1, 14); ped.translate(0, 1.0, 0); P('metalOlive', ped);
+    const cr = new THREE.BoxGeometry(1.6, 0.9, 1.3); cr.translate(0, 1.9, 0); P('metalOlive', cr);
+    const sh = new THREE.BoxGeometry(0.08, 1.4, 2.6); sh.translate(0.9, 2.3, 0); P('metalOlive', sh);
+    const bar = new THREE.CylinderGeometry(0.07, 0.1, 5.2, 12); bar.rotateZ(-Math.PI / 2 + 0.55); bar.translate(2.4, 3.6, 0); P('metalGrey', bar);
+    const rec = new THREE.CylinderGeometry(0.2, 0.2, 1.6, 12); rec.rotateZ(-Math.PI / 2 + 0.55); rec.translate(0.4, 2.45, 0); P('metalGrey', rec);
+    const mb = new THREE.CylinderGeometry(0.11, 0.11, 0.6, 10); mb.rotateZ(-Math.PI / 2 + 0.55); mb.translate(4.6, 5.0, 0); P('metalBurnt', mb);
+    for (const s of [-1, 1]) { const st = new THREE.BoxGeometry(0.4, 0.06, 0.35); st.translate(-0.3, 1.5, s * 0.75); P('metalGrey', st); }
+    world.addBox({ x: x - 0.9, y, z: z - 0.9 }, { x: x + 0.9, y: y + 2.8, z: z + 0.9 }, 'metal');
+    world.addBox({ x: x - 2.6, y, z: z - 0.25 }, { x: x + 2.6, y: y + 0.5, z: z + 0.25 }, 'metal', { move: false }); world.addBox({ x: x - 0.25, y, z: z - 2.6 }, { x: x + 0.25, y: y + 0.5, z: z + 2.6 }, 'metal', { move: false });
+    // munición apilada
+    for (let k = 0; k < 4; k++) crate(x - 3.6 + k * 0.05, z + 2.4 - k * 0.7, 0.7, 0.1);
+    return { x, y, z };
+  }
+  // vehículos destruidos
+  function halftrack(x, z, rot) {
+    const y = heightAt(x, z), list = [];
+    const P = (m, g) => list.push([m, g]);
+    const hull = new THREE.BoxGeometry(5.6, 1.2, 2.1); hull.translate(0, 1.15, 0); P('metalBurnt', hull);
+    const hood = new THREE.BoxGeometry(1.8, 0.8, 1.7); hood.translate(2.9, 1.2, 0); P('metalBurnt', hood);
+    for (const s of [-1, 1]) { const side = new THREE.BoxGeometry(3.8, 0.7, 0.08); side.rotateX(s * 0.15); side.translate(-0.6, 2.0, s * 1.02); P('metalBurnt', side); const tr = new THREE.BoxGeometry(3.4, 0.8, 0.45); tr.translate(-1.0, 0.45, s * 0.9); P('metalGrey', tr); const wh = new THREE.CylinderGeometry(0.48, 0.48, 0.3, 14); wh.rotateX(Math.PI / 2); wh.translate(2.8, 0.48, s * 0.95); P('metalGrey', wh); }
+    for (const [m, g] of list) { g.rotateY(rot); g.translate(x, y, z); add(m, worldUV(g)); }
+    const c = Math.cos(rot), s = Math.sin(rot), ex = Math.abs(c) * 3.4 + Math.abs(s) * 1.1, ez = Math.abs(s) * 3.4 + Math.abs(c) * 1.1;
+    world.addBox({ x: x - ex, y, z: z - ez }, { x: x + ex, y: y + 2.1, z: z + ez }, 'metal', { cover: true });
+    info.smokes.push({ x, y: y + 2, z, s: 0.7 });
+  }
+  function tank(x, z, rot) {
+    const y = heightAt(x, z) - 0.15, list = [];
+    const P = (m, g) => list.push([m, g]);
+    const hull = new THREE.BoxGeometry(6.4, 1.1, 2.4); hull.translate(0, 1.35, 0); P('metalBurnt', hull);
+    const glacis = new THREE.BoxGeometry(1.4, 0.9, 2.4); glacis.rotateZ(-0.6); glacis.translate(3.2, 1.2, 0); P('metalBurnt', glacis);
+    for (const s of [-1, 1]) { const tr = new THREE.BoxGeometry(6.8, 1.0, 0.65); tr.translate(0, 0.55, s * 1.5); P('metalGrey', tr); for (let k = 0; k < 6; k++) { const wh = new THREE.CylinderGeometry(0.36, 0.36, 0.7, 12); wh.rotateX(Math.PI / 2); wh.translate(-2.6 + k * 1.04, 0.45, s * 1.5); P('metalBurnt', wh); } const sk = new THREE.BoxGeometry(5.8, 0.55, 0.05); sk.translate(0, 1.4, s * 1.86); P('metalBurnt', sk); }
+    const tur = new THREE.BoxGeometry(2.6, 1.0, 2.1); tur.translate(-0.3, 2.4, 0); tur.rotateY(0.5); P('metalBurnt', tur);
+    const gun = new THREE.CylinderGeometry(0.09, 0.12, 4.2, 10); gun.rotateZ(-Math.PI / 2 - 0.12); gun.translate(2.6, 2.3, 0); gun.rotateY(0.5); P('metalGrey', gun);
+    const mz = new THREE.CylinderGeometry(0.16, 0.16, 0.4, 10); mz.rotateZ(-Math.PI / 2 - 0.12); mz.translate(4.6, 2.05, 0); mz.rotateY(0.5); P('metalBurnt', mz);
+    for (const [m, g] of list) { g.rotateY(rot); g.translate(x, y, z); add(m, worldUV(g)); }
+    const c = Math.cos(rot), s = Math.sin(rot), ex = Math.abs(c) * 3.5 + Math.abs(s) * 1.9, ez = Math.abs(s) * 3.5 + Math.abs(c) * 1.9;
+    world.addBox({ x: x - ex, y, z: z - ez }, { x: x + ex, y: y + 2.9, z: z + ez }, 'metal', { cover: true });
+    info.smokes.push({ x, y: y + 2.8, z, s: 1.2 }); info.fires.push({ x: x - 0.3, y: y + 2.9, z, s: 0.6 });
+  }
+  // empalizada de madera
+  function fence(ax, az, bx, bz) {
+    const len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / 2);
+    for (let k = 0; k <= n; k++) { if (R() < 0.15) continue; const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, y = heightAt(x, z); const g = new THREE.BoxGeometry(0.1, 1.1, 0.1); g.rotateZ((R() - 0.5) * 0.15); g.translate(x, y + 0.55, z); add('darkWood', worldUV(g)); }
+    for (const h of [0.45, 0.9]) for (let k = 0; k < n; k++) { if (R() < 0.2) continue; const x0 = ax + (bx - ax) * k / n, z0 = az + (bz - az) * k / n, x1 = ax + (bx - ax) * (k + 1) / n, z1 = az + (bz - az) * (k + 1) / n; const g = new THREE.BoxGeometry(Math.hypot(x1 - x0, z1 - z0), 0.08, 0.04); g.rotateY(-Math.atan2(z1 - z0, x1 - x0)); g.rotateZ((R() - 0.5) * 0.1); g.translate((x0 + x1) / 2, heightAt(x0, z0) + h, (z0 + z1) / 2); add('wood', worldUV(g)); }
+  }
+
+  // ---- colocación ----
+  // puesto avanzado alemán al oeste
+  sandbags(arc(-63, -1, 5, Math.PI * 0.6, Math.PI * 1.4, 7), 4);
+  sandbags([[-60, 7], [-66, 9], [-68, 14]], 3);
+  sandbags(arc(-60, -16, 3.2, Math.PI * 0.5, Math.PI * 1.5, 6), 4);
+  info.mgNests.push({ x: -63.5, z: -1, face: Math.PI });
+  barbed(-80, -20, -80, -4); barbed(-80, 4, -80, 22); barbed(-72, 24, -86, 34);
+  hedgehog(-77, -6, 0.3); hedgehog(-77, 5, 1.2); hedgehog(-86, 1, 0.7);
+  crate(-58, -3, 1, 0.3); crate(-57.6, -1.8, 0.8, -0.2); barrel(-56, 3); barrel(-55.3, 3.8, true);
+  // pueblo
+  cart(-40, -2.6, 0.15); crate(-30, 3.6, 0.9, 0.4); crate(-29, 3.8, 0.7, 0.1); barrel(-21, -4.2); barrel(-20.3, -4.6); barrel(-7.5, 3.6, true);
+  sandbags([[-8, -2.5], [-4, -3]], 3); sandbags([[-18, 1.5], [-15, 2.6]], 3);
+  well(17, -14); halftrack(48, -2, 0.25);
+  const flakPos = flak(17, -26);
+  sandbags(arc(17, -26, 5, 0.2, Math.PI * 2 - 0.6, 12), 3);
+  sandbags([[5, -10], [9, -8]], 3); sandbags([[27, -9], [30, -11]], 3); sandbags([[13, -34], [19, -34]], 3);
+  crate(7, -30, 1, 0.5); crate(8, -31, 0.8, 0.1); crate(28, -31, 1, -0.3); barrel(29, -29); barrel(5, -20, true);
+  crate(27, 3.5, 0.9, 0.2); crate(28.2, 3.4, 0.7, -0.3);
+  hedgehog(56, -5, 0.4); hedgehog(56, 5, 1.1);
+  sandbags([[52, -8], [55, -6], [55, -2]], 3);
+  // este: trinchera, tanque, huerto
+  tank(76, -6, 0.35); halftrack(92, 4, -0.5);
+  for (let i = 0; i < TRENCH.length - 1; i++) {
+    const [ax, az] = TRENCH[i], [bx, bz] = TRENCH[i + 1], len = Math.hypot(bx - ax, bz - az), ang = Math.atan2(bz - az, bx - ax);
+    for (const s of [-1, 1]) for (let k = 0; k < Math.ceil(len / 1.4); k++) {
+      const t = (k + 0.5) / Math.ceil(len / 1.4), x = ax + (bx - ax) * t - Math.sin(ang) * s * 0.8, z = az + (bz - az) * t + Math.cos(ang) * s * 0.8;
+      const g = new THREE.BoxGeometry(1.45, 1.4, 0.06); g.rotateY(-ang); g.translate(x, heightAt(x, z) + 0.2, z); add('darkWood', worldUV(g));
+    }
+  }
+  sandbags([[59, -6], [62, -6.5]], 2); sandbags([[63, -48], [66, -50]], 2);
+  barbed(70, -14, 74, -40); fence(60, 12, 100, 12); fence(100, 12, 100, 44);
+  crate(108, 3, 1, 0.2); barrel(106, 3.5); cart(116, 2, -1.2);
+  poles([[-130, -6], [-108, -6.5], [-86, -7], [-64, -7.5], [-52, -5], [62, -5.5], [84, -6.5], [106, -6], [128, -5]]);
+  info.flak = flakPos;
+
+  // ================= setos (bocage) =================
+  const leafT = [leafTex(3, [72, 92]), leafTex(5, [60, 85]), leafTex(9, [80, 105])];
+  const leafMat = leafT.map(t => { const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 }); m.userData.wind = true; return m; });
+  const cardGeos = [[], [], []];
+  function card(x, y, z, s, k) {
+    const g = new THREE.PlaneGeometry(s, s); g.rotateX((R() - 0.5) * 1.2); g.rotateY(R() * Math.PI); g.rotateZ((R() - 0.5) * 0.6); g.translate(x, y, z);
+    // normales apuntando hacia fuera del arbusto (luz más suave)
+    cardGeos[k].push(g);
+  }
+  function hedge(ax, az, bx, bz, gaps = []) {
+    const len = Math.hypot(bx - ax, bz - az), n = Math.floor(len / 1.0);
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+      if (gaps.some(([gx, gz, gr]) => Math.hypot(x - gx, z - gz) < gr)) continue;
+      const y = heightAt(x, z), hh = 2.2 + vnoise(x * 0.3, z * 0.3, 1e6, 21) * 1.6;
+      // talud de tierra
+      const bank = new THREE.BoxGeometry(1.25, 1.0, 1.25); bank.translate(x, y + 0.2, z); add('dirt', worldUV(bank, 0.25));
+      for (let c = 0; c < 7; c++) card(x + (R() - 0.5) * 1.6, y + 0.9 + R() * hh, z + (R() - 0.5) * 1.6, 1.4 + R() * 0.9, (k + c) % 3);
+      world.addBox({ x: x - 0.6, y: y - 1, z: z - 0.6 }, { x: x + 0.6, y: y + 0.7, z: z + 0.6 }, 'dirt', { cover: true });
+      world.addBox({ x: x - 0.6, y: y + 0.7, z: z - 0.6 }, { x: x + 0.6, y: y + hh + 0.8, z: z + 0.6 }, 'foliage', { ray: false });
+      // los setos tapan la vista (pero las balas los atraviesan con suerte)
+      if (k % 2 === 0) world.addRayGeo(new THREE.BoxGeometry(1.0, hh * 0.85, 1.0).translate(x, y + 0.8 + hh * 0.42, z), 'foliage');
+    }
+  }
+  const rg = (x) => [x, roadZ(x), 5.5];
+  hedge(-95, -75, -95, 75, [rg(-95), [-95, 26, 2.5], [-95, -40, 2.5]]);
+  hedge(-118, -30, -95, -30); hedge(-118, 30, -95, 30, [[-108, 30, 2.5]]);
+  hedge(-88, -32, -60, -32, [[-74, -32, 3]]); hedge(-90, 38, -58, 40);
+  hedge(-58, -40, -58, -75); hedge(-58, 40, -58, 75);
+  hedge(58, -60, 58, -20); hedge(58, 18, 58, 60, [[58, 30, 2.5]]);
+  hedge(80, -60, 128, -60, [[100, -60, 3]]); hedge(128, -58, 128, -14); hedge(128, 24, 128, 70);
+
+  // ================= árboles =================
+  const barkMat = new THREE.MeshStandardMaterial({ map: T.bark.map, normalMap: T.bark.normalMap, roughness: 0.95 });
+  const trunkGeos = [];
+  function tree(x, z, s = 1, dead = false) {
+    const y = heightAt(x, z), h = (5.5 + R() * 3) * s, r0 = 0.22 * s;
+    const tr = new THREE.CylinderGeometry(r0 * 0.6, r0, h, 9, 4); const tp = tr.attributes.position;
+    for (let i = 0; i < tp.count; i++) { const yy = tp.getY(i) / h + 0.5; tp.setX(i, tp.getX(i) + Math.sin(yy * 3 + x) * 0.15 * yy); }
+    tr.translate(x, y + h / 2, z); worldUV(tr, 0.5); trunkGeos.push(tr);
+    for (let b = 0; b < 4; b++) { const a = R() * 6.28, bl = (1.2 + R() * 1.4) * s; const bg = new THREE.CylinderGeometry(0.04 * s, 0.09 * s, bl, 6); bg.translate(0, bl / 2, 0); bg.rotateZ(0.9 + R() * 0.4); bg.rotateY(a); bg.translate(x, y + h * (0.5 + R() * 0.35), z); worldUV(bg, 0.5); trunkGeos.push(bg); }
+    world.addBox({ x: x - r0, y, z: z - r0 }, { x: x + r0, y: y + h, z: z + r0 }, 'wood');
+    if (dead) return;
+    const cr = (2.4 + R() * 1.2) * s, cy = y + h * 0.82, k0 = Math.floor(R() * 3);
+    const n = Math.round(42 * s);
+    for (let c = 0; c < n; c++) { const u = R() * 6.28, v = Math.acos(2 * R() - 1), rr = cr * Math.cbrt(R()); card(x + Math.sin(v) * Math.cos(u) * rr, cy + Math.cos(v) * rr * 0.8, z + Math.sin(v) * Math.sin(u) * rr, 1.6 + R() * 1.2, (k0 + c) % 3); }
+    world.addRayGeo(new THREE.SphereGeometry(cr * 0.7, 6, 4).translate(x, cy, z), 'foliage');
+  }
+  const tq = q.trees;
+  for (let i = 0; i < 26 * tq; i++) { const x = 64 + (i % 6) * 6 + R() * 1.5, z = 16 + Math.floor(i / 6) * 6 + R() * 1.5; if (x > 98) continue; tree(x, z, 0.75 + R() * 0.2); }
+  for (let i = 0; i < 22 * tq; i++) tree(-95 + (R() - 0.5) * 2, -70 + i * 6.5 + R() * 2, 0.9 + R() * 0.5, R() < 0.1);
+  for (let i = 0; i < 14 * tq; i++) tree(-58 + (R() - 0.5) * 2, (i < 7 ? -45 - i * 4.5 : 45 + (i - 7) * 4.5), 0.9 + R() * 0.4);
+  for (let i = 0; i < 16 * tq; i++) tree(84 + i * 3 + R() * 2, -64 + R() * 3, 1 + R() * 0.4, R() < 0.15);
+  for (let i = 0; i < 10 * tq; i++) tree(-30 + R() * 70, -68 + R() * 10, 0.9 + R() * 0.5);
+  tree(14, -10, 0.85, true); tree(-46, -26, 1.1); tree(-20, -30, 1.0); tree(44, -30, 1.1); tree(46, 24, 1.0); tree(-36, 24, 1.1, true);
+  // bosque lejano (silueta en el horizonte)
+  for (let i = 0; i < 90 * tq; i++) { const a = i / (90 * tq) * Math.PI * 2, rx = 165 + R() * 25, rz = 120 + R() * 20; const x = Math.cos(a) * rx, z = Math.sin(a) * rz; if (Math.abs(x) < 145 && Math.abs(z) < 95) continue; tree(x, z, 1.4 + R() * 0.8); }
+
+  // ================= fusión y mallas =================
+  const MATS = {
+    stone: new THREE.MeshStandardMaterial({ ...T.stone, roughness: 1, metalness: 0 }),
+    plaster: new THREE.MeshStandardMaterial({ ...T.plaster, color: 0xcfc6b4, roughness: 1, metalness: 0 }),
+    roof: new THREE.MeshStandardMaterial({ ...T.roof, roughness: 1, metalness: 0 }),
+    wood: new THREE.MeshStandardMaterial({ ...T.wood, roughness: 1, metalness: 0 }),
+    darkWood: new THREE.MeshStandardMaterial({ ...T.wood, color: 0x5a4a3c, roughness: 1, metalness: 0 }),
+    sack: new THREE.MeshStandardMaterial({ ...T.sack, roughness: 1, metalness: 0 }),
+    dirt: new THREE.MeshStandardMaterial({ ...T.dirt, roughness: 1, metalness: 0 }),
+    metalOlive: new THREE.MeshStandardMaterial({ ...T.metalOlive, roughness: 1, metalness: 0.55 }),
+    metalGrey: new THREE.MeshStandardMaterial({ ...T.metalGrey, roughness: 1, metalness: 0.65 }),
+    metalBurnt: new THREE.MeshStandardMaterial({ ...T.metalBurnt, roughness: 1, metalness: 0.4 }),
+    cobble: new THREE.MeshStandardMaterial({ ...T.cobble, roughness: 1, metalness: 0 })
+  };
+  for (const m of Object.values(MATS)) { delete m.metalnessMap; m.normalScale = new THREE.Vector2(1, 1); }
+  const meshes = [];
+  for (const [k, arr] of Object.entries(parts)) {
+    const norm = arr.map(g => { let h = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(h.attributes)) if (!['position', 'normal', 'uv'].includes(a)) h.deleteAttribute(a); if (!h.attributes.uv) worldUV(h); return h; });
+    // trozos de ~60 m para que el recorte por frustum funcione
+    const chunks = new Map();
+    for (const g of norm) { g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); const key = Math.floor(c.x / 60) + ':' + Math.floor(c.z / 60); (chunks.get(key) || chunks.set(key, []).get(key)).push(g); }
+    for (const list of chunks.values()) {
+      const g = mergeGeometries(list, false); if (!g) continue;
+      const m = new THREE.Mesh(g, MATS[k]); m.castShadow = true; m.receiveShadow = true; scene.add(m); meshes.push(m);
+    }
+  }
+  if (trunkGeos.length) { const m = new THREE.Mesh(mergeGeometries(trunkGeos.map(g => g.index ? g.toNonIndexed() : g)), barkMat); m.castShadow = m.receiveShadow = true; scene.add(m); }
+  // hojas con viento
+  const windU = { value: 0 }; info.windU = windU;
+  for (const m of leafMat) m.onBeforeCompile = (sh) => { mipAlpha(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(normal * 0.6 + (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);'); sh.uniforms.uWind = windU; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 wp0 = modelMatrix * vec4(position,1.0); transformed.x += sin(uWind * 1.7 + wp0.x * 0.35 + wp0.y * 0.5) * 0.06 * position.y * 0.05 + sin(uWind*2.3 + wp0.z) * 0.04; transformed.z += cos(uWind * 1.3 + wp0.z * 0.4) * 0.05;'); };
+  cardGeos.forEach((list, k) => {
+    if (!list.length) return;
+    const chunks = new Map(); for (const g of list) { const p = g.attributes.position; const key = Math.floor(p.getX(0) / 50) + ':' + Math.floor(p.getZ(0) / 50); (chunks.get(key) || chunks.set(key, []).get(key)).push(g); }
+    for (const l of chunks.values()) { const g = mergeGeometries(l); const m = new THREE.Mesh(g, leafMat[k]); m.castShadow = true; m.receiveShadow = true; m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafT[k], alphaTest: 0.45 }); scene.add(m); }
+  });
+  if (wireGeos.length) { const m = new THREE.Mesh(mergeGeometries(wireGeos), wireMat); scene.add(m); }
+  if (poleWires.length) { const m = new THREE.Mesh(mergeGeometries(poleWires), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 })); scene.add(m); }
+
+  // ================= hierba =================
+  if (q.grass > 0) {
+    const tuft = grassTuftTex();
+    const gm = new THREE.MeshStandardMaterial({ map: tuft, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, metalness: 0 });
+    gm.onBeforeCompile = (sh) => { mipAlpha(sh, 256); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);'); sh.uniforms.uWind = windU; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 wpg = instanceMatrix * vec4(0.0,0.0,0.0,1.0); float sw = sin(uWind * 2.0 + wpg.x * 0.25 + wpg.z * 0.18) * 0.12 + sin(uWind * 3.7 + wpg.x) * 0.04; transformed.x += sw * position.y; transformed.z += sw * 0.6 * position.y;'); };
+    // normales hacia arriba para iluminar la hierba como el suelo
+    const tg2 = new THREE.PlaneGeometry(0.9, 0.55); tg2.translate(0, 0.27, 0); const tg3 = tg2.clone().rotateY(Math.PI / 3), tg4 = tg2.clone().rotateY(-Math.PI / 3);
+    const tuftG = mergeGeometries([tg2, tg3, tg4]); { const n = tuftG.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); }
+    const N = q.grass, im = new THREE.InstancedMesh(tuftG, gm, N); const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), Col = new THREE.Color();
+    let n = 0, tries = 0;
+    while (n < N && tries++ < N * 6) {
+      const x = B.x0 + R() * (B.x1 - B.x0), z = B.z0 + R() * (B.z1 - B.z0);
+      const rz = roadZ(x); if (Math.abs(z - rz) < 4.5) continue;
+      if (x > -54 && x < 58 && z > -40 && z < 20 && !(x > 30 && x < 58 && z < -25)) { if (R() < 0.85) continue; }
+      if (houses.some(h => x > h.x0 - 0.3 && x < h.x0 + h.w + 0.3 && z > h.z0 - 0.3 && z < h.z0 + h.d + 0.3)) continue;
+      if (x > 8 && x < 26 && z > -63 && z < -37) continue;
+      if (trenchDist(x, z) < 1.8) continue;
+      const s = 0.7 + R() * 0.8; P.set(x, heightAt(x, z) - 0.03, z); Q.setFromAxisAngle(S.set(0, 1, 0), R() * 6.28); S.set(s, s * (0.8 + R() * 0.6), s);
+      M4.compose(P, Q, S); im.setMatrixAt(n, M4);
+      const v = 0.75 + R() * 0.4, dry = R() < 0.2; im.setColorAt(n, Col.setRGB(v * (dry ? 1.15 : 0.95), v, v * (dry ? 0.7 : 0.85)));
+      n++;
+    }
+    im.count = n; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); info.grass = im;
+  }
+
+  // suelo lejano (más allá del terreno)
+  const far = new THREE.Mesh(new THREE.RingGeometry(178, 1500, 48, 1), new THREE.MeshStandardMaterial({ color: 0x3c4429, roughness: 1 })); far.rotation.x = -Math.PI / 2; far.position.y = 12.5; scene.add(far);
+
+  world.buildBVH(tg);
+  world.buildNav(1);
+  world.buildCovers();
+  info.houses = houses; info.world = world; info.meshes = meshes; info.MATS = MATS;
+  info.roadZ = roadZ;
+  return info;
+}

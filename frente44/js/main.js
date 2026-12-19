@@ -1,0 +1,147 @@
+// Arranque: carga, menú con escena en vivo, ajustes, pausa y fin de misión
+import * as THREE from 'three';
+import { Engine, QUALITY } from './engine.js';
+import { makeTextures, setAniso } from './tex.js';
+import { buildLevel } from './level.js';
+import { FX } from './fx.js';
+import { Audio } from './audio.js';
+import { buildViewmodels, ViewModel } from './weapons.js';
+import { Game, DIFFS } from './game.js';
+import { HUD } from './hud.js';
+import { Input } from './input.js';
+
+const $ = (s) => document.querySelector(s);
+const KEY = 'frente44.settings';
+const DEF = { quality: 'alta', sens: 1, fov: 72, vol: 0.8, invert: false, fps: false, shake: true, diff: 'veterano', loadout: 'fusilero' };
+function loadSettings() { try { return { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { return { ...DEF }; } }
+function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { } }
+const isTouch = matchMedia('(pointer: coarse)').matches && 'ontouchstart' in window;
+
+const app = window.APP = { settings: loadSettings(), state: 'loading' };
+if (isTouch && !localStorage.getItem(KEY)) app.settings.quality = 'media';
+
+const bar = $('#loadBar i'), ltxt = $('#loadText');
+const step = (k, t) => new Promise(r => { bar.style.width = Math.round(k * 100) + '%'; ltxt.textContent = t; requestAnimationFrame(() => setTimeout(r, 16)); });
+
+async function boot() {
+  const canvas = $('#c');
+  const engine = app.engine = new Engine(canvas);
+  const q = QUALITY[app.settings.quality] || QUALITY.alta;
+  setAniso(q.aniso);
+  await step(0.05, 'Preparando el cielo de Normandía…');
+  engine.setupSky({ elev: 12, az: 245 });
+  engine.setQuality(app.settings.quality);
+  await step(0.15, 'Tallando la piedra, el yeso y la madera…');
+  const T = app.tex = makeTextures(q.shadow >= 4096 ? 1024 : 512);
+  await step(0.45, 'Levantando Le Mesnil-Sauveur…');
+  const level = app.level = buildLevel(engine, T, q);
+  await step(0.75, 'Encendiendo los incendios…');
+  const fx = app.fx = new FX(engine, q);
+  for (const f of level.fires) fx.addFire(f.x, f.y, f.z, f.s);
+  for (const s of level.smokes) fx.addSmoke(s.x, s.y, s.z, s.s);
+  fx.syncFog(engine.scene);
+  app.vmModels = buildViewmodels(T); app.vm = new ViewModel(engine, app.vmModels);
+  app.audio = new Audio(); app.audio.setVolume(app.settings.vol);
+  app.hud = new HUD();
+  await step(0.9, 'Compilando sombreadores…');
+  engine.followSun(new THREE.Vector3(0, 0, 0));
+  engine.camera.position.set(-20, 14, 30); engine.camera.lookAt(15, 2, -20);
+  try { engine.renderer.compile(engine.scene, engine.camera); } catch (e) { }
+  engine.resize();
+  addEventListener('resize', () => engine.resize());
+  Input.init(canvas, (locked) => { if (!locked && app.state === 'playing' && !isTouch) pause(); });
+  if (isTouch) Input.initTouch($('#touch'), (dx, dy) => { Input.mdx += dx * 1.6; Input.mdy += dy * 1.6; });
+  await step(1, 'Listo');
+  $('#loading').hidden = true;
+  showMenu();
+  app.last = performance.now();
+  requestAnimationFrame(loop);
+}
+
+// ---------- menús ----------
+function showMenu() {
+  app.state = 'menu'; $('#menu').hidden = false; $('#pause').hidden = true; $('#end').hidden = true; app.hud.show(false); $('#touch').hidden = true;
+  setPanel('main');
+}
+function setPanel(id) { for (const p of document.querySelectorAll('.panel')) p.hidden = p.dataset.p !== id; }
+function startMission() {
+  app.audio.init();
+  if (app.game) { app.game.dispose(); app.game = null; }
+  const lo = app.settings.loadout === 'asalto' ? ['thompson', 'colt'] : ['garand', 'colt'];
+  app.game = new Game(app, { diff: app.settings.diff, loadout: lo });
+  $('#menu').hidden = true; $('#pause').hidden = true; $('#end').hidden = true; app.hud.show(true);
+  app.state = 'playing';
+  if (isTouch) { $('#touch').hidden = false; try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => { }); } catch (e) { } }
+  else Input.lock($('#c'));
+}
+function pause() { app.state = 'paused'; $('#pause').hidden = false; $('#touch').hidden = true; }
+function resume() { $('#pause').hidden = true; app.state = 'playing'; if (isTouch) $('#touch').hidden = false; else Input.lock($('#c')); }
+app.endMission = (r) => {
+  setTimeout(() => {
+    app.state = 'end'; if (document.pointerLockElement) document.exitPointerLock();
+    $('#end').hidden = false; $('#touch').hidden = true; app.hud.show(false);
+    $('#endTitle').textContent = r.win ? 'Misión cumplida' : 'Caído en combate';
+    $('#endText').textContent = r.win ? 'Los planos de defensa llegan al mando aliado. Le Mesnil-Sauveur es libre.' : 'La operación tendrá que esperar. Inténtalo de nuevo.';
+    const m = Math.floor(r.time / 60), s = Math.floor(r.time % 60);
+    $('#endStats').innerHTML = [['Tiempo', `${m}:${String(s).padStart(2, '0')}`], ['Bajas', r.kills], ['Disparos a la cabeza', r.heads], ['Precisión', r.acc + ' %'], ['Compañeros vivos', r.allies + ' de 3'], ['Dificultad', r.diff]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
+    $('#end').classList.toggle('win', r.win);
+  }, r.win ? 600 : 0);
+};
+
+// ajustes
+function fillSettings() {
+  const s = app.settings;
+  $('#sQuality').value = s.quality; $('#sSens').value = s.sens; $('#sFov').value = s.fov; $('#sVol').value = s.vol;
+  $('#sInvert').checked = s.invert; $('#sFps').checked = s.fps; $('#sShake').checked = s.shake;
+  for (const k of ['Sens', 'Fov', 'Vol']) $('#v' + k).textContent = k === 'Vol' ? Math.round($('#s' + k).value * 100) + ' %' : k === 'Fov' ? $('#s' + k).value + '°' : (+$('#s' + k).value).toFixed(2);
+}
+function readSettings() {
+  const s = app.settings, oldQ = s.quality;
+  s.quality = $('#sQuality').value; s.sens = +$('#sSens').value; s.fov = +$('#sFov').value; s.vol = +$('#sVol').value;
+  s.invert = $('#sInvert').checked; s.fps = $('#sFps').checked; s.shake = $('#sShake').checked;
+  saveSettings(s); app.audio.setVolume(s.vol);
+  if (oldQ !== s.quality) { app.engine.setQuality(s.quality); $('#qNote').hidden = false; }
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
+  if (a === 'play') setPanel('brief');
+  else if (a === 'go') startMission();
+  else if (a === 'settings') { fillSettings(); setPanel('settings'); app.settingsFrom = app.state; }
+  else if (a === 'controls') setPanel('controls');
+  else if (a === 'back') setPanel('main');
+  else if (a === 'resume') resume();
+  else if (a === 'restart') { $('#pause').hidden = true; startMission(); }
+  else if (a === 'quit') { if (app.game) { app.game.dispose(); app.game = null; } showMenu(); }
+  else if (a === 'pset') { fillSettings(); $('#pause').hidden = true; $('#menu').hidden = false; setPanel('settings'); app.settingsFrom = 'paused'; }
+  else if (a === 'sback') { readSettings(); if (app.settingsFrom === 'paused') { $('#menu').hidden = true; $('#pause').hidden = false; } else setPanel('main'); }
+  else if (a === 'reload') location.reload();
+});
+document.addEventListener('input', (e) => { if (e.target.closest('#settingsForm')) { readSettings(); fillSettings(); } });
+for (const g of ['diff', 'loadout']) document.addEventListener('change', (e) => { if (e.target.name === g) { app.settings[g] = e.target.value; saveSettings(app.settings); } });
+for (const r of document.querySelectorAll('input[name=diff]')) r.checked = r.value === app.settings.diff;
+for (const r of document.querySelectorAll('input[name=loadout]')) r.checked = r.value === app.settings.loadout;
+addEventListener('keydown', (e) => { if (e.code === 'Escape' && app.state === 'paused' && isTouch) resume(); if ((e.code === 'KeyP') && app.state === 'playing') { if (document.pointerLockElement) document.exitPointerLock(); else pause(); } });
+$('#pauseBtn') && $('#pauseBtn').addEventListener('click', () => { if (app.state === 'playing') pause(); });
+
+// ---------- bucle ----------
+function loop(now) {
+  requestAnimationFrame(loop); if (app.freeze) return;
+  const e = app.engine; let dt = Math.min(0.05, (now - app.last) / 1000); app.last = now;
+  const L = app.level; L.windU.value += dt;
+  let fx = { hurt: 0, flash: 0, viewmodel: false };
+  if (app.state === 'playing' && app.game) {
+    app.game.update(dt);
+    const g = app.game; fx.hurt = Math.max(g.hurtFlash, (1 - g.p.hp / 100) * 0.8); fx.flash = g.flash; fx.viewmodel = !g.p.dead;
+    app.audio.tickAmbience(dt, g.phase >= 1 ? 0.8 : 0.3);
+    e.followSun(g.p.pos);
+  } else if (app.state === 'menu' || app.state === 'loading') {
+    // cámara lenta sobre el pueblo
+    const t = now / 1000 * 0.035; const c = e.camera; c.fov = 60; c.updateProjectionMatrix();
+    c.position.set(-6 + Math.cos(t) * 62, 16 + Math.sin(t * 0.7) * 3, -8 + Math.sin(t) * 50); c.lookAt(12, 3, -16);
+    e.followSun(new THREE.Vector3(14, 0, -15));
+  } else if (app.game) { fx.viewmodel = app.state === 'paused' && !app.game.p.dead; const g = app.game; fx.hurt = (1 - g.p.hp / 100) * 0.8; }
+  if (app.state !== 'paused') app.fx.update(dt, e.camera, { x: 0.6, z: 0.25 });
+  e.render(dt, fx);
+  Input.endFrame();
+}
+boot().catch(err => { console.error(err); ltxt.textContent = 'Error al cargar: ' + err.message; });

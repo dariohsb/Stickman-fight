@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Frente 44</title>
+<meta name="claude:search" content="Frente 44: shooter en primera persona de la Segunda Guerra Mundial ambientado en un pueblo de Normandía en 1944, con gráficos 3D realistas, escuadra aliada e IA enemiga que busca cobertura.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="loading">
+  <div class="lbox">
+    <h1>FRENTE <span>44</span></h1>
+    <p class="sub">Normandía · Junio de 1944</p>
+    <div id="loadBar"><i></i></div>
+    <p id="loadText">Cargando…</p>
+  </div>
+</div>
+
+<div id="menu" hidden>
+  <div class="panel" data-p="main">
+    <h1>FRENTE <span>44</span></h1>
+    <p class="sub">Normandía · Junio de 1944</p>
+    <nav>
+      <button data-act="play" class="big">Jugar</button>
+      <button data-act="settings">Ajustes</button>
+      <button data-act="controls">Controles</button>
+    </nav>
+  </div>
+  <div class="panel wide" data-p="brief" hidden>
+    <h2>Operación Amanecer</h2>
+    <p class="brief">Al amanecer, tu escuadra debe tomar el pueblo de <b>Le Mesnil-Sauveur</b>. Despeja el puesto avanzado, avanza por la calle principal, inutiliza el cañón antiaéreo de la plaza, recupera los planos de defensa del puesto de mando, resiste el contraataque y llega al punto de extracción del este.</p>
+    <div class="cols">
+      <fieldset><legend>Clase</legend>
+        <label class="opt"><input type="radio" name="loadout" value="fusilero"><span><b>Fusilero</b><small>Fusil semiautomático de 8 balas y pistola. Preciso a media distancia.</small></span></label>
+        <label class="opt"><input type="radio" name="loadout" value="asalto"><span><b>Asalto</b><small>Subfusil de 30 balas y pistola. Letal en interiores y a corta distancia.</small></span></label>
+      </fieldset>
+      <fieldset><legend>Dificultad</legend>
+        <label class="opt"><input type="radio" name="diff" value="recluta"><span><b>Recluta</b><small>Enemigos lentos e imprecisos.</small></span></label>
+        <label class="opt"><input type="radio" name="diff" value="veterano"><span><b>Veterano</b><small>Equilibrada. Cúbrete y flanquea.</small></span></label>
+        <label class="opt"><input type="radio" name="diff" value="leyenda"><span><b>Leyenda</b><small>Pocos impactos bastan. Enemigos rápidos.</small></span></label>
+      </fieldset>
+    </div>
+    <nav class="row"><button data-act="back">Volver</button><button data-act="go" class="big">Comenzar misión</button></nav>
+  </div>
+  <div class="panel wide" data-p="settings" hidden>
+    <h2>Ajustes</h2>
+    <form id="settingsForm" onsubmit="return false">
+      <label class="set"><span>Calidad gráfica</span><select id="sQuality"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option><option value="ultra">Ultra</option></select></label>
+      <p id="qNote" class="note" hidden>La hierba y los árboles cambian al recargar. <button type="button" data-act="reload" class="mini">Recargar ahora</button></p>
+      <label class="set"><span>Sensibilidad <em id="vSens"></em></span><input id="sSens" type="range" min="0.2" max="3" step="0.05"></label>
+      <label class="set"><span>Campo de visión <em id="vFov"></em></span><input id="sFov" type="range" min="60" max="95" step="1"></label>
+      <label class="set"><span>Volumen <em id="vVol"></em></span><input id="sVol" type="range" min="0" max="1" step="0.05"></label>
+      <label class="chk"><input id="sInvert" type="checkbox"> Invertir eje vertical</label>
+      <label class="chk"><input id="sShake" type="checkbox"> Temblor de cámara</label>
+      <label class="chk"><input id="sFps" type="checkbox"> Mostrar FPS</label>
+    </form>
+    <nav class="row"><button data-act="sback" class="big">Guardar y volver</button></nav>
+  </div>
+  <div class="panel wide" data-p="controls" hidden>
+    <h2>Controles</h2>
+    <div class="keys">
+      <div><kbd>W A S D</kbd>Moverse</div><div><kbd>Ratón</kbd>Apuntar</div>
+      <div><kbd>Clic izq.</kbd>Disparar</div><div><kbd>Clic der.</kbd>Mirar por el arma</div>
+      <div><kbd>Mayús</kbd>Correr</div><div><kbd>C</kbd>Agacharse</div>
+      <div><kbd>Espacio</kbd>Saltar o saltar cobertura</div><div><kbd>Q</kbd> <kbd>E</kbd>Asomarse</div>
+      <div><kbd>R</kbd>Recargar</div><div><kbd>G</kbd>Lanzar granada</div>
+      <div><kbd>1</kbd> <kbd>2</kbd> <kbd>Rueda</kbd>Cambiar arma</div><div><kbd>F</kbd>Usar o recoger arma</div>
+      <div><kbd>Esc</kbd>Pausa</div>
+    </div>
+    <p class="note">Consejos: agáchate tras muros y sacos para que no te alcancen. La salud se recupera si dejas de recibir daño. Los disparos a la cabeza hacen mucho más daño. Recoge armas y munición de los caídos con F.</p>
+    <nav class="row"><button data-act="back" class="big">Volver</button></nav>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <div id="cmpWrap"><canvas id="compass" width="420" height="34"></canvas></div>
+  <div id="obj"><b id="objTitle"></b><span id="objText"></span></div>
+  <div id="radio"></div>
+  <div id="cross"><i></i><i></i><i></i><i></i></div>
+  <div id="hitm"><i></i><i></i><i></i><i></i></div>
+  <div id="dmg"></div>
+  <div id="gwarn"></div>
+  <div id="marker" hidden><span>◆</span><b></b></div>
+  <div id="prompt" hidden><kbd>F</kbd><span></span><i></i></div>
+  <div id="wpn"><div id="wName"></div><div class="am"><span id="ammo"></span><small>/ <span id="reserve"></span></small></div><div class="gr">Granadas <b id="grenN"></b></div></div>
+  <div id="hp"><i></i></div>
+  <div id="fps" hidden></div>
+</div>
+
+<div id="touch" hidden>
+  <div class="stick"><i></i></div>
+  <button id="pauseBtn" aria-label="Pausa">❚❚</button>
+  <div class="tb">
+    <button data-k="Fire" data-look="1" class="fire" aria-label="Disparar">Fuego</button>
+    <button data-k="Aim" data-toggle="1" aria-label="Apuntar">Mira</button>
+    <button data-k="Reload" aria-label="Recargar">R</button>
+    <button data-k="Grenade" aria-label="Granada">Gran.</button>
+    <button data-k="KeyC" aria-label="Agacharse">Agach.</button>
+    <button data-k="Space" aria-label="Saltar">Saltar</button>
+    <button data-k="Swap" aria-label="Cambiar arma">Arma</button>
+    <button data-k="Use" aria-label="Usar">Usar</button>
+  </div>
+</div>
+
+<div id="pause" hidden>
+  <div class="panel">
+    <h2>Pausa</h2>
+    <nav>
+      <button data-act="resume" class="big">Continuar</button>
+      <button data-act="restart">Reiniciar misión</button>
+      <button data-act="pset">Ajustes</button>
+      <button data-act="quit">Salir al menú</button>
+    </nav>
+  </div>
+</div>
+
+<div id="end" hidden>
+  <div class="panel wide">
+    <h2 id="endTitle"></h2>
+    <p id="endText" class="brief"></p>
+    <div id="endStats"></div>
+    <nav class="row"><button data-act="quit">Menú</button><button data-act="restart" class="big">Jugar de nuevo</button></nav>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
