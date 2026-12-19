@@ -919,7 +919,7 @@ function spawnSpecials(R) {
     spawnNPC('dog', route[0].x, route[0].y, { route });
   }
   // agentes de paisano entre los clientes
-  const na = ({ joyeria: R.chance(0.4) ? 1 : 0, banco: 1, casino: 2, reserva: 2 })[tg.id] || 0;
+  const na = ({ joyeria: R.chance(0.3) ? 1 : 0, banco: R.chance(0.7) ? 1 : 0, casino: 1, reserva: 1 })[tg.id] || 0;
   const civs = W.npcs.filter(n => n.type === 'civ' && !n.staff && !n.manager && !n.outside);
   for (let k = 0; k < Math.min(civs.length - 1, na + (na ? extra : 0)); k++) { const c = civs.splice(R.int(0, civs.length - 1), 1)[0]; c.undercover = true; }
   for (const n of W.npcs) if (n.type === 'guard') n.name = R.pick(GUARD_NAMES);

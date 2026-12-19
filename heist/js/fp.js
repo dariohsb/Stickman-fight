@@ -136,20 +136,30 @@ const FP = (() => {
   const SLOTS = 7; // 0-2 estilos interiores, 3 fachada, 4 seto, 5 techo, 6 marco de ventana
   function wallAtlas(L) {
     const w = 128, h = 256, c = mkCanvas(w * SLOTS, h), x = c.getContext('2d');
-    const noise = (x0, col, a, n = 400) => { for (let k = 0; k < n; k++) { x.fillStyle = col; x.globalAlpha = Math.random() * a; x.fillRect(x0 + Math.random() * w, Math.random() * h, 2, 2); } x.globalAlpha = 1; };
+    // grano fino (no manchas): muchos puntos de un píxel muy tenues
+    const noise = (x0, col, a, n = 400) => { x.fillStyle = col; for (let k = 0; k < n * 4; k++) { x.globalAlpha = Math.random() * a * 0.35; x.fillRect(x0 + Math.random() * w, Math.random() * h, 1, 1); } x.globalAlpha = 1; };
+    // oclusión ambiental falsa: las esquinas con el techo y el suelo quedan algo más oscuras
+    const ao = (x0, bot = 0) => {
+      let g = x.createLinearGradient(0, 0, 0, 34); g.addColorStop(0, 'rgba(0,0,0,0.32)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(x0, 0, w, 34);
+      g = x.createLinearGradient(0, h - bot - 40, 0, h - bot); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.22)'); x.fillStyle = g; x.fillRect(x0, h - bot - 40, w, 40);
+    };
     // 0: yeso claro con zócalo
     x.fillStyle = '#cfc6b6'; x.fillRect(0, 0, w, h); noise(0, '#8a8070', 0.25);
-    x.fillStyle = '#e6dfd2'; x.fillRect(0, 0, w, 10); x.fillStyle = '#5a4a3a'; x.fillRect(0, h - 22, w, 22); x.fillStyle = '#76614b'; x.fillRect(0, h - 24, w, 3);
+    { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,250,240,0.10)'); g.addColorStop(1, 'rgba(60,50,40,0.10)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+    ao(0, 24);
+    x.fillStyle = '#e6dfd2'; x.fillRect(0, 0, w, 10); x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(0, 10, w, 2);
+    x.fillStyle = '#5a4a3a'; x.fillRect(0, h - 22, w, 22); x.fillStyle = '#76614b'; x.fillRect(0, h - 24, w, 3); x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(0, h - 21, w, 1);
     // 1: madera noble (paneles) con friso
     x.fillStyle = '#8a6a4e'; x.fillRect(w, 0, w, h);
     x.fillStyle = '#b39a7c'; x.fillRect(w, 0, w, 120); noise(w, '#6a5644', 0.2);
     for (let k = 0; k < 2; k++) { x.strokeStyle = 'rgba(40,25,15,0.55)'; x.lineWidth = 3; x.strokeRect(w + 10 + k * 60, 136, 48, 100); x.strokeStyle = 'rgba(255,230,200,0.18)'; x.lineWidth = 1; x.strokeRect(w + 13 + k * 60, 139, 42, 94); }
-    x.fillStyle = '#5a4030'; x.fillRect(w, 118, w, 8); x.fillStyle = '#3c2a1e'; x.fillRect(w, h - 14, w, 14);
+    ao(w, 14);
+    x.fillStyle = '#5a4030'; x.fillRect(w, 118, w, 8); x.fillStyle = 'rgba(255,230,200,0.2)'; x.fillRect(w, 118, w, 1); x.fillStyle = '#3c2a1e'; x.fillRect(w, h - 14, w, 14);
     // 2: panel técnico gris azulado
     x.fillStyle = '#6f7c8f'; x.fillRect(w * 2, 0, w, h); noise(w * 2, '#3a4250', 0.25);
     x.strokeStyle = 'rgba(20,26,36,0.6)'; x.lineWidth = 2; for (let k = 0; k < 4; k++) x.strokeRect(w * 2 + 2, 2 + k * 64, w - 4, 60);
     x.fillStyle = 'rgba(255,255,255,0.35)'; for (let k = 0; k < 4; k++) for (const [a, b] of [[8, 8], [w - 8, 8], [8, 56], [w - 8, 56]]) { x.beginPath(); x.arc(w * 2 + a, k * 64 + b, 2, 0, TAU); x.fill(); }
-    x.fillStyle = '#2b323d'; x.fillRect(w * 2, h - 12, w, 12);
+    ao(w * 2, 12); x.fillStyle = '#2b323d'; x.fillRect(w * 2, h - 12, w, 12);
     // 3: fachada de ladrillo
     x.fillStyle = '#7a4636'; x.fillRect(w * 3, 0, w, h);
     for (let r = 0; r < h / 12; r++) for (let k = -1; k < 4; k++) { const bx = w * 3 + k * 40 + (r % 2) * 20; x.fillStyle = `hsl(${12 + Math.random() * 8},${38 + Math.random() * 12}%,${30 + Math.random() * 10}%)`; x.fillRect(Math.max(w * 3, bx + 1), r * 12 + 1, Math.min(38, w * 4 - bx - 1), 10); }
@@ -584,65 +594,190 @@ const FP = (() => {
   }
 
   // ---------- personajes ----------
-  const HG = {}; // geometrías compartidas por todos los personajes
+  // Cada personaje es un esqueleto articulado (cadera, columna, cabeza, muslos, rodillas,
+  // hombros, codos) cuyas piezas rígidas son una sola malla con colores por vértice:
+  // pocas llamadas de dibujo y un único material por persona para la luz del lugar.
+  const HG = {};
   function humanGeos() {
-    if (HG.leg) return HG;
-    const RX = Math.PI / 2;
-    HG.leg = new THREE_.CapsuleGeometry(3.5, 20, 3, 8); HG.leg.translate(0, -13.5, 0);
-    HG.shoe = new THREE_.BoxGeometry(8.5, 3.6, 5.6); HG.shoe.translate(1.6, -26.6, 0);
-    HG.torso = new THREE_.BoxGeometry(10.5, 21, 17.5); HG.torso.translate(0, 40.5, 0);
-    HG.chest = new THREE_.CapsuleGeometry(5.6, 9.5, 3, 10); HG.chest.rotateX(RX); HG.chest.translate(0, 49, 0);
-    HG.hips = new THREE_.BoxGeometry(10, 6, 15.5); HG.hips.translate(0, 29, 0);
-    HG.belt = new THREE_.BoxGeometry(10.9, 2.2, 17.9); HG.belt.translate(0, 31.2, 0);
-    HG.neck = new THREE_.CylinderGeometry(2.7, 3, 5, 8); HG.neck.translate(0, 55, 0);
-    HG.head = new THREE_.SphereGeometry(6.6, 14, 10); HG.head.scale(1, 1.1, 0.95); HG.head.translate(0, 61.5, 0);
-    HG.nose = new THREE_.BoxGeometry(1.8, 2.2, 1.6); HG.nose.translate(6.6, 60.5, 0);
-    HG.eye = new THREE_.BoxGeometry(0.8, 1.4, 1.5);
-    HG.ear = new THREE_.SphereGeometry(1.4, 6, 5); HG.ear.scale(0.6, 1, 1);
-    HG.arm = new THREE_.CapsuleGeometry(2.8, 17, 3, 8); HG.arm.translate(0, -11.5, 0);
-    HG.hand = new THREE_.SphereGeometry(2.9, 8, 6); HG.hand.translate(0, -24, 0);
-    HG.tie = new THREE_.BoxGeometry(1, 13, 2.6); HG.tie.translate(5.5, 43, 0);
-    HG.collar = new THREE_.BoxGeometry(6, 2, 12); HG.collar.translate(2.6, 52.4, 0);
-    HG.badge = new THREE_.BoxGeometry(1, 3, 2.4); HG.badge.translate(5.4, 46.5, -4.4);
-    HG.cap = new THREE_.CylinderGeometry(7.7, 7, 5.2, 14); HG.cap.translate(0, 67, 0);
-    HG.brim = new THREE_.CylinderGeometry(7.4, 7.4, 0.9, 14, 1, false, 0, Math.PI); HG.brim.translate(0, 64.6, 0); HG.brim.rotateY(Math.PI); HG.brim.translate(2.2, 0, 0);
-    HG.helmet = new THREE_.SphereGeometry(8.2, 14, 8, 0, TAU, 0, Math.PI / 2); HG.helmet.translate(0, 61.5, 0);
-    HG.visor = new THREE_.BoxGeometry(2, 4.6, 11.6); HG.visor.translate(6.9, 62, 0);
-    HG.hair = new THREE_.SphereGeometry(7.1, 14, 8, 0, TAU, 0, Math.PI / 2.1); HG.hair.translate(-0.7, 61.8, 0);
-    HG.vest = new THREE_.BoxGeometry(12, 17, 19); HG.vest.translate(0, 42, 0);
-    HG.gun = new THREE_.BoxGeometry(16, 3.6, 2.8); HG.gun.translate(15, 41, 3);
-    HG.gunMag = new THREE_.BoxGeometry(2.6, 6, 2.2); HG.gunMag.translate(11, 37.5, 3);
+    if (HG.shadow) return HG;
     HG.shadow = new THREE_.PlaneGeometry(1, 1); HG.shadow.rotateX(-Math.PI / 2);
+    HG.cache = new Map();
     return HG;
   }
   function shadowTex() { const c = mkCanvas(64, 64), x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,0.6)'); g.addColorStop(0.55, 'rgba(0,0,0,0.32)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return canvasTex(c); }
-  function makeHuman(pal, big) {
+  // une varias geometrías (ya colocadas) en una sola con color por vértice
+  function mergeParts(parts) {
+    const pos = [], nor = [], col = [], c = new THREE_.Color();
+    for (const p of parts) {
+      const g0 = p.g; // normales suaves de la geometría indexada original
+      if (p.s) g0.scale(p.s[0], p.s[1], p.s[2]);
+      if (p.r) { if (p.r[0]) g0.rotateX(p.r[0]); if (p.r[1]) g0.rotateY(p.r[1]); if (p.r[2]) g0.rotateZ(p.r[2]); }
+      if (p.t) g0.translate(p.t[0], p.t[1], p.t[2]);
+      const g = g0.index ? g0.toNonIndexed() : g0;
+      if (g !== g0) g0.dispose();
+      c.set(p.c);
+      const pa = g.attributes.position.array, na = g.attributes.normal.array;
+      for (let i = 0; i < pa.length; i++) { pos.push(pa[i]); nor.push(na[i]); }
+      for (let i = 0; i < pa.length / 3; i++) col.push(c.r, c.g, c.b);
+      g.dispose();
+    }
+    const out = new THREE_.BufferGeometry();
+    out.setAttribute('position', new THREE_.Float32BufferAttribute(pos, 3));
+    out.setAttribute('normal', new THREE_.Float32BufferAttribute(nor, 3));
+    out.setAttribute('color', new THREE_.Float32BufferAttribute(col, 3));
+    out.computeBoundingSphere();
+    return out;
+  }
+  function strHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  const RX = Math.PI / 2;
+  const Box = (w, h, d) => new THREE_.BoxGeometry(w, h, d);
+  const Sph = (r, a = 12, b = 9) => new THREE_.SphereGeometry(r, a, b);
+  const Cap = (r, l, a = 4, b = 10) => new THREE_.CapsuleGeometry(r, l, a, b);
+  const Cyl = (t, b, h, s = 12) => new THREE_.CylinderGeometry(t, b, h, s);
+  function humanParts(pal) {
     const G = humanGeos();
-    const lam = (c) => new THREE_.MeshLambertMaterial({ color: c || '#555' });
-    const mats = { body: lam(pal.body), pants: lam(pal.pants), skin: lam(pal.skin), hair: lam(pal.hair || '#2b2b2b'), hat: lam(pal.hat || pal.helmet || '#222'), dark: lam('#15161a'), tie: lam(pal.tie || pal.body), gold: lam(pal.badge || '#d8b24a') };
+    const key = JSON.stringify(pal);
+    let P = G.cache.get(key); if (P) return P;
+    const h = strHash(key);
+    const civ = !pal.hat && !pal.helmet && !pal.tie && pal !== PAL.player;
+    const short = civ && (h & 1);                  // manga corta
+    const longHair = civ && !pal.big && ((h >> 1) % 3 === 0);
+    const bald = civ && !longHair && ((h >> 3) % 5 === 0);
+    const jacket = !!pal.tie;                       // americana sobre camisa
+    const armor = !!pal.helmet;
+    const skin = pal.skin, hair = pal.hair || '#2b2b2b', dark = '#15161a', cloth = pal.body, pants = pal.pants;
+    const shirt = jacket ? '#f2f2f2' : cloth;
+    const shoe = civ && (h >> 5) % 3 === 0 ? '#e9e9e9' : '#121316';
+    const lip = new THREE_.Color(skin).multiplyScalar(0.62).getHex();
+    // pelvis (cuelga del cuerpo, coordenadas absolutas)
+    const pelvis = [
+      { g: Cyl(7.8, 7.4, 8, 12), s: [0.66, 1, 1], t: [0, 29, 0], c: pants },
+      { g: Box(10.8, 2.2, 16.4), t: [0, 32.6, 0], c: '#1b1c20' },
+      { g: Box(0.8, 2.2, 3), t: [5.5, 32.6, 0], c: '#b9a46a' }
+    ];
+    // torso (cuelga de la columna en y=31)
+    const torso = [
+      { g: Cyl(8.3, 7.5, 13, 14), s: [0.64, 1, 1], t: [0, 6.5, 0], c: cloth },
+      { g: Cap(5.9, 9.8, 4, 12), r: [RX, 0, 0], s: [1.02, 1, 1], t: [0, 15.5, 0], c: cloth },
+      { g: Sph(3.7, 10, 8), s: [1, 0.85, 1], t: [0, 19.8, -9.2], c: cloth },
+      { g: Sph(3.7, 10, 8), s: [1, 0.85, 1], t: [0, 19.8, 9.2], c: cloth },
+      { g: Cyl(2.6, 3, 5.5, 10), t: [0.3, 23.6, 0], c: skin }
+    ];
+    if (jacket) {
+      torso.push({ g: Box(1, 15, 4.4), t: [5.25, 12.5, 0], c: shirt });
+      torso.push({ g: Box(1.1, 12, 1.9), t: [5.85, 12.2, 0], c: pal.tie });
+      torso.push({ g: Box(1.4, 2.2, 2.4), t: [5.9, 19.2, 0], c: pal.tie });
+      for (const s of [-1, 1]) torso.push({ g: Box(1.2, 11, 2.2), r: [s * 0.32, 0, 0], t: [5.6, 15, s * 3.1], c: cloth });
+    } else if (pal.hatBrim) {
+      torso.push({ g: Box(5.8, 2, 12.5), t: [2.4, 21.6, 0], c: cloth });
+      torso.push({ g: Box(1, 3.2, 2.6), t: [5.6, 15.5, -4.4], c: pal.badge || '#d8b24a' });
+      for (const s of [-1, 1]) torso.push({ g: Box(1, 4, 4), t: [5.5, 10, s * 4.4], c: new THREE_.Color(cloth).multiplyScalar(0.8).getHex() });
+      torso.push({ g: Box(1, 1.6, 2.2), t: [5.6, 17.8, 4.4], c: '#22252b' });
+    } else if (!armor) {
+      torso.push({ g: Box(3.6, 1.5, 9.5), t: [3.3, 21.4, 0], c: new THREE_.Color(cloth).multiplyScalar(0.82).getHex() });
+    }
+    if (armor) {
+      torso.push({ g: Box(12.6, 15, 18.6), t: [0, 11.5, 0], c: '#202227' });
+      for (const z of [-5, 0, 5]) torso.push({ g: Box(2.4, 5, 3.6), t: [6.8, 7, z], c: '#2c2f35' });
+      torso.push({ g: Box(1, 3, 9), t: [6.4, 15.5, 0], c: pal.body });
+    }
+    // cabeza (pivote en el cuello, y=24 sobre la columna)
+    const head = [
+      { g: Sph(6.5, 16, 12), s: [1, 1.1, 0.94], t: [0, 6.6, 0], c: skin },
+      { g: Sph(4.9, 12, 9), s: [1, 0.8, 0.88], t: [0.5, 3.0, 0], c: skin },
+      { g: Sph(2.2, 10, 8), s: [0.9, 0.8, 1.2], t: [4.3, 0.9, 0], c: skin },
+      { g: Box(1.9, 2.4, 1.5), r: [0, 0, 0.3], t: [6.3, 5.7, 0], c: skin },
+      { g: Box(0.4, 0.45, 2.2), t: [5.75, 3.0, 0], c: lip }
+    ];
+    for (const s of [-1, 1]) {
+      head.push({ g: Sph(1.5, 7, 6), s: [0.55, 1, 1], t: [-0.4, 6, s * 6.1], c: skin });
+      head.push({ g: Sph(1.05, 8, 6), s: [0.45, 0.72, 1], t: [5.75, 7.2, s * 2.35], c: '#ece8df' });
+      head.push({ g: Sph(0.6, 8, 6), s: [0.5, 1, 1], t: [6.05, 7.2, s * 2.3], c: '#20170f' });
+      head.push({ g: Box(0.8, 0.55, 2.4), r: [s * 0.12, 0, 0], t: [6.05, 8.75, s * 2.45], c: bald ? lip : hair });
+    }
+    if (armor) {
+      head.push({ g: new THREE_.SphereGeometry(8.2, 16, 9, 0, TAU, 0, Math.PI / 2), t: [0, 6.5, 0], c: pal.helmet });
+      head.push({ g: Box(16, 1.6, 16.6), s: [1, 1, 1], t: [0, 6.6, 0], c: pal.helmet });
+      if (pal.visor) head.push({ g: Box(2, 4.6, 11.6), t: [6.9, 7.2, 0], c: '#0b0c10' });
+      head.push({ g: Box(1.4, 1.2, 12), t: [5.4, 1.2, 0], c: '#2a2d33' });
+    } else if (pal.hat) {
+      head.push({ g: Cyl(7.7, 7, 5.2, 16), t: [0, 12, 0], c: pal.hat });
+      head.push({ g: Cyl(7.75, 7.75, 1.4, 16), t: [0, 9.8, 0], c: '#0e0f12' });
+      if (pal.hatBrim) { head.push({ g: new THREE_.CylinderGeometry(7.4, 7.4, 0.9, 16, 1, false, 0, Math.PI), r: [0, Math.PI, 0], t: [2.2, 9.6, 0], c: '#0e0f12' }); head.push({ g: Box(0.8, 2.2, 2.2), t: [7.6, 12.6, 0], c: pal.badge || '#d8b24a' }); }
+      head.push({ g: Box(4, 3, 13.2), t: [-3.5, 8.2, 0], c: hair });
+    } else if (!bald) {
+      head.push({ g: new THREE_.SphereGeometry(7.05, 16, 9, 0, TAU, 0, Math.PI / 2.05), s: [1.02, 1.05, 1], t: [-0.6, 7.1, 0], c: hair });
+      head.push({ g: Box(5, 6, 12.6), t: [-3.6, 6, 0], c: hair });
+      if (longHair) head.push({ g: Cap(4.6, 7, 3, 10), s: [0.8, 1, 1.35], t: [-4.2, 2.6, 0], c: hair });
+      else head.push({ g: Box(3, 3, 13), t: [3.5, 12, 0], s: [1, 0.6, 0.92], c: hair });
+    } else {
+      head.push({ g: Box(4.5, 3, 13.3), t: [-3.2, 5.2, 0], c: hair });
+    }
+    // piernas: muslo (pivote cadera) y espinilla + zapato (pivote rodilla)
+    const thigh = [{ g: Cap(3.75, 8.5, 4, 10), t: [0, -6.6, 0], c: pants }];
+    const shin = [
+      { g: Cap(3.2, 8.4, 4, 10), t: [0, -6.4, 0], c: pants },
+      { g: Box(8.4, 3.4, 5.4), t: [1.9, -12.8, 0], c: shoe },
+      { g: Sph(2.8, 8, 6), s: [1, 0.6, 0.95], t: [5.6, -13.4, 0], c: shoe }
+    ];
+    if (armor) thigh.push({ g: Box(3.2, 5, 4.6), t: [0, -6, 0], s: [1, 1, 1], c: '#25272c' }), shin.push({ g: Box(2.4, 6, 5), t: [2.8, -1.5, 0], c: '#25272c' });
+    // brazos: brazo (pivote hombro) y antebrazo + mano (pivote codo)
+    const upper = [{ g: Cap(2.95, 7.6, 4, 10), t: [0, -5.6, 0], c: cloth }];
+    const fore = [
+      { g: Cap(2.55, 7.2, 4, 10), t: [0, -5.3, 0], c: short ? skin : cloth },
+      { g: Sph(2.85, 10, 8), s: [0.8, 1.2, 0.7], t: [0.4, -12.6, 0], c: skin },
+      { g: Box(1.6, 3.4, 1.6), r: [0, 0, 0.6], t: [1.9, -11.6, 0], c: skin }
+    ];
+    if (short) upper.push({ g: Cap(2.6, 2, 3, 10), t: [0, -11, 0], c: skin });
+    else if (jacket) fore.push({ g: Cyl(2.75, 2.75, 1.6, 10), t: [0, -10.2, 0], c: shirt });
+    if (pal.armorSleeve || armor) upper.push({ g: Box(6, 6, 6.6), t: [0, -1.5, 0], c: '#25272c' });
+    P = {
+      pelvis: mergeParts(pelvis), torso: mergeParts(torso), head: mergeParts(head),
+      thigh: mergeParts(thigh), shin: mergeParts(shin), upper: mergeParts(upper), fore: mergeParts(fore)
+    };
+    G.cache.set(key, P);
+    return P;
+  }
+  function gunGeo(rifle) {
+    const G = humanGeos(), k = rifle ? 'rifle' : 'pistol';
+    if (G[k]) return G[k];
+    const d = '#16171b', m = '#2a2c31';
+    G[k] = rifle ? mergeParts([
+      { g: Box(22, 3.4, 2.6), t: [6, 1.4, 0], c: d }, { g: Box(9, 2, 2), t: [21, 1.6, 0], c: m },
+      { g: Box(2.4, 6.5, 2.2), t: [3.5, -2.6, 0], c: d }, { g: Box(2.4, 4.6, 2), r: [0, 0, 0.3], t: [-1, -1.8, 0], c: d },
+      { g: Box(9, 3.6, 2.4), r: [0, 0, -0.1], t: [-7, 0.2, 0], c: m }, { g: Box(5, 1.8, 1.8), t: [8, 4, 0], c: '#0b0c0f' }
+    ]) : mergeParts([
+      { g: Box(10, 2.9, 2.2), t: [3.8, 1.5, 0], c: d }, { g: Box(2.6, 5.4, 2), r: [0, 0, 0.22], t: [0.2, -1.6, 0], c: m },
+      { g: Box(1.2, 1.2, 2.3), t: [8.4, 0.7, 0], c: '#0b0c0f' }
+    ]);
+    return G[k];
+  }
+  function makeHuman(pal, big, rifle) {
+    const P = humanParts(pal);
+    const mat = new THREE_.MeshLambertMaterial({ vertexColors: true });
     const g = new THREE_.Group(), body = new THREE_.Group(); g.add(body);
     const S = big ? 1.12 : 1;
-    const M = (geo, m, parent = body) => { const me = new THREE_.Mesh(geo, m); parent.add(me); return me; };
-    const piv = (x, y, z) => { const p = new THREE_.Group(); p.position.set(x, y, z); body.add(p); return p; };
-    const legL = piv(0, 28, -4.4), legR = piv(0, 28, 4.4);
-    for (const l of [legL, legR]) { M(G.leg, mats.pants, l); M(G.shoe, mats.dark, l); }
-    M(G.hips, mats.pants); M(G.torso, mats.body); M(G.chest, mats.body); M(G.belt, mats.dark); M(G.neck, mats.skin);
-    if (pal.helmet) M(G.vest, mats.dark);
-    if (pal.tie) M(G.tie, mats.tie);
-    if (pal.hatBrim || pal.tie) M(G.collar, pal.tie ? lam('#f2f2f2') : mats.body);
-    if (pal.hatBrim) M(G.badge, mats.gold);
-    const armL = piv(0, 51, -12.3), armR = piv(0, 51, 12.3);
-    for (const a of [armL, armR]) { M(G.arm, mats.body, a); M(G.hand, mats.skin, a); }
-    M(G.head, mats.skin); M(G.nose, mats.skin);
-    for (const s of [-1, 1]) { const e = M(G.eye, mats.dark); e.position.set(6, 62.6, s * 2.5); const ea = M(G.ear, mats.skin); ea.position.set(-0.5, 61, s * 6.2); }
-    if (pal.helmet) { M(G.helmet, mats.hat); if (pal.visor) M(G.visor, mats.dark); }
-    else if (pal.hat) { M(G.cap, mats.hat); if (pal.hatBrim) M(G.brim, mats.dark); }
-    else M(G.hair, mats.hair);
-    const gun = new THREE_.Group(); M(G.gun, mats.dark, gun); M(G.gunMag, mats.dark, gun); gun.visible = false; body.add(gun);
-    const pager = new THREE_.Mesh(new THREE_.BoxGeometry(2, 3, 4), new THREE_.MeshBasicMaterial({ color: 0xf2c14e })); pager.position.set(6, 30, -8); pager.visible = false; body.add(pager);
-    const sh = new THREE_.Mesh(G.shadow, new THREE_.MeshBasicMaterial({ map: lvl.shadowTex, transparent: true, depthWrite: false })); sh.position.y = 0.7; sh.scale.set(30, 1, 30); sh.renderOrder = 1; g.add(sh);
+    const M = (geo, parent) => { const me = new THREE_.Mesh(geo, mat); parent.add(me); return me; };
+    const piv = (parent, x, y, z) => { const p = new THREE_.Group(); p.position.set(x, y, z); parent.add(p); return p; };
+    M(P.pelvis, body);
+    const spine = piv(body, 0, 31, 0); M(P.torso, spine);
+    const head = piv(spine, 0, 24, 0); M(P.head, head);
+    const hipL = piv(body, 0, 28, -4.4), hipR = piv(body, 0, 28, 4.4);
+    const kneeL = piv(hipL, 0, -13.5, 0), kneeR = piv(hipR, 0, -13.5, 0);
+    for (const [a, b] of [[hipL, kneeL], [hipR, kneeR]]) { M(P.thigh, a); M(P.shin, b); }
+    const shL = piv(spine, 0, 20, -12.3), shR = piv(spine, 0, 20, 12.3);
+    const elL = piv(shL, 0, -11.5, 0), elR = piv(shR, 0, -11.5, 0);
+    for (const [a, b] of [[shL, elL], [shR, elR]]) { M(P.upper, a); M(P.fore, b); }
+    // arma en la mano derecha: espacio del arma con el cañón hacia +x
+    const gun = new THREE_.Group(); gun.position.set(0.6, -12.6, 0); gun.rotation.z = -Math.PI / 2; elR.add(gun);
+    const gm = new THREE_.Mesh(gunGeo(rifle), new THREE_.MeshLambertMaterial({ vertexColors: true })); gun.add(gm); gun.visible = false;
+    gun.userData.mat = gm.material; gun.userData.tip = rifle ? 26 : 10;
+    const pager = new THREE_.Mesh(new THREE_.BoxGeometry(2, 3, 4), new THREE_.MeshBasicMaterial({ color: 0xf2c14e })); pager.position.set(5.6, 29, -7.4); pager.visible = false; body.add(pager);
+    const sh = new THREE_.Mesh(humanGeos().shadow, new THREE_.MeshBasicMaterial({ map: lvl.shadowTex, transparent: true, depthWrite: false })); sh.position.y = 0.7; sh.scale.set(30, 1, 30); sh.renderOrder = 1; g.add(sh);
     g.scale.setScalar(S);
-    return { g, body, legL, legR, armL, armR, gun, pager, mats, shadow: sh, base: Object.fromEntries(Object.entries(mats).map(([k, m]) => [k, m.color.clone()])) };
+    const J = {};
+    for (const [k, p] of Object.entries({ spine, head, hipL, hipR, kneeL, kneeR, shL, shR, elL, elR })) J[k] = p;
+    return { g, body, spine, head, J, gun, pager, mat, shadow: sh, rifle, fall: 0, yaw: null, ph: 0, spd: 0, seed: Math.random() * 10 };
   }
   function flashCone() {
     const h = 250, geo = new THREE_.ConeGeometry(78, h, 18, 1, true);
@@ -674,6 +809,94 @@ const FP = (() => {
     const dummy = new THREE_.Group(); dummy.visible = false; body.add(dummy); g.scale.setScalar(1.15);
     return { g, body, head, legs, tail, legL: legs[0], legR: legs[1], armL: legs[2], armR: legs[3], gun: dummy, pager: dummy, mats, shadow: sh, dog: true, base: Object.fromEntries(Object.entries(mats).map(([k, m]) => [k, m.color.clone()])) };
   }
+  // ---- animación por poses: cada articulación persigue su objetivo con suavizado ----
+  const JT = {}; // objetivos reutilizados: [x, y, z] por articulación
+  for (const k of ['spine', 'head', 'hipL', 'hipR', 'kneeL', 'kneeR', 'shL', 'shR', 'elL', 'elR']) JT[k] = [0, 0, 0];
+  const setT = (k, x, y, z) => { const a = JT[k]; a[0] = x; a[1] = y; a[2] = z; };
+  function humanPose(n, o, t, dt, armed) {
+    // velocidad visual medida por el desplazamiento real (suavizada)
+    const mv = o.lx == null ? 0 : Math.hypot(n.x - o.lx, n.y - o.ly) / Math.max(dt, 1e-3);
+    o.lx = n.x; o.ly = n.y;
+    o.spd += (Math.min(mv, 260) - o.spd) * (1 - Math.exp(-dt * 8));
+    const moving = n.moving && o.spd > 8;
+    const run = Math.max(0, Math.min(1, (o.spd - 105) / 70));
+    const amp = moving ? Math.min(1, o.spd / 70) : 0;
+    const ph = n.walk * 0.7;
+    const s = Math.sin(ph), c = Math.cos(ph);
+    const A = (0.42 + run * 0.32) * amp;
+    const breath = Math.sin(t * 1.7 + o.seed) * 0.025;
+    // caminar
+    setT('hipL', 0, 0, s * A); setT('hipR', 0, 0, -s * A);
+    setT('kneeL', 0, 0, -(0.08 + (0.75 + run * 0.6) * Math.max(0, c) * amp));
+    setT('kneeR', 0, 0, -(0.08 + (0.75 + run * 0.6) * Math.max(0, -c) * amp));
+    const aA = (0.36 + run * 0.5) * amp;
+    setT('shL', 0.06, 0, -s * aA + breath); setT('shR', -0.06, 0, s * aA + breath);
+    setT('elL', 0, 0, 0.22 + Math.max(0, -s) * aA * 0.9 + run * 0.9);
+    setT('elR', 0, 0, 0.22 + Math.max(0, s) * aA * 0.9 + run * 0.9);
+    setT('spine', 0, s * 0.07 * amp, -0.03 - run * 0.2 + breath * 0.6);
+    // la cabeza mira hacia lo que le inquieta
+    let hy = 0, hz = 0;
+    const st = n.lastSeen && (n.state === 'combat' || n.state === 'alert') ? n.lastSeen : (n.stim && (n.state === 'investigate' || n.susp > 0.2) ? n.stim : null);
+    if (st) { const rel = angDiff(n.ang, Math.atan2(st.y - n.y, st.x - n.x)); hy = -Math.max(-0.9, Math.min(0.9, rel)); }
+    else if (!moving && n.type !== 'civ') hy = Math.sin(t * 0.37 + o.seed) * 0.35;
+    else if (!moving) { hy = Math.sin(t * 0.29 + o.seed) * 0.25; hz = -0.08; }
+    setT('head', 0, hy, hz + run * 0.15);
+    o.bob = moving ? (Math.abs(c) - 1) * (1.1 + run * 1.4) * amp : 0;
+    // armas: en alerta apunta con las dos manos; en patrulla, arma baja
+    if (armed) {
+      const aim = n.state === 'combat' || n.state === 'alert' || n.flashT > 0;
+      if (aim) {
+        setT('shR', 0, 0.3, 1.5); setT('elR', 0, 0, 0.12);
+        setT('shL', 0, -0.62, 1.38); setT('elL', 0, 0, 0.42);
+        setT('spine', 0, 0.12 + s * 0.03 * amp, -0.06 - run * 0.12);
+        setT('head', 0, 0.05, 0.02);
+      } else {
+        setT('shR', -0.05, 0.25, 0.55); setT('elR', 0, 0, 0.85);
+        setT('shL', 0.05, -0.4, 0.45 - s * aA * 0.3); setT('elL', 0, 0, 1.0);
+      }
+    }
+    if (o.shieldArm) { setT('shL', 0, 0, 1.15); setT('elL', 0, 0, 0.75); }
+    if (o.briefcase && n.briefcase) { setT('shL', 0.1, 0, -s * aA * 0.3); setT('elL', 0, 0, 0.05); }
+    // estados especiales
+    let by = o.bob;
+    if (n.tied) {
+      by = -20.5;
+      setT('hipL', 0.08, 0, 1.5); setT('hipR', -0.08, 0, 1.5); setT('kneeL', 0, 0, -0.25); setT('kneeR', 0, 0, -0.25);
+      setT('shL', -0.25, 0, -0.55); setT('shR', 0.25, 0, -0.55); setT('elL', 0, 0, 0.9); setT('elR', 0, 0, 0.9);
+      setT('spine', 0, 0, 0.08 + breath); setT('head', 0, Math.sin(t * 0.5 + o.seed) * 0.5, -0.25);
+    } else if (n.state === 'cower') {
+      by = -11.5;
+      setT('hipL', 0, 0, 0.3); setT('hipR', 0, 0, 0.3); setT('kneeL', 0, 0, -1.8); setT('kneeR', 0, 0, -1.8);
+      setT('spine', 0, 0, -0.45 + Math.sin(t * 9) * 0.015); setT('head', 0, 0, -0.45);
+      setT('shL', 0.35, 0, 2.55); setT('shR', -0.35, 0, 2.55); setT('elL', 0, 0, 1.75); setT('elR', 0, 0, 1.75);
+    } else if (n.type === 'civ' && n.state === 'panic') {
+      setT('shL', -0.35, 0, 2.9); setT('shR', 0.35, 0, 2.9); setT('elL', 0, 0, 0.45); setT('elR', 0, 0, 0.45);
+      setT('spine', 0, 0, 0.06);
+    } else if (n.type === 'civ' && n.state === 'flee' && !W.alarm && n.callT > 0) {
+      setT('shR', 0, 0.35, 1.0); setT('elR', 0, 0, 2.4); setT('head', 0, 0, 0.12);
+    }
+    if (n.stunT > 0 && !n.down && !n.dead) {
+      setT('shL', 0.2, 0, 2.2); setT('shR', -0.2, 0, 2.2); setT('elL', 0, 0, 2.0); setT('elR', 0, 0, 2.0);
+      JT.spine[0] = Math.sin(t * 5) * 0.18; JT.spine[2] = -0.25; JT.head[2] = -0.3;
+      setT('kneeL', 0, 0, -0.35); setT('kneeR', 0, 0, -0.35); by = -1.5;
+    }
+    if (n.hitT > 0) JT.spine[2] += 0.32;
+    // caer: el cuerpo gira sobre los pies hasta quedar tumbado de espaldas
+    const downed = n.dead || n.down;
+    if (downed) {
+      o.fall = Math.min(1, o.fall + dt * 2.4);
+      setT('hipL', 0.15, 0, 0.12); setT('hipR', -0.12, 0, -0.05); setT('kneeL', 0, 0, -0.35); setT('kneeR', 0, 0, -0.1);
+      setT('shL', 0.75, 0, 0.35); setT('shR', -0.55, 0, 0.1); setT('elL', 0, 0, 0.4); setT('elR', 0, 0, 0.7);
+      setT('spine', 0, 0, 0.05); setT('head', 0.35, 0.3, 0.12);
+    } else o.fall = Math.max(0, o.fall - dt * 3);
+    const f = o.fall, fe = f * f * (3 - 2 * f);
+    const b = o.body;
+    b.rotation.set(0, 0, fe * Math.PI / 2);
+    b.position.set(fe * 24, fe * 5.5 + (1 - fe) * by, 0);
+    // persecución suavizada de los objetivos
+    const k = 1 - Math.exp(-dt * (downed ? 9 : 13));
+    for (const key in JT) { const r = o.J[key].rotation, a = JT[key]; r.x += (a[0] - r.x) * k; r.y += (a[1] - r.y) * k; r.z += (a[2] - r.z) * k; }
+  }
   function npcObj(n) {
     let o = lvl.npc.get(n); if (o) return o;
     if (n.type === 'dog') {
@@ -683,18 +906,18 @@ const FP = (() => {
       o.flash = new THREE_.Group(); o.mf = new THREE_.Group();
       scene.add(o.g); lvl.npc.set(n, o); return o;
     }
-    o = makeHuman(n.pal || PAL.guard, n.type === 'heavy');
+    o = makeHuman(n.pal || PAL.guard, n.type === 'heavy', n.type === 'swat' || n.type === 'heavy');
     if (n.type === 'shield') {
       const sg = new THREE_.Group(); sg.position.set(14, 0, -2); o.body.add(sg);
       const pl = new THREE_.Mesh(new THREE_.BoxGeometry(2.2, 46, 24), new THREE_.MeshLambertMaterial({ color: 0x1a2438 })); pl.position.y = 33; sg.add(pl);
       const vp = new THREE_.Mesh(new THREE_.BoxGeometry(2.4, 8, 14), new THREE_.MeshLambertMaterial({ color: 0x8fb4e8, transparent: true, opacity: 0.6 })); vp.position.y = 46; sg.add(vp);
       const st = new THREE_.Mesh(new THREE_.BoxGeometry(2.5, 3, 24.2), new THREE_.MeshBasicMaterial({ color: new THREE_.Color(0.9, 0.95, 1.3) })); st.position.y = 30; sg.add(st);
-      o.shield = sg;
+      o.shield = sg; o.shieldArm = true;
     }
-    if (n.vip) { const bc = new THREE_.Mesh(new THREE_.BoxGeometry(12, 9, 3.5), new THREE_.MeshLambertMaterial({ color: 0x5a3a1e })); bc.position.set(0, -29, 0); o.armL.add(bc); o.briefcase = bc; }
-    if (n.undercover || n.agent) { const ep = new THREE_.Mesh(new THREE_.SphereGeometry(1.3, 6, 5), new THREE_.MeshLambertMaterial({ color: 0x15161a })); ep.position.set(-0.3, 60.6, -6.6); o.body.add(ep); const cord = new THREE_.Mesh(new THREE_.CylinderGeometry(0.3, 0.3, 8, 4), new THREE_.MeshBasicMaterial({ color: 0x15161a })); cord.position.set(-1, 55.5, -6.2); o.body.add(cord); }
-    o.flash = flashCone(); o.flash.visible = false; o.body.add(o.flash);
-    o.mf = new THREE_.Sprite(new THREE_.SpriteMaterial({ map: lvl.glowTex, color: new THREE_.Color(2.2, 1.6, 0.8), transparent: true, depthWrite: false, blending: THREE_.AdditiveBlending })); o.mf.scale.set(22, 22, 1); o.mf.position.set(26, 41, 3); o.mf.visible = false; o.body.add(o.mf);
+    if (n.vip) { const bc = new THREE_.Mesh(new THREE_.BoxGeometry(12, 9, 3.5), new THREE_.MeshLambertMaterial({ color: 0x5a3a1e })); bc.position.set(0.4, -18, 0); o.J.elL.add(bc); o.briefcase = bc; }
+    if (n.undercover || n.agent) { const ep = new THREE_.Mesh(new THREE_.SphereGeometry(1.3, 6, 5), new THREE_.MeshLambertMaterial({ color: 0x15161a })); ep.position.set(-0.3, 5.8, -6.4); o.head.add(ep); const cord = new THREE_.Mesh(new THREE_.CylinderGeometry(0.3, 0.3, 8, 4), new THREE_.MeshBasicMaterial({ color: 0x15161a })); cord.position.set(-1, 24, -6); o.spine.add(cord); }
+    o.flash = flashCone(); o.flash.position.set(8, 13, 7); o.flash.visible = false; o.spine.add(o.flash);
+    o.mf = new THREE_.Sprite(new THREE_.SpriteMaterial({ map: lvl.glowTex, color: new THREE_.Color(2.2, 1.6, 0.8), transparent: true, depthWrite: false, blending: THREE_.AdditiveBlending })); o.mf.scale.set(22, 22, 1); o.mf.position.set(o.gun.userData.tip + 4, 1.4, 0); o.mf.visible = false; o.gun.add(o.mf);
     // silueta a través de las paredes para los marcados
     const gm = new THREE_.MeshBasicMaterial({ color: 0xffaa3c, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false });
     const ghost = new THREE_.Group(); const gb = new THREE_.Mesh(new THREE_.CylinderGeometry(9, 8, 52, 10), gm); gb.position.y = 28; ghost.add(gb); const gh = new THREE_.Mesh(new THREE_.SphereGeometry(7.5, 10, 8), gm); gh.position.y = 61; ghost.add(gh); ghost.renderOrder = 5; gb.renderOrder = gh.renderOrder = 5;
@@ -719,31 +942,30 @@ const FP = (() => {
   function updNPC(n, o, t, P) {
     const far = dist(n.x, n.y, P.x, P.y) > 1500;
     const hide = n.gone || n.carried || n.hidden || far;
-    o.g.visible = !hide; if (hide) return;
+    o.g.visible = !hide; if (hide) { o.lx = null; return; }
     if (o.dog) return updDog(n, o, t, P);
+    const dt = o.lt == null ? 1 / 60 : Math.min(0.1, Math.max(0, t - o.lt)); o.lt = t;
     if (o.briefcase) o.briefcase.visible = !!n.briefcase && !n.down;
     if (o.shield) { const up = !(n.stunT > 0) && !n.down && !n.dead; o.shield.visible = !n.down && !n.dead; o.shield.rotation.set(up ? 0 : 0.2, up ? 0 : 1.1, up ? 0 : -0.5); }
-    o.g.position.set(n.x, 0, n.y); o.g.rotation.y = -n.ang;
-    const b = o.body; b.position.set(0, 0, 0); b.rotation.set(0, 0, 0);
-    let swing = n.moving ? Math.sin(n.walk * 1.0) * 0.6 : 0;
-    o.legL.rotation.z = swing; o.legR.rotation.z = -swing; o.armL.rotation.set(0, 0, -swing * 0.8); o.armR.rotation.set(0, 0, swing * 0.8);
+    // giro suavizado: el cuerpo no salta de golpe a la nueva dirección
+    if (o.yaw == null) o.yaw = n.ang; else o.yaw += angDiff(o.yaw, n.ang) * (1 - Math.exp(-dt * 11));
+    o.g.position.set(n.x, 0, n.y); o.g.rotation.y = -o.yaw;
     const armed = !n.down && !n.dead && !n.tied && n.type !== 'civ' && (n.state === 'alert' || n.state === 'combat' || n.type !== 'guard');
-    o.gun.visible = armed; if (armed) { o.armR.rotation.z = Math.PI / 2; o.armL.rotation.set(-0.5, 0, Math.PI / 2 - 0.15); }
-    if (n.dead || n.down) { b.rotation.z = -Math.PI / 2; b.position.set(-30, 5, 0); o.legL.rotation.z = 0.05; o.legR.rotation.z = -0.05; o.armL.rotation.set(0.5, 0, 0.2); o.armR.rotation.set(-0.5, 0, -0.2); }
-    else if (n.tied) { b.position.y = -24; o.legL.rotation.z = o.legR.rotation.z = Math.PI / 2; o.armL.rotation.set(0.3, 0, -0.5); o.armR.rotation.set(-0.3, 0, -0.5); }
-    else if (n.state === 'cower') { b.position.y = -14; o.legL.rotation.z = o.legR.rotation.z = 1.2; o.armL.rotation.set(-0.6, 0, 2.7); o.armR.rotation.set(0.6, 0, 2.7); }
-    else if (n.type === 'civ' && n.state === 'panic') { o.armL.rotation.set(-0.25, 0, Math.PI); o.armR.rotation.set(0.25, 0, Math.PI); }
-    else if (n.type === 'civ' && n.state === 'flee' && !W.alarm && n.callT > 0) { o.armR.rotation.set(0.6, 0, 2.5); }
-    // color según la luz del lugar (y destello blanco al recibir un impacto)
+    o.gun.visible = armed;
+    humanPose(n, o, t, dt, armed);
+    // color según la luz del lugar (y destello al recibir un impacto)
     const v = lightAt(n.x, n.y); lightRGB(Math.max(v, hasFlashlight(n) ? 0.35 : 0), tmpC);
-    const hit = n.hitT > 0 ? 1 : 0;
-    for (const k in o.mats) { const m = o.mats[k]; m.color.copy(o.base[k]); m.color.r = m.color.r * tmpC[0] + hit; m.color.g = m.color.g * tmpC[1] + hit; m.color.b = m.color.b * tmpC[2] + hit; }
+    const hit = n.hitT > 0 ? 0.9 : 0;
+    o.mat.color.setRGB(tmpC[0], tmpC[1], tmpC[2]); o.mat.emissive.setRGB(hit, hit * 0.9, hit * 0.85);
+    if (armed) o.gun.userData.mat.color.setRGB(tmpC[0], tmpC[1], tmpC[2]);
     o.pager.visible = !!(n.pager && n.pager.active) && Math.sin(t * 12) > 0;
     o.flash.visible = hasFlashlight(n) && !n.down;
     o.mf.visible = n.flashT > 0 && armed; if (o.mf.visible) o.mf.material.rotation = Math.random() * TAU;
-    if (n.dead || n.down) { o.shadow.scale.set(64, 1, 30); o.shadow.position.x = -26; } else { o.shadow.scale.set(30, 1, 30); o.shadow.position.x = 0; }
+    const fe = o.fall;
+    o.shadow.scale.set(30 + fe * 34, 1, 30); o.shadow.position.x = -7 * fe;
     o.ghost.visible = n.markT > 0 && !n.down && !n.dead && !n.vis;
-    if (n.dead && !o.blood) { const bl = new THREE_.Mesh(new THREE_.CircleGeometry(16, 16), new THREE_.MeshBasicMaterial({ color: 0x5a0a10, transparent: true, opacity: 0.85, depthWrite: false })); bl.rotation.x = -Math.PI / 2; bl.position.set(n.x - Math.cos(n.ang) * 20, 0.5, n.y - Math.sin(n.ang) * 20); scene.add(bl); o.blood = bl; }
+    if (n.dead && !o.blood && o.fall >= 1) { const bl = new THREE_.Mesh(new THREE_.CircleGeometry(16, 20), new THREE_.MeshBasicMaterial({ color: 0x5a0a10, transparent: true, opacity: 0.85, depthWrite: false })); bl.rotation.x = -Math.PI / 2; bl.position.set(n.x - Math.cos(o.yaw) * 16, 0.5, n.y - Math.sin(o.yaw) * 16); bl.scale.setScalar(0.3); scene.add(bl); o.blood = bl; }
+    if (o.blood && o.blood.scale.x < 1.15) o.blood.scale.setScalar(Math.min(1.15, o.blood.scale.x + dt * 0.25));
   }
   // cono de visión proyectado en el suelo
   function coneMesh(key) {
@@ -882,15 +1104,27 @@ const FP = (() => {
     if (lvl.power !== W.power) { lvl.power = W.power; fillLightmap(); for (const g of lvl.recolor) recolor(g); }
     // cámara
     st.eye = lerp(st.eye, P.crouch ? EYE_C : EYE, Math.min(1, dt * 10));
-    const bob = P.moving ? Math.sin(P.walk * 0.9 * 2) * (P.sprint ? 1.6 : 0.8) : 0;
+    // balanceo de la cabeza: sube y baja con cada paso y se mece de lado a lado cada dos
+    const spdN = clamp(Math.hypot(P.vx || 0, P.vy || 0) / 140, 0, 1.6);
+    st.bobAmp = lerp(st.bobAmp || 0, P.moving ? spdN : 0, Math.min(1, dt * 8));
+    const bph = P.walk * 0.62, bk = P.crouch ? 0.6 : 1;
+    const bob = (Math.abs(Math.sin(bph)) - 0.5) * 2.4 * st.bobAmp * bk;
+    const side = Math.cos(bph) * 1.3 * st.bobAmp * bk;
     const shOn = W.shake && !(W.profile.settings && W.profile.settings.shake === false), sh = shOn ? W.shake * 0.25 : 0;
-    const ex = P.x + (Math.random() * 2 - 1) * sh, ey = st.eye + bob + (Math.random() * 2 - 1) * sh * 0.5, ez = P.y + (Math.random() * 2 - 1) * sh;
+    const rx = -Math.sin(P.ang), ry = Math.cos(P.ang); // vector a la derecha
+    const ex = P.x + rx * side + (Math.random() * 2 - 1) * sh, ey = st.eye + bob + (Math.random() * 2 - 1) * sh * 0.5, ez = P.y + ry * side + (Math.random() * 2 - 1) * sh;
     cam.position.set(ex, ey, ez);
     const zoom = W.sniperMode ? 3.2 : 1; st.fovZoom = lerp(st.fovZoom, zoom, Math.min(1, dt * 10));
     const aspect = innerWidth / innerHeight; const hf = (Input.touchMode ? 98 : 96) * Math.PI / 180;
-    cam.fov = clamp(2 * Math.atan(Math.tan(hf / 2) / aspect) * 180 / Math.PI, 58, 100) / st.fovZoom; cam.aspect = aspect; cam.updateProjectionMatrix();
+    st.sprintK = lerp(st.sprintK || 0, P.sprint && P.moving ? 1 : 0, Math.min(1, dt * 5));
+    cam.fov = (clamp(2 * Math.atan(Math.tan(hf / 2) / aspect) * 180 / Math.PI, 58, 100) + st.sprintK * 5) / st.fovZoom; cam.aspect = aspect; cam.updateProjectionMatrix();
     const pitch = st.pitch, ca = Math.cos(P.ang), sa = Math.sin(P.ang), cp = Math.cos(pitch);
     cam.lookAt(ex + ca * cp, ey + Math.sin(pitch), ez + sa * cp);
+    // inclinación lateral al desplazarse de lado o girar rápido
+    const strafe = ((P.vx || 0) * rx + (P.vy || 0) * ry) / 140;
+    const turn = st.lastAng == null ? 0 : angDiff(st.lastAng, P.ang) / Math.max(dt, 1e-3); st.lastAng = P.ang;
+    st.roll = lerp(st.roll || 0, clamp(-strafe * 0.018 - turn * 0.004, -0.04, 0.04) + Math.cos(bph) * 0.004 * st.bobAmp, Math.min(1, dt * 6));
+    if (!(W.profile.settings && W.profile.settings.shake === false)) cam.rotateZ(st.roll);
     cam.updateMatrixWorld();
     // dinámicos
     for (const o of lvl.doors) updDoor(o);
@@ -907,7 +1141,7 @@ const FP = (() => {
         updCone(n, n.x, n.y, n.ang, n.type === 'dog' ? TAU - 0.02 : n.state === 'combat' ? 0.0001 : 2.0, n.type === 'dog' ? (P.crouch ? 62 : 105) : npcRange(n) * (W.L.night ? 0.75 : 1), red ? [1, 0.23, 0.3] : n.susp > 0.05 ? [1, 0.6, 0.18] : [1, 0.85, 0.5], 0.22 + n.susp * 0.25);
       }
       const off = camsDisabled();
-      for (const c of W.cams) if (c.seen && !c.dead && !off && dist(c.x, c.y, P.x, P.y) < 900) updCone(c, c.x, c.y, c.ang, 1.0, (c.range || 300) * (W.L.night ? 0.8 : 1), c.susp > 0.05 ? [1, 0.3, 0.3] : [0.45, 0.78, 1], 0.2 + c.susp * 0.3);
+      for (const c of W.cams) if (c.seen && !c.dead && !off && dist(c.x, c.y, P.x, P.y) < 900) updCone(c, c.x, c.y, c.ang, CAM_FOV, camRange(c), c.susp > 0.05 ? [1, 0.3, 0.3] : [0.45, 0.78, 1], 0.2 + c.susp * 0.3);
     }
     // cámaras
     const off = camsDisabled();

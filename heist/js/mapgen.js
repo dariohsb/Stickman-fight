@@ -593,7 +593,7 @@ function genLevel(contract) {
       L.civSpecs.push({ x: pts[0].x, y: pts[0].y, points: pts, staff: true, manager: c === 0 && L.hasKeycardDoors });
     }
     // transeúntes por la acera
-    for (let c = 0; c < 3; c++) { const pts = [randOutside(), randOutside(), randOutside()]; L.civSpecs.push({ x: pts[0].x, y: pts[0].y, points: pts, staff: false, outside: true }); }
+    for (let c = 0, nP = R.int(1, 2); c < nP; c++) { const pts = [randOutside(), randOutside(), randOutside()]; L.civSpecs.push({ x: pts[0].x, y: pts[0].y, points: pts, staff: false, outside: true }); }
   }
   // --- cámaras ---
   let ncam = R.int(tg.cams[0], tg.cams[1]) + (has('camaras') ? 3 : 0);

@@ -96,12 +96,16 @@ function updatePlayer(dt) {
   const moving = ml > 0.1;
   p.sprint = (Input.down('ShiftLeft') || Input.down('ShiftRight') || Input.touchSprint) && moving && !p.crouch && p.stamina > 0.05 && !heavy && !p.carry;
   if (p.sprint) p.stamina = Math.max(0, p.stamina - dt * (0.28 - 0.04 * atl)); else p.stamina = Math.min(1, p.stamina + dt * 0.2);
-  let speed = 150 * (1 + 0.06 * atl);
-  if (p.sprint) speed *= 1.55; if (p.crouch) speed *= 0.62;
+  let speed = 136 * (1 + 0.06 * atl);
+  if (p.sprint) speed *= 1.62; if (p.crouch) speed *= 0.6;
+  // en primera persona se anda más despacio de lado y hacia atrás
+  if (FPV && moving) { const fw = (mx * Math.cos(p.ang) + my * Math.sin(p.ang)) / Math.max(1e-3, Math.min(1, ml)); speed *= fw < 0 ? 1 + fw * 0.32 : 1 - (1 - fw) * 0.1; if (fw < 0.3) p.sprint = false; }
   if (p.bag) speed *= 1 - 0.2 * p.bag.weight * (1 - 0.12 * atl);
   if (p.carry) speed *= 0.62;
   if (W.inter) speed = 0;
-  p.vx = lerp(p.vx, mx * speed, Math.min(1, dt * 14)); p.vy = lerp(p.vy, my * speed, Math.min(1, dt * 14));
+  // inercia: arrancar cuesta algo más que frenar
+  const acc = (mx || my) ? (p.sprint ? 7 : 9.5) : 12;
+  p.vx = lerp(p.vx, mx * speed, Math.min(1, dt * acc)); p.vy = lerp(p.vy, my * speed, Math.min(1, dt * acc));
   const ox = p.x, oy = p.y;
   moveEnt(p, p.vx * dt, p.vy * dt, false);
   for (const n of W.npcs) { if (n.down || n.dead || n.gone || n.carried || n.tied || n.state === 'cower') continue; const d = dist(p.x, p.y, n.x, n.y), m = p.r + n.r; if (d < m && d > 0.01) { p.x += (p.x - n.x) / d * (m - d) * 0.7; p.y += (p.y - n.y) / d * (m - d) * 0.7; } }
@@ -432,21 +436,24 @@ function updateInteraction(dt) {
 // ---------- sistemas por fotograma ----------
 function operatorOk() { if (!W.L.security) return true; const o = W.operator; return !!(o && !o.down && !o.dead); }
 function camsDisabled() { return W.camsLoopT > 0 || W.ecmT > 0 || !W.power || W.terminalHacked; }
+// cámaras: alcance y apertura algo menores que la vista de un guardia, y tardan más en dar la alarma
+const CAM_FOV = 0.85;
+function camRange(c) { return (c.range || 300) * 0.8 * (W.L.night ? 0.85 : 1); }
 function updateCams(dt) {
   const p = W.player, off = camsDisabled();
   for (const c of W.cams) {
     c.ang = c.base + Math.sin(W.t * c.speed + c.phase) * c.sweep;
     if (c.dead || off || W.alarm || W.demo) { c.susp = Math.max(0, c.susp - dt); c.watching = false; continue; }
     c.watching = false;
-    const range = c.range || 300, fov = 1.0;
+    const range = camRange(c), fov = CAM_FOV;
     let rate = 0;
     if (playerSuspicious() === 'player' && !p.downed && !inVanZone(p.x, p.y)) {
       const d = dist(c.x, c.y, p.x, p.y);
-      const l = lerp(0.5, 1, playerLight());
-      if (d < range * l && Math.abs(angDiff(c.ang, Math.atan2(p.y - c.y, p.x - c.x))) < fov / 2 && losClear(c.x, c.y, p.x, p.y)) { rate = (0.5 + 1.4 * (1 - d / range)) * W.diff.det * (W.has('camaras') ? 1.25 : 1) * (p.crouch ? 0.7 : 1) * (1 - 0.12 * (W.profile.up.sigilo || 0)); c.watching = true; }
+      const l = lerp(0.4, 1, playerLight());
+      if (d < range * l && Math.abs(angDiff(c.ang, Math.atan2(p.y - c.y, p.x - c.x))) < fov / 2 && losClear(c.x, c.y, p.x, p.y)) { rate = (0.32 + 0.85 * (1 - d / range)) * W.diff.det * (W.has('camaras') ? 1.25 : 1) * (p.crouch ? 0.7 : 1) * (1 - 0.12 * (W.profile.up.sigilo || 0)); c.watching = true; }
     }
-    if (!rate) for (const e of W.evidence) { const d = dist(c.x, c.y, e.x, e.y); if (d < range && Math.abs(angDiff(c.ang, Math.atan2(e.y - c.y, e.x - c.x))) < fov / 2 && losClear(c.x, c.y, e.x, e.y)) { rate = 1.0; c.watching = true; break; } }
-    if (rate) c.susp = Math.min(1, c.susp + rate * dt); else c.susp = Math.max(0, c.susp - 0.3 * dt);
+    if (!rate) for (const e of W.evidence) { const d = dist(c.x, c.y, e.x, e.y); if (d < range && Math.abs(angDiff(c.ang, Math.atan2(e.y - c.y, e.x - c.x))) < fov / 2 && losClear(c.x, c.y, e.x, e.y)) { rate = 0.6; c.watching = true; break; } }
+    if (rate) c.susp = Math.min(1, c.susp + rate * dt); else c.susp = Math.max(0, c.susp - 0.45 * dt);
     if (c.susp >= 1) {
       if (operatorOk()) triggerAlarm(c.outside ? 'La cámara exterior te ha grabado' : 'Una cámara te ha grabado');
       else if (!c.noOpMsg) { c.noOpMsg = true; msg('La cámara te ve… pero nadie vigila los monitores', '#6fdc8c', 3); }
@@ -614,7 +621,7 @@ function render() {
     // vista en primera persona: el lienzo 2D queda como capa transparente para el HUD
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, VW, VH);
     if (!W.minigame && !W.showMap) fpWorldUI();
-    if (W.L.rain) drawRain();
+    if (W.L.rain && !inBuilding(W.player.x, W.player.y)) drawRain();
     drawHUD();
     return;
   }
@@ -713,7 +720,7 @@ function render() {
   if (!W.demo) drawWorldUI();
   // pantalla
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  if (L.rain) drawRain();
+  if (L.rain) drawRain(L);
   if (!W.demo) drawHUD();
 }
 function drawPoliceCar(c, x, y, t) {
@@ -757,7 +764,7 @@ function drawCone(c, x, y, ang, fov, range, col, alpha) {
   c.fillStyle = g; polyPath(c, pts); c.fill();
 }
 function drawCamera(c, cam, off, t) {
-  if (!cam.dead && !off && !W.alarm) drawCone(c, cam.x, cam.y, cam.ang, 1.0, (cam.range || 300) * (W.L.night ? 0.8 : 1), cam.susp > 0.05 ? '255,80,80' : '120,200,255', 0.14 + cam.susp * 0.2);
+  if (!cam.dead && !off && !W.alarm) drawCone(c, cam.x, cam.y, cam.ang, CAM_FOV, camRange(cam), cam.susp > 0.05 ? '255,80,80' : '120,200,255', 0.14 + cam.susp * 0.2);
   c.save(); c.translate(cam.x, cam.y); c.rotate(cam.ang);
   c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(-6, -5, 16, 10);
   c.fillStyle = cam.dead ? '#3a3a3a' : '#d8dde6'; rr(c, -6, -5, 15, 10, 2); c.fill();
@@ -881,10 +888,13 @@ function speechBubble(x, y, text, col = '#fff') {
   ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y);
 }
 const rainDrops = Array.from({ length: 160 }, () => ({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 0.8 }));
-function drawRain() {
+function drawRain(L) {
+  // vista cenital: no llueve sobre el interior del edificio (se recorta su rectángulo)
+  ctx.save();
+  if (L) { const x0 = (L.bx * T - W.cam.x) * ZOOM, y0 = (L.by * T - W.cam.y) * ZOOM, w = L.bw * T * ZOOM, h = L.bh * T * ZOOM; ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.rect(x0 + w, y0, -w, h); ctx.clip('evenodd'); }
   ctx.strokeStyle = 'rgba(170,200,255,0.25)'; ctx.lineWidth = 1; ctx.beginPath();
   for (const d of rainDrops) { d.y += 0.02 * d.s; d.x += 0.004 * d.s; if (d.y > 1) { d.y = 0; d.x = Math.random(); } const x = (d.x % 1) * VW, y = d.y * VH; ctx.moveTo(x, y); ctx.lineTo(x - 4, y - 14 * d.s); }
-  ctx.stroke();
+  ctx.stroke(); ctx.restore();
 }
 
 // ---------- HUD ----------
@@ -1227,7 +1237,7 @@ function update(dt) {
     Sound.listener(W.player.x, W.player.y);
     if (!W.alarm && !W.ended) Sound.music.set(W.npcs.some(n => n.state === 'alert' || (n.type === 'civ' && n.state === 'flee')) || W.cams.some(c => c.susp > 0.3) || W.npcs.some(n => n.susp > 0.35) ? 1 : 0);
     if (W.alarm && !W.ended) { const ws = W.police.phase; W.loops.alarm.set(ws === 'waiting' ? 0.05 : 0.02); W.loops.siren.set(ws === 'assault' ? 0.05 : ws === 'break' ? 0.02 : 0); }
-    W.loops.rain.set(W.L.rain ? 0.05 : 0);
+    W.loops.rain.set(W.L.rain ? (inBuilding(W.player.x, W.player.y) ? 0.012 : 0.05) : 0);
   }
   updateCamera(dt);
 }
