@@ -32,7 +32,7 @@ function createWorld(contract, loadout, profile, demo) {
     silenced: wdef.silencable && P.up.silenciador > 0, ammo: wdef.mag, reserve: Math.round(wdef.reserve * ammoMul), reloadT: 0, fireT: 0, walk: 0, flashT: 0,
     ties: 2 + 2 * (P.up.bolsillos || 0) + (loadout.gear.bridas || 0) * 4, coins: 5, smoke: loadout.gear.humo || 0, ecm: loadout.gear.ecm || 0, medkits: loadout.gear.botiquin || 0,
     thermite: loadout.gear.termita || 0, cutter: (loadout.gear.cortavidrios || 0) > 0, keycard: (loadout.assets || []).includes('topo'), code: false,
-    hackerUses: (loadout.assets || []).includes('hacker') ? 2 : 0, sniperUses: (loadout.assets || []).includes('tirador') ? 2 : 0,
+    hackerUses: (loadout.assets || []).includes('hacker') ? 2 : 0, flashbangs: loadout.gear.cegadora || 0, sniperUses: (loadout.assets || []).includes('tirador') ? 2 : 0,
     downed: false, trespassT: 0, stepT: 0, moving: false, sprint: false, mask: MASKS.find(m => m.id === P.mask) || MASKS[0], vx: 0, vy: 0
   };
   w.cam.x = w.player.x; w.cam.y = w.player.y;
@@ -46,6 +46,8 @@ function createWorld(contract, loadout, profile, demo) {
     const y = (L.roadTop - 1.5) * T; const route = [{ x: 2 * T, y, wait: 3 }, { x: (L.W - 2) * T, y, wait: 3 }];
     spawnNPC('cop', route[0].x, y, { route, outside: true, patrolCop: true });
   }
+  if (!demo) spawnSpecials(R);
+  w.bonus = demo ? null : (contract.bonus || null); w.events = demo ? [] : planEvents();
   for (const c of L.camSpecs) w.cams.push({ ...c, ang: c.base, susp: 0, dead: false, seen: false });
   for (const l of L.laserSpecs) w.lasers.push({ ...l, on: true, y: l.y, dir: 1 });
   // planos
@@ -60,11 +62,13 @@ function spawnNPC(type, x, y, o = {}) {
     civ: { hp: 40, speed: 62, pal: PAL.staff, dmg: 0, rate: 0, spread: 0, canUnlock: false },
     cop: { hp: 90, speed: 128, pal: PAL.cop, dmg: 8, rate: 0.7, spread: 0.13, canUnlock: true },
     swat: { hp: 170, speed: 122, pal: PAL.swat, dmg: 9, rate: 0.16, spread: 0.1, canUnlock: true, burst: 4 },
-    heavy: { hp: 420, speed: 82, pal: PAL.heavy, dmg: 14, rate: 1.0, spread: 0.2, canUnlock: true, pellets: 5 }
+    heavy: { hp: 420, speed: 82, pal: PAL.heavy, dmg: 14, rate: 1.0, spread: 0.2, canUnlock: true, pellets: 5 },
+    shield: { hp: 200, speed: 92, pal: PAL.shield, dmg: 7, rate: 0.65, spread: 0.12, canUnlock: true },
+    dog: { hp: 60, speed: 74, pal: PAL.dog, dmg: 0, rate: 0, spread: 0, canUnlock: false }
   }[type];
   const hpMul = type === 'civ' ? 1 : W.diff.hp;
   const n = {
-    id: W.nextId++, type, x, y, r: type === 'heavy' ? 13 : 11, ang: o.baseAng ?? rnd.range(0, TAU), hp: base.hp * hpMul, maxHp: base.hp * hpMul, speed: base.speed,
+    id: W.nextId++, type, x, y, r: type === 'heavy' ? 13 : type === 'dog' ? 9 : 11, ang: o.baseAng ?? rnd.range(0, TAU), hp: base.hp * hpMul, maxHp: base.hp * hpMul, speed: base.speed,
     pal: o.pal || base.pal, dmg: base.dmg, rate: base.rate, spread: base.spread, burst: base.burst || 1, pellets: base.pellets || 1, canUnlock: o.staff ? true : base.canUnlock,
     state: 'idle', stateT: 0, path: null, pi: 0, pathT: 0, goal: null, route: o.route || [], ri: 0, waitT: 0, post: !!o.post, operator: !!o.operator, baseAng: o.ang ?? o.baseAng ?? 0,
     homeX: x, homeY: y, outside: !!o.outside, patrolCop: !!o.patrolCop, susp: 0, stim: null, radioT: 0, lastSeen: null, seesPlayer: false, sawT: 0,
@@ -215,6 +219,12 @@ function makeNoise(x, y, radius, kind) {
     if (n.down || n.dead || n.tied || n.hidden) continue;
     const d = dist(n.x, n.y, x, y); if (d > radius) continue;
     const clear = losClear(n.x, n.y, x, y, false); if (!clear && d > radius * 0.65) continue;
+    if (n.type === 'dog') {
+      if (W.alarm || n.state === 'combat' || n.state === 'flee' || n.state === 'bark' || kind === 'dog' || kind === 'step') continue;
+      if (kind === 'coin') { n.state = 'distract'; n.investT = 6.5; n.susp = 0; setPath(n, x, y); say(n, '*olfatea*', 1.4); }
+      else if (kind === 'gun') { n.state = 'bark'; n.barkT = 0; n.lastSeen = { x, y }; n.lostT = 0; n.bodyBark = true; }
+      continue;
+    }
     if (n.type === 'civ') {
       if ((kind === 'gun' || kind === 'thermite' || kind === 'glass') && n.state !== 'cower' && n.state !== 'tied' && !W.alarm) civPanic(n, x, y);
       continue;
@@ -224,7 +234,7 @@ function makeNoise(x, y, radius, kind) {
     if (n.state === 'alert' || n.state === 'escort') continue;
     if (kind === 'step') { if (W.player.masked) { n.susp = Math.max(n.susp, 0.25); n.stim = { x, y, kind: 'noise' }; n.lookAt = Math.atan2(y - n.y, x - n.x); if (n.state !== 'investigate') investigate(n, x, y, 2.5); } continue; }
     investigate(n, x, y, kind === 'coin' ? 3.5 : 5);
-    if (kind === 'glass' || kind === 'thermite' || kind === 'shout') n.susp = Math.max(n.susp, 0.45);
+    if (kind === 'glass' || kind === 'thermite' || kind === 'shout' || kind === 'dog') n.susp = Math.max(n.susp, 0.45);
   }
 }
 
@@ -239,7 +249,7 @@ function followPath(n, dt, speed) {
     if (dist(n.x, n.y, p.x, p.y) < 34) { if (d0.type === 'vault') { n.path = null; return true; } openDoor(d0, n); }
   }
   const dx = p.x - n.x, dy = p.y - n.y, d = Math.hypot(dx, dy);
-  if (d < 5) { n.pi++; return n.pi >= n.path.length; }
+  if (d < 5 || (n.stuckT > 0.45 && d < 24)) { n.pi++; return n.pi >= n.path.length; } // si alguien ocupa el punto, se da por alcanzado
   const sp = Math.min(speed * dt, d);
   const ta = Math.atan2(dy, dx);
   if (!n.aimLock) n.ang += angDiff(n.ang, ta) * Math.min(1, dt * 10);
@@ -247,7 +257,7 @@ function followPath(n, dt, speed) {
   moveEnt(n, dx / d * sp, dy / d * sp, true);
   n.moving = true; n.walk += sp * 0.16;
   const moved = Math.hypot(n.x - ox, n.y - oy);
-  if (moved < sp * 0.2) { n.stuckT += dt; if (n.stuckT > 1.2) { n.stuckT = 0; if (n.goal) setPath(n, n.goal.x, n.goal.y); } } else n.stuckT = 0;
+  if (moved < sp * 0.2) { n.stuckT += dt; if (n.stuckT > 1.2) { n.stuckT = 0; n.stuckN = (n.stuckN || 0) + 1; const s = n.stuckN % 2 ? 1 : -1; moveEnt(n, -dy / d * 10 * s, dx / d * 10 * s, true); if (n.goal) setPath(n, n.goal.x, n.goal.y); } } else { n.stuckT = 0; n.stuckN = 0; }
   return false;
 }
 function openDoor(d, who) {
@@ -274,7 +284,7 @@ function npcRange(n) {
   if (n.type === 'civ') return 300;
   return (n.state === 'alert' || n.state === 'investigate' || n.state === 'susp' ? 360 : 320);
 }
-function hasFlashlight(n) { return n.type !== 'civ' && (W.L.night || !W.power) && !n.down && !n.dead && !n.tied; }
+function hasFlashlight(n) { return n.type !== 'civ' && n.type !== 'dog' && (W.L.night || !W.power) && !n.down && !n.dead && !n.tied; }
 function canSeePoint(n, x, y, fov, range) {
   const d = dist(n.x, n.y, x, y);
   if (d > range) return false;
@@ -319,7 +329,7 @@ function collectEvidence() {
   for (const d of W.drills) if (!d.done) ev.push({ x: d.x, y: d.y, kind: d.kind, ref: d });
   if (W.brokenWins) for (const b of W.brokenWins) ev.push({ x: b.x, y: b.y, kind: 'glass', ref: b });
 }
-const ALERT_TXT = { glass: 'Un guardia vio una ventana rota', player: 'Un guardia te ha visto', body: 'Un guardia encontró un cuerpo', tied: 'Un guardia encontró a un rehén atado', bag: 'Un guardia vio una bolsa de botín', drill: 'Un guardia descubrió el taladro', thermite: 'Un guardia vio la termita', gun: 'Un guardia oyó disparos', trespass: 'Un guardia te pilló donde no debías', report: 'Un empleado avisó a seguridad' };
+const ALERT_TXT = { agent: 'Un policía de paisano dio el aviso', glass: 'Un guardia vio una ventana rota', player: 'Un guardia te ha visto', body: 'Un guardia encontró un cuerpo', tied: 'Un guardia encontró a un rehén atado', bag: 'Un guardia vio una bolsa de botín', drill: 'Un guardia descubrió el taladro', thermite: 'Un guardia vio la termita', gun: 'Un guardia oyó disparos', trespass: 'Un guardia te pilló donde no debías', report: 'Un empleado avisó a seguridad' };
 
 // ---------- guardias ----------
 function guardAlert(n, x, y, kind) {
@@ -327,7 +337,7 @@ function guardAlert(n, x, y, kind) {
   n.state = 'alert'; n.alertKind = kind; n.radioT = W.diff.radio; n.lastSeen = { x, y }; n.path = null; n.susp = 1;
   n.ang = Math.atan2(y - n.y, x - n.x);
   Sound.at('spotted', n.x, n.y, 900, 0.9); W.stats.detections++; haptic(80);
-  say(n, kind === 'player' ? '¡Eh! ¡Alto ahí!' : kind === 'body' ? '¿Qué demonios...?' : kind === 'gun' ? '¡Disparos!' : '¡Central, tenemos un problema!');
+  say(n, kind === 'agent' ? '¡Policía!' : kind === 'player' ? '¡Eh! ¡Alto ahí!' : kind === 'body' ? '¿Qué demonios...?' : kind === 'gun' ? '¡Disparos!' : '¡Central, tenemos un problema!');
   if (kind === 'player' && W.profile.settings && W.profile.settings.coach === false) hint('radio', 'Un guardia te ha visto y va a usar la radio. ¡Neutralízalo antes de que termine!');
 }
 function investigate(n, x, y, look = 4) {
@@ -351,6 +361,7 @@ function guardPerceive(n, dt) {
     const p = W.player;
     let rate = (0.4 + 1.9 * vis * vis) * W.diff.det * (p.crouch ? 0.55 : 1) * (p.sprint ? 1.25 : 1) * (1 - 0.12 * (W.profile.up.sigilo || 0));
     if (kind === 'trespass') rate *= 0.4;
+    rate *= n.det || 1;
     if (n.state === 'investigate' || n.state === 'susp') rate *= 1.4;
     n.susp = Math.min(1, n.susp + rate * dt);
     n.stim = { x: p.x, y: p.y, kind }; n.lastSeen = { x: p.x, y: p.y };
@@ -447,7 +458,7 @@ function combatAI(n, dt) {
     n.aimLock = true; n.ang += angDiff(n.ang, Math.atan2(p.y - n.y, p.x - n.x)) * Math.min(1, dt * 9);
     if (n.reactT <= 0 && n.fireT <= 0) enemyFire(n);
     if ((n.blockedShots || 0) >= 3 && (n.type === 'cop' || n.type === 'swat') && !n.flank) tryFlank(n);
-    const pref = n.type === 'heavy' ? 90 : n.type === 'swat' ? 200 : 240;
+    const pref = n.type === 'heavy' ? 90 : n.type === 'shield' ? 130 : n.type === 'swat' ? 200 : 240;
     if (d > pref + 60) { if ((!n.path && n.pathT > 0.4) || n.pathT > 0.9) { setPath(n, p.x, p.y); n.pathT = 0; } followPath(n, dt, n.speed * 0.75); }
     else if (d < pref - 80) { const a = Math.atan2(n.y - p.y, n.x - p.x); moveEnt(n, Math.cos(a) * n.speed * 0.5 * dt, Math.sin(a) * n.speed * 0.5 * dt, true); n.moving = true; n.walk += dt * 6; }
     else { n.strafeT = (n.strafeT || 0) - dt; if (n.strafeT <= 0) { n.strafeT = rnd.range(0.8, 2); n.strafeDir = rnd.chance(0.5) ? 1 : -1; } const a = Math.atan2(p.y - n.y, p.x - n.x) + Math.PI / 2 * n.strafeDir; moveEnt(n, Math.cos(a) * n.speed * 0.4 * dt, Math.sin(a) * n.speed * 0.4 * dt, true); n.moving = true; n.walk += dt * 5; }
@@ -549,6 +560,7 @@ function updateGrenades(dt) {
   }
   for (const g of W.grenades) {
     g.fuse -= dt; g.spin += dt * 12;
+    if (g.z > 2 && rnd.chance(dt * 30)) part(g.x, g.y, { life: 0.4, size: 3, col: 'rgba(235,238,245,0.45)', type: 'smoke', drag: 1, h: g.z + 2 });
     if (g.z > 0 || g.vz > 0) { g.vz -= 600 * dt; g.z += g.vz * dt; if (g.z <= 0) { g.z = 0; g.vz = Math.abs(g.vz) > 80 ? -g.vz * 0.3 : 0; g.vx *= 0.6; g.vy *= 0.6; Sound.at('click', g.x, g.y, 500, 0.4); } }
     else { const f = Math.exp(-4 * dt); g.vx *= f; g.vy *= f; }
     const nx = g.x + g.vx * dt, ny = g.y + g.vy * dt;
@@ -564,22 +576,38 @@ function flashBoom(g) {
   lightFlash(g.x, g.y, 420, 0.35, '#ffffff');
   for (let k = 0; k < 14; k++) part(g.x, g.y, { vx: rnd.range(-160, 160), vy: rnd.range(-160, 160), life: rnd.range(0.2, 0.5), size: rnd.range(2, 4), col: '#fff6d8', type: 'spark', h: 10 });
   for (let k = 0; k < 5; k++) part(g.x, g.y, { vx: rnd.range(-30, 30), vy: rnd.range(-30, 30), life: 2.2, size: rnd.range(20, 34), col: 'rgba(220,222,228,0.35)', type: 'smoke', drag: 0.5, h: 14 });
-  makeNoise(g.x, g.y, 500, 'shot');
   const d = dist(g.x, g.y, p.x, p.y);
   if (d < 300 && losClear(p.x, p.y, g.x, g.y, false) && !p.downed) {
     const facing = Math.cos(angDiff(p.ang, Math.atan2(g.y - p.y, g.x - p.x)));
     const k = clamp(1 - d / 300, 0, 1) * 0.6 + 0.4, look = facing > 0.2 ? 1 : 0.45;
     W.blindT = Math.max(W.blindT, 3.4 * k * look); W.blindMax = W.blindT;
+    Sound.muffle && Sound.muffle(clamp(k * look, 0.3, 1), 2 + 3 * k * look);
     W.shake = Math.max(W.shake, 8 * k);
     haptic(60);
     if (!W.hintsShown.flash) hint('flash', '¡Granada cegadora! Date la vuelta cuando oigas el «clic» metálico: mirando hacia otro lado te ciega mucho menos.');
   }
-  // también aturde a guardias y civiles cercanos
-  for (const n of W.npcs) if (!n.dead && !n.down && n.type !== 'swat' && n.type !== 'heavy' && dist(n.x, n.y, g.x, g.y) < 160 && losClear(n.x, n.y, g.x, g.y, false)) { n.fireT = Math.max(n.fireT || 0, 1.5); n.reactT = Math.max(n.reactT || 0, 1.2); }
+  // aturde a quien mire hacia ella (las de la policía no afectan a sus agentes, que van protegidos)
+  const POLICE = { cop: 1, swat: 1, heavy: 1, shield: 1 };
+  let stunned = 0;
+  for (const n of W.npcs) {
+    if (n.dead || n.down || n.tied || n.gone || n.hidden || n.carried || (!g.player && POLICE[n.type])) continue;
+    const dn = dist(n.x, n.y, g.x, g.y); if (dn > (g.player ? 290 : 160) || !losClear(n.x, n.y, g.x, g.y, false)) continue;
+    const look = Math.cos(angDiff(n.ang, Math.atan2(g.y - n.y, g.x - n.x))) > 0 ? 1 : 0.5;
+    const st = (g.player ? 4.2 : 1.6) * (1 - dn / 400) * look * (n.type === 'heavy' ? 0.5 : 1);
+    if (n.type === 'civ') { if (!W.alarm && !n.undercover) { n.state = 'cower'; n.cowerT = 20; n.path = null; n.callT = 0; } else if (n.undercover) revealAgent(n); }
+    n.stunT = Math.max(n.stunT || 0, st); n.path = null; n.moving = false; n.fireT = Math.max(n.fireT || 0, st); stunned++;
+    if (n.type !== 'civ') say(n, rnd.pick(['¡Aaargh, mis ojos!', '¡No veo nada!', '¡Estoy ciego!']), 1.6);
+  }
+  if (g.player) {
+    if (stunned) { floatText(g.x, g.y - 30, stunned + ' aturdido' + (stunned > 1 ? 's' : ''), '#fff6d8'); hint('stunned', 'Los aturdidos no ven ni disparan durante unos segundos: puedes derribarlos [F] aunque te miren de frente.'); }
+    makeNoise(g.x, g.y, 520, 'thermite');
+    if (!W.alarm) for (const n of W.npcs) if (n.type === 'guard' && !n.down && !n.dead && n.stunT > 0) n.susp = Math.max(n.susp, 0.9);
+  } else makeNoise(g.x, g.y, 500, 'shot');
 }
 
 // ---------- civiles ----------
 function civPanic(n, x, y) {
+  if (n.undercover && !n.down && !n.tied) { revealAgent(n); return; }
   if (n.state === 'panic' || n.state === 'flee' || n.state === 'cower' || n.tied || n.down) return;
   n.state = 'panic'; n.panicT = 0.9; n.path = null; n.ang = Math.atan2(y - n.y, x - n.x); n.callT = 0;
   say(n, rnd.pick(['¡¡Aaah!!', '¡Socorro!', '¡Un atraco!', '¡No me haga daño!']), 1.8);
@@ -604,7 +632,7 @@ function updateCiv(n, dt) {
   switch (n.state) {
     case 'wander': case 'reported': {
       if (n.state === 'reported') { n.reportT -= dt; if (n.reportT <= 0) n.state = 'wander'; }
-      if (n.waitT > 0) { n.waitT -= dt; n.moving = false; break; }
+      if (n.waitT > 0) { n.waitT -= dt; n.moving = false; if (n.undercover) { const p = W.player; if (dist(n.x, n.y, p.x, p.y) < 280 && losClear(n.x, n.y, p.x, p.y)) n.ang += angDiff(n.ang, Math.atan2(p.y - n.y, p.x - n.x)) * Math.min(1, dt * 2); } break; }
       if (!n.path) { const pt = rnd.pick(n.points); if (!setPath(n, pt.x + rnd.range(-20, 20), pt.y + rnd.range(-20, 20))) n.waitT = 1; }
       if (n.path && followPath(n, dt, n.speed)) { n.path = null; n.waitT = rnd.range(2, 7); }
       break;
@@ -636,7 +664,7 @@ function triggerAlarm(reason, src) {
   if (W.alarm || W.demo || W.ended) return;
   W.alarm = true; W.alarmReason = reason; W.alarmT = W.t; haptic([70, 60, 140]);
   const conductor = (W.loadout.assets || []).includes('conductor') ? 1.5 : 1;
-  const arrive = W.tg.police * W.diff.police * conductor * (W.has('alerta') ? 0.6 : 1);
+  const arrive = W.tg.police * W.diff.police * conductor * (W.has('alerta') ? 0.6 : 1) * (W.tipped ? 0.65 : 1);
   W.police = { phase: 'waiting', arriveT: arrive, wave: 0, t: 0, spawnT: 0 };
   banner('¡ALARMA!', reason, '#ff3b4e', 4);
   Sound.play('alarm', 1); W.loops.alarm.set(0.05);
@@ -656,12 +684,12 @@ function updatePolice(dt) {
   P.t -= dt;
   if (P.phase === 'assault') {
     P.spawnT -= dt;
-    const alive = W.npcs.filter(n => (n.type === 'cop' || n.type === 'swat' || n.type === 'heavy') && !n.dead && !n.down && !n.patrolCop).length;
+    const alive = W.npcs.filter(n => (n.type === 'cop' || n.type === 'swat' || n.type === 'heavy' || n.type === 'shield') && !n.dead && !n.down && !n.patrolCop).length;
     const max = Math.min(5 + P.wave * 3, 22);
     if (P.spawnT <= 0 && alive < max) {
       P.spawnT = Math.max(0.5, 2.3 - P.wave * 0.25);
       const roll = rnd();
-      const type = P.wave === 1 ? (roll < 0.8 ? 'cop' : 'swat') : P.wave === 2 ? (roll < 0.5 ? 'cop' : roll < 0.9 ? 'swat' : 'heavy') : (roll < 0.3 ? 'cop' : roll < 0.78 ? 'swat' : 'heavy');
+      const type = P.wave === 1 ? (roll < 0.8 ? 'cop' : 'swat') : P.wave === 2 ? (roll < 0.42 ? 'cop' : roll < 0.78 ? 'swat' : roll < 0.9 ? 'shield' : 'heavy') : (roll < 0.25 ? 'cop' : roll < 0.62 ? 'swat' : roll < 0.8 ? 'shield' : 'heavy');
       const pts = W.L.policeSpawns.concat(P.wave >= 2 ? W.L.policeSpawnsBack : []).filter(s => dist(s.x, s.y, W.player.x, W.player.y) > 260);
       const s = rnd.pick(pts.length ? pts : W.L.policeSpawns);
       const n = spawnNPC(type, s.x + rnd.range(-20, 20), s.y + rnd.range(-20, 20), {}); n.state = 'combat'; n.lastSeen = { x: W.player.x, y: W.player.y }; n.pathT = 9;
@@ -676,7 +704,10 @@ function updatePolice(dt) {
 function npcDown(n, how) {
   if (n.down || n.dead) return;
   const stealth = !W.alarm;
-  n.path = null; n.moving = false; n.state = 'down'; n.susp = 0;
+  if (n.type === 'dog' && how === 'shot') { dogFlee(n); return; }
+  n.path = null; n.moving = false; n.state = 'down'; n.susp = 0; n.stunT = 0;
+  if (n.type === 'dog') { n.down = true; W.stats.kos++; floatText(n.x, n.y - 20, 'Dormido', '#9fe6ff'); return; }
+  if (n.type === 'civ' && n.undercover) { n.down = true; n.dead = how === 'shot'; if (how === 'shot') W.stats.kills++; else W.stats.kos++; floatText(n.x, n.y - 24, 'Era policía de paisano', '#3b8cff'); return; }
   if (n.type === 'civ') { n.down = true; W.stats.civHurt++; W.civPenalty = (W.civPenalty || 0) + 1; floatText(n.x, n.y - 20, '-' + fmt$(Math.round(2500 * W.tg.lootMult)), '#ff6b6b'); if (stealth) triggerAlarm('Has herido a un civil'); return; }
   if (how === 'shot') W.stats.kills++; else W.stats.kos++;
   if (stealth && n.type === 'guard') { n.down = true; n.pager = { delay: 2.2, t: 12, active: false, answered: false }; if (n === W.operator) msg('Operador de cámaras neutralizado: las cámaras ya no pueden avisar', '#6fdc8c', 5); }
@@ -744,6 +775,7 @@ function bulletImpact(x, y, r) {
 }
 // zona del cuerpo que alcanza una bala a esa altura (la cabeza es más estrecha)
 function hitZone(n, hh, ox, oy, dx, dy) {
+  if (n.type === 'dog') return hh >= 2 && hh <= 30 ? (hh > 22 ? 'head' : 'body') : null;
   const S = n.type === 'heavy' ? 1.12 : 1;
   if (hh > 71 * S || hh < 0) return null;
   if (hh >= 54 * S) return rayCircle(ox, oy, dx, dy, n.x, n.y, 7.5) >= 0 ? 'head' : null;
@@ -769,7 +801,7 @@ function playerFire() {
   const FPV = typeof fpOn === 'function' && fpOn();
   const h0 = FPV ? FP.st.eye - 3 : 46;
   let slope = FPV ? Math.tan(FP.st.pitch) : 0;
-  if (FPV && Input.touchMode && W.aimLock) { const t = W.aimLock, d = Math.max(30, dist(p.x, p.y, t.x, t.y)); slope = ((t.type ? 42 * (t.type === 'heavy' ? 1.12 : 1) : CEIL_H - 14) - h0) / d; }
+  if (FPV && Input.touchMode && W.aimLock) { const t = W.aimLock, d = Math.max(30, dist(p.x, p.y, t.x, t.y)); slope = ((t.type ? (t.type === 'dog' ? 16 : 42 * (t.type === 'heavy' ? 1.12 : 1)) : CEIL_H - 14) - h0) / d; }
   const hs = h0 + slope * 22;
   for (let k = 0; k < w.pellets; k++) {
     const a = a0 + rnd.range(-1, 1) * spr; const dx = Math.cos(a), dy = Math.sin(a);
@@ -777,7 +809,7 @@ function playerFire() {
     const r = shotRay(mx, my, hs, sl, dx, dy, 1000);
     let best = null, bt = r.t, zone = 'body';
     for (const n of W.npcs) {
-      if (n.dead || n.gone || n.carried || n.hidden || n.down || n.tied || (n.type === 'civ' && n.state === 'cower')) continue;
+      if (n.dead || n.gone || n.carried || n.hidden || n.down || n.tied || (n.type === 'civ' && n.state === 'cower') || (n.type === 'dog' && n.state === 'flee')) continue;
       const t = rayCircle(mx, my, dx, dy, n.x, n.y, n.r + 1); if (t < 0 || t >= bt) continue;
       const z = FPV ? hitZone(n, hs + sl * t, mx, my, dx, dy) : 'body'; if (!z) continue;
       bt = t; best = n; zone = z;
@@ -785,7 +817,14 @@ function playerFire() {
     let camHit = null;
     for (const c of W.cams) { if (c.dead) continue; const t = rayCircle(mx, my, dx, dy, c.x, c.y, 8); if (t >= 0 && t < bt) { const hh = hs + sl * t; if (FPV && (hh < CEIL_H - 26 || hh > CEIL_H - 2)) continue; bt = t; camHit = c; best = null; } }
     W.tracers.push({ x0: mx, y0: my, x1: mx + dx * bt, y1: my + dy * bt, h0: hs, h1: hs + sl * bt, t: 0.06, col: '255,240,190' });
-    if (best) {
+    if (best && best.type === 'dog') { dogFlee(best); W.hitmark = { t: 0.15 }; }
+    else if (best && shieldBlocks(best, mx, my)) {
+      sparks(best.x + Math.cos(best.ang) * 12, best.y + Math.sin(best.ang) * 12, 6, '#e8f4ff', 180); W.particles.slice(-6).forEach(q => q.h = hs + sl * bt);
+      Sound.at('shieldHit', best.x, best.y, 700, 0.8); W.hitmark = { t: 0.12, shield: true };
+      if (!best.state || best.state !== 'combat') { best.state = 'combat'; best.lastSeen = { x: p.x, y: p.y }; }
+      W.shieldHits = (W.shieldHits || 0) + 1; if (W.shieldHits === 4) hint('shield', 'Los escudos paran las balas de frente: rodéalos, dispara a los costados o lánzales una cegadora [6] para que bajen la guardia.');
+    }
+    else if (best) {
       const sneak = !W.alarm && best.state !== 'combat';
       const helmet = best.type === 'swat' || best.type === 'heavy';
       const zm = zone === 'head' ? (helmet ? 1.6 : 2.6) : zone === 'legs' ? 0.7 : 1;
@@ -865,3 +904,268 @@ function throwCoin(x, y) { const p = W.player; if (p.coins <= 0) return; p.coins
 function cutPower() { if (W.fuseUsed) return; W.fuseUsed = true; W.power = false; W.powerT = W.has('apagon') ? 70 : 38; if (!W.lightOff) W.lightOff = buildLightCanvas(W.L, false); computeLightGrid(W.L, W.L.light, false); msg('Apagón: luces, cámaras y láseres fuera de servicio', '#f2c14e', 5); Sound.play('thud', 1); banner('APAGÓN', fmtTime(W.powerT) + ' de oscuridad', '#f2c14e', 2.2);
   const g = nearestGuard(W.L.fuse.x, W.L.fuse.y); if (g && !W.alarm) investigate(g, W.L.fuse.x, W.L.fuse.y, 6);
 }
+
+// ================= enemigos especiales =================
+const GUARD_NAMES = ['Martínez', 'Ruiz', 'Navarro', 'Ortega', 'Serrano', 'Molina', 'Castro', 'Rubio', 'Vidal', 'Prieto', 'Gil', 'Herrera', 'Ibáñez', 'Lozano'];
+function spawnSpecials(R) {
+  const L = W.L, tg = W.tg, extra = W.diff.guards >= 1 ? 1 : 0;
+  // perros guardianes: patrullan por zonas restringidas (o por todo el edificio de noche)
+  let nd = ({ banco: 1, casino: 1, museo: 2, reserva: 2 })[tg.id] || 0;
+  if (nd && tg.id === 'banco' && !L.night && R.chance(0.5)) nd = 0;
+  if (nd) nd += W.diff.guards >= 3 ? 1 : 0;
+  const rooms = L.rooms.filter(r => r.role !== 'boveda' && r.w >= 3 && r.h >= 3 && (L.night || !r.pub));
+  for (let k = 0; k < nd && rooms.length; k++) {
+    const route = []; for (let j = 0; j < 4; j++) { const p = L.randFree(R.pick(rooms)); route.push({ x: p.x, y: p.y, wait: R.range(1.5, 4) }); }
+    spawnNPC('dog', route[0].x, route[0].y, { route });
+  }
+  // agentes de paisano entre los clientes
+  const na = ({ joyeria: R.chance(0.4) ? 1 : 0, banco: 1, casino: 2, reserva: 2 })[tg.id] || 0;
+  const civs = W.npcs.filter(n => n.type === 'civ' && !n.staff && !n.manager && !n.outside);
+  for (let k = 0; k < Math.min(civs.length - 1, na + (na ? extra : 0)); k++) { const c = civs.splice(R.int(0, civs.length - 1), 1)[0]; c.undercover = true; }
+  for (const n of W.npcs) if (n.type === 'guard') n.name = R.pick(GUARD_NAMES);
+}
+// ---------- perros ----------
+function dogSense(n) {
+  const p = W.player; if (p.downed || !playerSuspicious()) return 0;
+  if (!W.alarm && inVanZone(p.x, p.y)) return 0;
+  const d = dist(n.x, n.y, p.x, p.y), R = (p.crouch ? 62 : 105) * (p.sprint ? 1.35 : 1);
+  if (d < R && losClear(n.x, n.y, p.x, p.y, false)) return 1 - (d / R) * 0.5; // el olfato no depende de la luz ni de hacia dónde mire
+  const v = npcSeesPlayer(n); return v > 0 ? v * 0.8 : 0;
+}
+function dogResume(n) { n.state = n.route.length ? 'patrol' : 'idle'; n.path = null; n.susp = Math.min(n.susp, 0.2); }
+function updateDog(n, dt) {
+  const p = W.player;
+  n.biteT = (n.biteT || 0) - dt; n.barkCD = (n.barkCD || 0) - dt;
+  if (n.state === 'flee') { if (!n.path || followPath(n, dt, 175)) n.gone = true; return; }
+  if (W.alarm && n.state !== 'combat') { n.state = 'combat'; n.path = null; }
+  if (n.state === 'combat') {
+    const d = dist(n.x, n.y, p.x, p.y); n.pathT += dt; n.aimLock = false;
+    if (d > 20) { if (!n.path || n.pathT > 0.5) { setPath(n, p.x, p.y); n.pathT = 0; } followPath(n, dt, 158); }
+    else { n.moving = false; n.ang = Math.atan2(p.y - n.y, p.x - n.x); }
+    if (d < 27 && n.biteT <= 0 && !p.downed) { n.biteT = 0.85; hurtPlayer(9 * W.diff.dmg, n); Sound.at('bite', n.x, n.y, 400, 1); }
+    if (n.barkCD <= 0) { n.barkCD = rnd.range(1.2, 2.2); Sound.at('bark', n.x, n.y, 900, 0.7); }
+    return;
+  }
+  n.percT -= dt;
+  if (n.percT <= 0) {
+    n.percT = 0.1;
+    const s = dogSense(n); n.seesPlayer = s > 0;
+    if (s > 0) { n.susp = Math.min(1.3, n.susp + (0.9 + 2.2 * s) * 0.1 * W.diff.det * (1 - 0.08 * (W.profile.up.sigilo || 0))); n.lastSeen = { x: p.x, y: p.y }; n.lostT = 0; }
+    else { n.susp = Math.max(0, n.susp - 0.015); n.lostT = (n.lostT || 0) + 0.1; }
+    // también olfatea cuerpos y rehenes cercanos
+    if (n.state !== 'bark') { collectEvidenceIfStale(); for (const e of W.evidence) if ((e.kind === 'body' || e.kind === 'tied') && e.ref !== n && dist(n.x, n.y, e.x, e.y) < 90 && losClear(n.x, n.y, e.x, e.y, false)) { n.state = 'bark'; n.barkT = 0; n.lastSeen = { x: e.x, y: e.y }; n.bodyBark = true; n.lostT = 0; break; } }
+  }
+  if (n.state !== 'bark' && n.susp >= 1) { n.state = 'bark'; n.barkT = 0; n.path = null; n.bodyBark = false; say(n, '¡GUAU! ¡GUAU!', 1.6); hint('dog', '¡Un perro te ha olido! Sus ladridos atraen a los guardias: aléjate, distráelo con una moneda [X] o duérmelo por la espalda [F].'); }
+  else if (n.state !== 'bark' && n.state !== 'growl' && n.state !== 'distract' && n.susp > 0.25) { n.state = 'growl'; n.path = null; Sound.at('growl', n.x, n.y, 500, 0.9); say(n, '*Grrr...*', 1.5); if (!W.hintsShown.dogNear) hint('dogNear', 'Un perro gruñe: huele a los intrusos aunque estés a oscuras o a su espalda. Mantén la distancia o agáchate.'); }
+  switch (n.state) {
+    case 'patrol': {
+      if (n.waitT > 0) { n.waitT -= dt; n.moving = false; n.lookT += dt; n.ang = n.wAng + Math.sin(n.lookT * 2.2) * 0.7; if (n.waitT <= 0) { n.ri = (n.ri + 1) % n.route.length; n.path = null; } break; }
+      if (!n.path) { const r = n.route[n.ri]; if (!setPath(n, r.x, r.y)) { n.ri = (n.ri + 1) % n.route.length; n.waitT = 1; n.wAng = n.ang; } }
+      if (n.path && followPath(n, dt, n.speed)) { const r = n.route[n.ri]; n.waitT = r.wait; n.wAng = n.ang; n.lookT = 0; n.path = null; }
+      break;
+    }
+    case 'growl': { n.moving = false; if (n.lastSeen) n.ang += angDiff(n.ang, Math.atan2(n.lastSeen.y - n.y, n.lastSeen.x - n.x)) * Math.min(1, dt * 6); if (n.susp <= 0.08) dogResume(n); break; }
+    case 'distract': {
+      if (n.path && !followPath(n, dt, n.speed * 1.6)) break;
+      n.path = null; n.moving = false; n.investT -= dt; n.lookT += dt; n.ang += Math.sin(n.lookT * 3) * dt * 3;
+      if (n.investT <= 0) dogResume(n);
+      break;
+    }
+    case 'bark': {
+      n.barkT += dt;
+      if (n.barkCD <= 0) { n.barkCD = 0.75; Sound.at('bark', n.x, n.y, 1000, 1); makeNoise(n.x, n.y, 430, 'dog'); if (rnd.chance(0.3)) say(n, '¡GUAU!', 0.8); }
+      if (n.lastSeen) {
+        const dl = dist(n.x, n.y, n.lastSeen.x, n.lastSeen.y); n.pathT += dt;
+        if (dl > 58) { if (!n.path || n.pathT > 0.6) { setPath(n, n.lastSeen.x, n.lastSeen.y); n.pathT = 0; } followPath(n, dt, n.speed * 1.7); } else n.moving = false;
+        n.ang += angDiff(n.ang, Math.atan2(n.lastSeen.y - n.y, n.lastSeen.x - n.x)) * Math.min(1, dt * 8);
+      }
+      if (!n.bodyBark && n.seesPlayer && n.barkT > 10) triggerAlarm('Los ladridos de un perro alertaron a seguridad', n);
+      if (n.lostT > (n.bodyBark ? 9 : 6)) { n.susp = 0.3; say(n, '*olfatea*', 1.4); dogResume(n); }
+      break;
+    }
+    default: n.moving = false;
+  }
+}
+function dogFlee(n) {
+  if (n.state === 'flee') return;
+  n.state = 'flee'; n.susp = 0; Sound.at('yelp', n.x, n.y, 800, 1); say(n, '¡Caiii!', 1.2);
+  const fd = W.L.frontDoor; if (!setPath(n, fd.x + rnd.range(-120, 120), (W.L.roadTop + 2) * T)) n.gone = true;
+  if (!W.alarm) makeNoise(n.x, n.y, 300, 'glass');
+  floatText(n.x, n.y - 24, 'Huye asustado', '#f2c14e');
+  hint('dogShot', 'Los perros huyen al recibir un disparo, pero el aullido atrae a los guardias.');
+}
+// ---------- agentes de paisano ----------
+function revealAgent(n) {
+  const p = W.player;
+  n.type = 'guard'; n.undercover = false; n.agent = true; n.hp = n.maxHp = 95 * W.diff.hp; n.dmg = 8; n.rate = 0.7; n.spread = 0.13; n.speed = 110; n.canUnlock = true;
+  n.route = []; n.post = false; n.points = []; n.homeX = n.x; n.homeY = n.y; n.path = null; n.markT = Math.max(n.markT, 10); n.name = 'el agente';
+  if (W.alarm) { n.state = 'combat'; n.lastSeen = { x: p.x, y: p.y }; n.pathT = 9; }
+  else { n.state = 'idle'; guardAlert(n, p.x, p.y, 'agent'); n.radioT = W.diff.radio * 0.85; }
+  say(n, rnd.pick(['¡Policía! ¡Quieto ahí!', '¡Alto, policía!', '¡Policía! ¡Las manos donde pueda verlas!']), 2.2);
+  hint('agent', '¡Era un policía de paisano! Los agentes de incógnito no se asustan al gritar y van a dar el aviso: neutralízalo ya. Márcalos [T] antes de ponerte la máscara para descubrirlos.');
+}
+// ---------- escudos ----------
+function shieldBlocks(n, ox, oy) { return n.type === 'shield' && !(n.stunT > 0) && Math.abs(angDiff(n.ang, Math.atan2(oy - n.y, ox - n.x))) < 1.15; }
+// ---------- comprobación por radio ----------
+function updateRadioCheck(dt) {
+  if (W.alarm || W.demo || W.ended) return;
+  if (W.radioT == null) W.radioT = rnd.range(50, 70);
+  W.radioT -= dt; if (W.radioT > 0) return;
+  W.radioT = rnd.range(45, 65);
+  const missing = W.npcs.filter(n => n.type === 'guard' && n.down && !n.dead && !n.pager && !n.radioChecked);
+  if (!missing.length) return;
+  const m = rnd.pick(missing); m.radioChecked = true;
+  let g = null, bd = 1e9; for (const n of W.npcs) { if (n.type !== 'guard' || n.down || n.dead || n.tied || n.operator || n.outside || n.state === 'alert' || n.state === 'combat') continue; const d = dist(n.x, n.y, m.homeX, m.homeY); if (d < bd) { bd = d; g = n; } }
+  if (!g) return;
+  msg(`Radio: «${m.name || 'Compañero'}, ¿me recibes?» Un guardia va a mirar su puesto: que no encuentre nada allí.`, '#ffb35a', 6, 'pager');
+  Sound.at('pager', g.x, g.y, 900, 0.5);
+  investigate(g, m.homeX, m.homeY, 6); g.susp = Math.max(g.susp, 0.35);
+  say(g, `¿${m.name || 'Compañero'}? No contesta... Voy a ver.`, 2.6);
+  hint('radioCheck', 'Los guardias se comunican por radio: si uno deja de responder, otro irá a buscarlo a su puesto. Esconde los cuerpos lejos de donde estaban.');
+}
+// ---------- granada cegadora del jugador ----------
+function useFlashbang(x, y) {
+  const p = W.player; if (!p.flashbangs || p.flashbangs <= 0) return;
+  p.flashbangs--;
+  const d = clamp(dist(p.x, p.y, x, y), 60, 320), a = p.ang;
+  const hit = castRay(p.x, p.y, Math.cos(a), Math.sin(a), d, solidAtFlying), Lr = Math.max(30, hit - 14), fly = 0.55 + Lr / 1000;
+  W.grenades.push({ x: p.x + Math.cos(a) * 14, y: p.y + Math.sin(a) * 14, z: 44, vx: Math.cos(a) * Lr / fly, vy: Math.sin(a) * Lr / fly, vz: 0.5 * 600 * fly - 44 / fly, fuse: 1.3, spin: 0, player: true });
+  Sound.play('pin', 1);
+  hint('myFlash', 'Aparta la vista o ponte a cubierto: la cegadora también te ciega a ti si la miras de cerca.');
+}
+
+// ================= objetivo extra =================
+// devuelve 'ok' (cumplido), 'fail' (ya imposible) o 'pending'
+function bonusState(final) {
+  const b = W.bonus; if (!b) return null;
+  const total = W.secured + W.pocket;
+  switch (b) {
+    case 'rapido': return W.t > bonusTime(W.tg) ? 'fail' : final ? 'ok' : 'pending';
+    case 'intocable': return W.stats.detections > 0 || W.alarm ? 'fail' : final ? 'ok' : 'pending';
+    case 'pacifista': return W.stats.shots > 0 ? 'fail' : final ? 'ok' : 'pending';
+    case 'limpio': { const vis = W.npcs.some(n => (n.down || n.tied || n.dead) && !n.hidden && !n.carried && !n.gone); return final ? (vis ? 'fail' : 'ok') : (vis ? 'pending' : 'pending'); }
+    case 'codicia': return total >= W.L.minTake * 2 ? 'ok' : 'pending';
+    case 'especial': return W.specialSecured || W.specialTaken ? 'ok' : 'pending';
+  }
+  return null;
+}
+// nota por puntos (S a D; F si no escapas)
+function gradeScore(res) {
+  if (!res.escaped) return { grade: 'F', score: 0 };
+  let s = 0;
+  if (res.met) s += 30;
+  if (res.stealth) s += 25;
+  if (res.stats.kills === 0) s += 15;
+  if (res.bonusOk) s += 15;
+  if (res.special) s += 10;
+  s += Math.round(10 * clamp(1 - (res.time - 120) / (240 + res.stars * 120), 0, 1));
+  s -= Math.min(15, res.stats.detections * 3) + res.stats.civHurt * 10;
+  s = clamp(s, 0, 100);
+  return { grade: s >= 88 ? 'S' : s >= 70 ? 'A' : s >= 50 ? 'B' : s >= 30 ? 'C' : 'D', score: s };
+}
+
+// ================= imprevistos =================
+const EVENTS = {
+  ronda: { name: 'Inspección sorpresa', icon: 'eye', col: '#ff8c5a' },
+  canina: { name: 'Unidad canina', icon: 'shield', col: '#ff8c5a' },
+  soplo: { name: 'Soplo a la policía', icon: 'phone', col: '#ff3b4e' },
+  mantenimiento: { name: 'Mantenimiento eléctrico', icon: 'bolt', col: '#f2c14e' },
+  entrega: { name: 'Entrega de efectivo', icon: 'cash', col: '#6fdc8c' },
+  vip: { name: 'Cliente VIP', icon: 'star', col: '#6fdc8c' }
+};
+function planEvents() {
+  const tg = W.tg, L = W.L;
+  const pool = ['ronda', 'soplo', 'entrega'];
+  if (L.fuse) pool.push('mantenimiento');
+  if (tg.stars >= 2) pool.push('canina');
+  if (L.open && tg.civs[1] > 0) pool.push('vip');
+  const n = (tg.stars <= 1 ? 1 : 2) + (W.contract.diff === 'leyenda' ? 1 : 0);
+  const out = []; let t = rnd.range(45, 85);
+  while (out.length < n && pool.length) { const id = pool.splice(rnd.int(0, pool.length - 1), 1)[0]; out.push({ id, t, done: false }); t += rnd.range(40, 75); }
+  return out;
+}
+function eventBanner(id, sub) { const e = EVENTS[id]; banner('IMPREVISTO: ' + e.name.toUpperCase(), sub, e.col, 4); msg(sub, e.col, 7, e.icon); Sound.play('susp', 0.6); }
+function tourRoute(R, nPts, restrictedFirst) {
+  const L = W.L; let rooms = L.rooms.filter(r => r.role !== 'boveda' && r.w >= 3 && r.h >= 3);
+  if (restrictedFirst) { const rr = rooms.filter(r => !r.pub); if (rr.length >= 2) rooms = rr.concat(rooms.filter(r => r.pub).slice(0, 1)); }
+  const route = []; for (let j = 0; j < nPts; j++) { const p = L.randFree(rnd.pick(rooms)); route.push({ x: p.x, y: p.y, wait: rnd.range(2, 4.5) }); }
+  return route;
+}
+function startEvent(e) {
+  const L = W.L, fd = L.frontDoor, p = W.player;
+  const entry = { x: fd.x, y: fd.y + 34 };
+  switch (e.id) {
+    case 'ronda': {
+      const route = tourRoute(rnd, 5, true); route.push({ x: entry.x, y: entry.y, wait: 0.1 });
+      const n = spawnNPC('guard', entry.x, entry.y, { route, pal: PAL.inspector }); n.inspector = true; n.det = 1.35; n.name = 'el supervisor'; n.ri = 0;
+      say(n, 'Inspección. A ver cómo está esto.', 2.5);
+      eventBanner('ronda', 'Un supervisor ha llegado y va a recorrer las salas restringidas: detecta más rápido que un guardia. Se irá al terminar.');
+      break;
+    }
+    case 'canina': {
+      const route = tourRoute(rnd, 4, true);
+      const g = spawnNPC('guard', entry.x - 14, entry.y, { route: route.map(r => ({ ...r })) }); g.name = rnd.pick(GUARD_NAMES);
+      const d = spawnNPC('dog', entry.x + 14, entry.y, { route: route.map(r => ({ ...r, wait: r.wait + 0.5 })) });
+      eventBanner('canina', 'Ha llegado un guardia con un perro: huele a los intrusos aunque no te vea. Distráelo con monedas o evítalo.');
+      break;
+    }
+    case 'soplo': {
+      W.tipped = true;
+      for (const n of W.npcs) if (n.type === 'guard') n.det = Math.max(n.det || 1, 1.15);
+      eventBanner('soplo', 'Alguien ha dado un soplo: los guardias están nerviosos y, si salta la alarma, la policía llegará mucho antes.');
+      break;
+    }
+    case 'mantenimiento': {
+      if (!W.power) { msg('El mantenimiento eléctrico se ha suspendido', '#95a1b3', 4, 'bolt'); break; }
+      W.power = false; W.powerT = 25; if (!W.lightOff) W.lightOff = buildLightCanvas(L, false); computeLightGrid(L, L.light, false);
+      Sound.play('thud', 1); banner('APAGÓN PROGRAMADO', '25 s sin luces ni cámaras: ¡aprovecha!', '#f2c14e', 3);
+      break;
+    }
+    case 'entrega': {
+      const rooms = L.rooms.filter(r => !r.pub && r.role !== 'boveda' && r.w >= 3 && r.h >= 3);
+      if (!rooms.length) break;
+      rooms.sort((a, b) => dist(b.cx, b.cy, p.x, p.y) - dist(a.cx, a.cy, p.x, p.y));
+      const r = rooms[Math.min(rooms.length - 1, rnd.int(0, 1))], pt = L.randFree(r, true);
+      const value = Math.max(500, Math.round(L.minTake * 0.28 / 50) * 50);
+      W.delivery = { x: pt.x, y: pt.y, value, t: 80, max: 80 };
+      eventBanner('entrega', `Un mensajero ha dejado un maletín con ${fmt$(value)} en una sala restringida. En 80 s lo guardarán en la caja fuerte.`);
+      break;
+    }
+    case 'vip': {
+      const pts = []; for (const r of L.rooms.filter(r => r.pub)) for (let k = 0; k < 2; k++) pts.push(L.randFree(r));
+      const off = L.rooms.find(r => r.role === 'oficina'); if (off) pts.push(L.randFree(off));
+      const value = Math.max(800, Math.round(L.minTake * 0.35 / 50) * 50);
+      const v = spawnNPC('civ', entry.x, entry.y, { points: pts, pal: PAL.vip }); v.vip = true; v.briefcase = value; v.vipT = 110; v.state = 'wander';
+      const g = spawnNPC('guard', entry.x + 20, entry.y + 10, { route: [{ x: entry.x, y: entry.y, wait: 0.3 }] }); g.escortOf = v; g.name = 'el escolta'; v.escort = g;
+      say(v, 'Vengo a revisar mi caja de seguridad.', 2.5);
+      eventBanner('vip', `Ha llegado un cliente VIP con un maletín (${fmt$(value)}) y su escolta. Róbaselo por la espalda sin que el escolta te vea.`);
+      break;
+    }
+  }
+}
+function updateEvents(dt) {
+  if (W.demo || W.ended || !W.events) return;
+  for (const e of W.events) {
+    if (e.done) continue;
+    if (e.id === 'mantenimiento' && !e.warned && W.t > e.t - 20 && !W.alarm) { e.warned = true; msg('Megafonía: «Corte de luz por mantenimiento en 20 segundos»', '#f2c14e', 6, 'bolt'); Sound.play('beep', 0.6); }
+    if (W.t < e.t) continue;
+    e.done = true; if (!W.alarm) { e.started = true; startEvent(e); }
+  }
+  const D = W.delivery;
+  if (D) { D.t -= dt; if (D.t <= 0) { W.delivery = null; msg('Han guardado el maletín de la entrega en la caja fuerte', '#95a1b3', 4, 'cash'); } }
+  for (const n of W.npcs) {
+    if (n.inspector && !n.down && !n.dead && n.state === 'patrol' && n.ri === n.route.length - 1 && dist(n.x, n.y, n.route[n.ri].x, n.route[n.ri].y) < 48) { n.gone = true; msg('El supervisor se ha marchado', '#6fdc8c', 3, 'eye'); }
+    if (n.escortOf) {
+      const v = n.escortOf;
+      if (n.state === 'patrol' && !v.down && !v.tied && !v.gone && v.state !== 'cower') { n.escT = (n.escT || 0) - dt; if (n.escT <= 0) { n.escT = 0.6; const a = v.ang + 0.75; n.route = [{ x: v.x + Math.cos(a) * 34, y: v.y + Math.sin(a) * 34, wait: 0.2 }]; n.ri = 0; n.path = null; n.waitT = 0; } }
+      if (v.gone && !n.down && n.state === 'patrol') n.gone = true;
+      if ((v.down || v.tied) && !W.alarm && n.state !== 'alert' && n.state !== 'combat' && canSeePoint(n, v.x, v.y, 2.6, 300)) guardAlert(n, v.x, v.y, v.tied ? 'tied' : 'body');
+    }
+    if (n.vip && !n.down && !n.tied && !n.gone) {
+      n.vipT -= dt;
+      if (n.vipT <= 0 && n.state === 'wander' && !n.leaving) { n.leaving = true; n.points = [{ x: L_exit().x, y: L_exit().y }]; n.path = null; n.waitT = 0; say(n, 'Bueno, me marcho.', 2); }
+      if (n.leaving && dist(n.x, n.y, L_exit().x, L_exit().y) < 40) { n.gone = true; if (n.briefcase) msg('El VIP se ha ido con su maletín', '#95a1b3', 4, 'star'); }
+    }
+  }
+}
+function L_exit() { const fd = W.L.frontDoor; return { x: fd.x, y: (W.L.roadTop + 1) * T }; }

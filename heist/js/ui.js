@@ -2,7 +2,7 @@
 // ===== Interfaz: perfil, menús, contratos, planificación, tienda, resultados y ajustes =====
 const SAVE_KEY = 'golpeMaestro.v1';
 const DEFAULT_SETTINGS = { sfx: 0.8, music: 0.45, view: 'fp', gfx: 'auto', sens: '1', cones: true, hud: 'm', shake: true, hints: true, coach: true, aimAssist: true, vibrate: true, touchSize: 'n' };
-function defaultProfile() { return { cash: 2500, xp: 0, up: {}, weapons: ['pistola'], mask: 'payaso', contracts: [], stats: { heists: 0, wins: 0, ghost: 0, best: 0, total: 0 }, settings: { ...DEFAULT_SETTINGS }, lastLoadout: null, seenHelp: false }; }
+function defaultProfile() { return { cash: 2500, xp: 0, up: {}, weapons: ['pistola'], mask: 'payaso', contracts: [], records: {}, stats: { heists: 0, wins: 0, ghost: 0, best: 0, total: 0 }, settings: { ...DEFAULT_SETTINGS }, lastLoadout: null, seenHelp: false }; }
 let Profile = (() => {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -25,11 +25,13 @@ function genContract(targetId) {
   const nm = rnd.chance(0.25) ? 0 : rnd.chance(0.6) ? 1 : 2;
   const mods = [];
   while (mods.length < nm) { const m = rnd.pick(keys); if (!mods.includes(m) && !(m === 'laseres' && !tg.lasers)) mods.push(m); }
-  return { id: 'c' + Date.now().toString(36) + rnd.int(0, 9999), target: tg.id, seed: rnd.int(1, 2 ** 30), night: rnd.chance(tg.nightChance), mods, diff: 'normal' };
+  return { id: 'c' + Date.now().toString(36) + rnd.int(0, 9999), target: tg.id, seed: rnd.int(1, 2 ** 30), night: rnd.chance(tg.nightChance), mods, diff: 'normal', bonus: pickBonus(tg) };
 }
 function ensureContracts() {
   const lvl = repLevel();
   Profile.contracts = (Profile.contracts || []).filter(c => TARGET[c.target] && TARGET[c.target].rep <= lvl);
+  for (const c of Profile.contracts) if (!c.bonus) c.bonus = pickBonus(TARGET[c.target]);
+  Profile.records = Profile.records || {};
   const have = new Set(Profile.contracts.map(c => c.target));
   for (const t of TARGETS) if (t.rep <= lvl && !have.has(t.id) && Profile.contracts.length < 6) Profile.contracts.push(genContract(t.id));
   while (Profile.contracts.length < Math.min(4, 2 + lvl)) Profile.contracts.push(genContract());
@@ -162,8 +164,8 @@ function showBoard() {
       <div class="bp"><canvas data-bp="${i}" aria-hidden="true"></canvas><span class="tag">${icon(c.night ? 'moon' : 'sun')} ${c.night ? 'Noche' : 'Día'}</span><span class="stamp">${esc(tg.sign)}</span></div>
       <div class="body">
         <div class="c-row"><h3 class="c-name">${esc(tg.name)}</h3>${starsHtml(tg.stars)}</div>
-        <p>${esc(tg.desc)}</p>
-        <div class="mods">${c.mods.length ? c.mods.map(m => `<span class="mod ${MODS[m].good ? 'good' : 'bad'}" title="${esc(MODS[m].desc)}">${icon(MODS[m].icon)} ${esc(MODS[m].name)}</span>`).join('') : '<span class="mod">Sin condiciones especiales</span>'}</div>
+        ${recordHtml(tg.id)}<p>${esc(tg.desc)}</p>
+        <div class="mods">${c.mods.length ? c.mods.map(m => `<span class="mod ${MODS[m].good ? 'good' : 'bad'}" title="${esc(MODS[m].desc)}">${icon(MODS[m].icon)} ${esc(MODS[m].name)}</span>`).join('') : '<span class="mod">Sin condiciones especiales</span>'}${bonusHtml(c)}</div>
         <div class="c-foot"><span>Botín potencial<b>hasta ${fmt$(estimateRange(tg))}+</b></span><button class="btn gold plan-btn" data-i="${i}" aria-label="Planificar ${esc(tg.name)}">Planificar ${icon('next')}</button></div>
       </div>
     </article>`;
@@ -198,6 +200,9 @@ function planAdvice(L, contract) {
   if (L.open && civs) out.push(['shout', `<b>Civiles (${civs}):</b> si te ven con máscara, llamarán a la policía. Grita para que se tiren al suelo, átalos y llévatelos de la vista de los guardias.`]);
   if (lasers) out.push(['warn', '<b>Láseres:</b> cruzarlos dispara la alarma. Pasa cuando parpadeen o apágalos con el apagón o el terminal.']);
   if (L.inter.some(i => i.kind === 'case')) out.push(['gem', '<b>Vitrinas:</b> romperlas hace ruido. El cortavidrios las abre en silencio.']);
+  if (['banco', 'casino', 'museo', 'reserva'].includes(tg.id)) out.push(['shield', '<b>Perros guardianes:</b> probables. Huelen a los intrusos aunque no te vean: lleva monedas para distraerlos o una granada cegadora.']);
+  if (L.open && ['joyeria', 'banco', 'casino', 'reserva'].includes(tg.id)) out.push(['users', '<b>Policía de paisano:</b> el informador cree que hay agentes entre los clientes. Llevan pinganillo y no se asustan al gritar: márcalos antes de actuar.']);
+  if (L.vents && L.vents.length) out.push(['door', `<b>Conductos:</b> ${L.vents.length} rejilla${L.vents.length > 1 ? 's' : ''} de ventilación comunican salas: rutas para evitar cámaras y guardias.`]);
   return out;
 }
 function planRecommend(L, contract, reveal) {
@@ -236,6 +241,7 @@ function showPlan(contract) {
             <div class="bpview" style="margin-top:12px"><canvas id="bpc" style="height:${Math.round(220)}px" aria-label="${reveal ? 'Planos del edificio' : 'Planos no disponibles'}" role="img"></canvas></div>
             ${reveal ? '' : '<p class="muted">Sin planos: compra el activo «Planos del edificio» o explora de incógnito para descubrir la distribución.</p>'}
             ${contract.mods.length ? `<div class="mods" style="margin-top:10px">${contract.mods.map(m => `<span class="mod ${MODS[m].good ? 'good' : 'bad'}">${icon(MODS[m].icon)} ${esc(MODS[m].name)}: ${esc(MODS[m].desc)}</span>`).join('')}</div>` : ''}
+            <div class="mods" style="margin-top:8px">${bonusHtml(contract)}<span class="mod">${icon('warn')} Imprevistos: ${tg.stars <= 1 ? 'uno' : 'dos'} a lo largo del golpe</span></div>
             <div class="intel">
               <div>${icon('target')}<span>Botín mínimo del contrato: <b>${fmt$(L.minTake)}</b></span></div>
               ${tg.special ? `<div>${icon('gem')}<span>Objetivo opcional: <b>${esc(tg.special.name)}</b> (${fmt$(L.specialValue)})</span></div>` : ''}
@@ -288,19 +294,19 @@ function launchHeist(contract, loadout) {
   if (Touch.isTouch && innerHeight > innerWidth * 1.15) setTimeout(() => toast('Consejo: gira el móvil en horizontal para ver más del edificio'), 1200);
   cv.focus && cv.focus();
 }
-function gradeOf(res) {
-  if (!res.escaped) return 'F';
-  if (res.met && res.stealth && res.stats.kills === 0) return 'S';
-  if (res.met && (res.stealth || res.stats.kills === 0)) return 'A';
-  if (res.met) return 'B';
-  return 'C';
-}
+function gradeOf(res) { return res.grade || gradeScore(res).grade; }
+function recordHtml(tid) { const r = (Profile.records || {})[tid]; return r ? `<span class="rec" title="Tu mejor golpe aquí">${icon('trophy')} ${r.grade} · ${fmt$(r.payout)}</span>` : ''; }
+function bonusHtml(c) { const B = c.bonus && BONUSES[c.bonus]; return B ? `<span class="mod bonus" title="Objetivo extra opcional">${icon(B.icon)} ${esc(B.name)}: ${esc(B.text(TARGET[c.target]))} · +${Math.round(B.pct * 100)} %</span>` : ''; }
 Game.onEnd = (res) => {
   Touch.show(false);
   document.body.classList.remove('playing');
   Profile.stats.heists++;
   if (res.escaped) { Profile.stats.wins++; if (res.stealth) Profile.stats.ghost++; Profile.stats.best = Math.max(Profile.stats.best, res.payout); Profile.stats.total += res.payout; }
   const lvlBefore = repLevel();
+  const tid = res.contract.target, prevRec = (Profile.records = Profile.records || {})[tid];
+  const g0 = gradeOf(res); let newRec = false;
+  if (res.escaped && (!prevRec || GRADES.indexOf(g0) > GRADES.indexOf(prevRec.grade) || (g0 === prevRec.grade && res.payout > prevRec.payout))) { Profile.records[tid] = { grade: g0, payout: Math.max(res.payout, prevRec ? prevRec.payout : 0), time: res.time }; newRec = true; }
+  else if (res.escaped && prevRec && res.payout > prevRec.payout) prevRec.payout = res.payout;
   Profile.cash += res.payout; Profile.xp += res.xp;
   const lvlAfter = repLevel();
   Profile.contracts = Profile.contracts.filter(c => c.id !== res.contract.id);
@@ -312,7 +318,9 @@ Game.onEnd = (res) => {
     <div class="res-card" role="dialog" aria-labelledby="res-t"><div class="res-a">
       <div class="grade ${g === 'C' || g === 'F' ? 'c' : ''}" aria-label="Nota ${g}">${g}</div>
       <h2 class="res-title" id="res-t">${res.escaped ? (res.stealth ? 'Golpe fantasma' : 'Golpe completado') : 'Golpe fallido'}</h2>
-      <div class="res-sub">${res.escaped ? esc(TARGET[res.contract.target].name) + ' · ' + fmtTime(res.time) : esc(res.reason)}</div>
+      <div class="res-sub">${res.escaped ? esc(TARGET[res.contract.target].name) + ' · ' + fmtTime(res.time) : esc(res.reason)}
+      ${res.escaped ? `<div class="res-score">Puntuación ${res.score}/100${newRec ? ' · <b class="newrec">¡Nuevo récord!</b>' : prevRec ? ' · Récord: ' + prevRec.grade : ''}</div>` : ''}
+      ${res.events && res.events.length ? `<div class="res-events">${res.events.map(id => `<span class="mod">${icon(EVENTS[id].icon)} ${esc(EVENTS[id].name)}</span>`).join('')}</div>` : ''}</div>
       </div><div class="res-b">
       <div class="res-lines">${res.lines.map(([l, v]) => `<div class="sumrow ${v < 0 ? 'neg' : v > 0 ? 'pos' : ''}"><span>${esc(l)}</span><b>${v ? fmt$(v) : '—'}</b></div>`).join('')}</div>
       <div class="res-total"><span>Cobras</span><b id="payout" aria-live="polite">${fmt$(0)}</b></div>
@@ -406,6 +414,10 @@ const SOLUTIONS = [
   ['bolt', 'Láseres y zonas muy iluminadas', 'El cuadro eléctrico de fuera corta la luz: cámaras y láseres se apagan, pero los guardias sacan la linterna.'],
   ['bag', 'Bolsas pesadas', 'Lánzalas [G] por encima de mostradores y hacia la furgoneta. Con oro encima no puedes correr.'],
   ['door', 'No hay forma de pasar sin que te vean', 'Busca rejillas de ventilación (azules en el plano): gatea [E] por el conducto hasta la otra sala. Las ventanas se cortan en silencio con el cortavidrios y se saltan [E].'],
+  ['shield', 'Un perro guardián', 'Huele a los intrusos aunque estés a oscuras o a su espalda (el círculo del suelo marca su olfato). Distráelo con una moneda [X], duérmelo por la espalda [F] o aturde con la cegadora [6]. Si ladra mucho rato, salta la alarma.'],
+  ['users', 'Clientes que te miran demasiado', 'Puede ser un policía de paisano (lleva pinganillo): no se asusta al gritar y da el aviso. Márcalo [T] para descubrirlo y derríbalo por la espalda.'],
+  ['flash', 'Policías con escudo', 'Paran las balas de frente: rodéalos, dispara a los costados o lánzales una granada cegadora [6] para que bajen la guardia.'],
+  ['warn', 'Imprevistos', 'A mitad del golpe pueden llegar un supervisor, un perro, un cliente VIP con maletín o una entrega de efectivo, o cortarse la luz. Adáptate: algunos son oportunidades.'],
   ['eyeoff', 'Pasos que delatan', 'El mármol y las baldosas suenan mucho; la moqueta y el césped casi nada. Agáchate o camina despacio en suelos duros.']
 ];
 function showHelp(back) {
@@ -417,7 +429,7 @@ function showHelp(back) {
     ...(fpv ? [[k('Ratón'), 'Mirar (haz clic para capturarlo)'], [k('Clic'), 'Disparar'], [k('←', '→'), 'Girar sin ratón']] : [[k('Ratón'), 'Apuntar y disparar']]), [k('R'), 'Recargar'],
     [k('E'), 'Interactuar (mantener)'], [k('H'), 'Acción alternativa: termita'], [k('M'), 'Ponerse la máscara (mantener)'], [k('F'), 'Derribo silencioso por la espalda'],
     [k('Q'), 'Gritar: los civiles se tiran al suelo'], [k('G'), 'Lanzar bolsa o soltar cuerpo'], [k('X'), 'Lanzar moneda para distraer'], [k('T'), fpv ? 'Marcar a quien está en el centro de la mira' : 'Marcar a quien está bajo el cursor'],
-    [k('1', '2', '3', '4', '5'), 'Hacker · Francotirador · ECM · Humo · Botiquín'], [k('Tab'), 'Plano del edificio'], [k('Esc'), 'Pausa · volver en los menús']];
+    [k('1', '2', '3', '4', '5'), 'Hacker · Francotirador · ECM · Humo · Botiquín'], [k('6'), 'Granada cegadora'], [k('Tab'), 'Plano del edificio'], [k('Esc'), 'Pausa · volver en los menús']];
   const tl = [['hand', 'Usar (mantener)'], ['fist', 'Derribo'], ['shout', 'Gritar'], ['bag', 'Lanzar bolsa'], ['crouch', 'Agacharse'], ['run', 'Correr'], ['reload', 'Recargar'], ['mask', 'Máscara (mantener)'], ['tools', 'Equipo'], ['map', 'Plano'], ['pause', 'Pausa']];
   el(`<div class="screen center help"><div class="res-card wide" role="dialog" aria-labelledby="hp-t">
     <h2 class="res-title" id="hp-t">Cómo jugar</h2>
@@ -436,7 +448,8 @@ function showHelp(back) {
         <li>Corta la luz, neutraliza al vigilante de las cámaras o hackea su terminal. Lanza monedas para distraer.</li>
       </ul></div>
       <div>${touch ? `<h3>${icon('touch')} Controles táctiles</h3><p class="muted" style="margin-bottom:10px">${fpv ? 'Toca la mitad izquierda para moverte y desliza el dedo por la derecha para mirar. El joystick derecho también gira y, si lo llevas al borde, dispara (con ayuda al apuntar).' : 'Toca cualquier punto de la mitad izquierda para moverte. El joystick derecho apunta y, si lo llevas al borde, dispara (con ayuda al apuntar).'} Toca a un enemigo para marcarlo. Los botones que brillan en dorado son los que puedes usar ahora mismo.</p><div class="tlegend">${tl.map(([i, n]) => `<div><span class="ic">${icon(i)}</span>${n}</div>`).join('')}</div>` : `<h3>${icon('hud')} Controles</h3><div class="keys">${keys.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('')}</div>`}
-      <h3>${icon('bell')} Si suena la alarma</h3><ul><li>La policía llega en oleadas cada vez más duras, con pausas entre asaltos. Aprovecha las pausas para mover el botín.</li><li>El blindaje se regenera; la salud no. Recoge munición de los agentes abatidos.</li><li><b>Cobertura:</b> agachado tras un mostrador o una mesa las balas dan en el mueble. Si te quedas quieto, te flanquearán o lanzarán una <b>granada cegadora</b>: date la vuelta al oír el clic.</li><li>Un tiro en la cabeza hace mucho más daño; los cascos de los GEO lo reducen.</li></ul></div>
+      <h3>${icon('bell')} Si suena la alarma</h3><ul><li>La policía llega en oleadas cada vez más duras, con pausas entre asaltos. Aprovecha las pausas para mover el botín.</li><li>El blindaje se regenera; la salud no. Recoge munición de los agentes abatidos.</li><li><b>Cobertura:</b> agachado tras un mostrador o una mesa las balas dan en el mueble. Si te quedas quieto, te flanquearán o lanzarán una <b>granada cegadora</b>: date la vuelta al oír el clic.</li><li>Un tiro en la cabeza hace mucho más daño; los cascos de los GEO lo reducen.</li></ul>
+      <h3>${icon('trophy')} Nota y récords</h3><ul><li>Cada contrato trae un <b>objetivo extra</b> opcional con recompensa (huir rápido, no disparar, que nadie te detecte...).</li><li>Al terminar recibes una nota de la S a la D según botín, sigilo, bajas, rapidez y objetivo extra. Tu mejor nota en cada edificio queda como récord.</li></ul></div>
     </div>
     <h3 style="margin-top:18px">${icon('tools')} Cada problema tiene su herramienta</h3>
     <div class="solve">${SOLUTIONS.map(([ic, pr, so]) => `<div class="sv"><span class="ic">${icon(ic)}</span><div><b>${pr}</b><span>${keyText(so, true)}</span></div></div>`).join('')}</div>

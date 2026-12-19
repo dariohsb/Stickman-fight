@@ -7,7 +7,7 @@ const Touch = (() => {
   const sticks = {};
   const btn = (k, ic, label, cls = '', aria) => `<button class="tb ${cls}" data-k="${k}" aria-label="${aria || label}">${icon(ic)}<span>${label}</span></button>`;
   // equipo: tecla, icono, etiqueta, campo del jugador
-  const GEAR_BTNS = [['KeyX', 'coin', 'Moneda', 'coins'], ['Digit4', 'smoke', 'Humo', 'smoke'], ['Digit3', 'ecm', 'ECM', 'ecm'], ['Digit5', 'medkit', 'Botiquín', 'medkits'], ['Digit1', 'laptop', 'Hacker', 'hackerUses'], ['Digit2', 'scope', 'Tirador', 'sniperUses'], ['KeyT', 'flag', 'Marcar', null]];
+  const GEAR_BTNS = [['KeyX', 'coin', 'Moneda', 'coins'], ['Digit4', 'smoke', 'Humo', 'smoke'], ['Digit6', 'flash', 'Cegadora', 'flashbangs'], ['Digit3', 'ecm', 'ECM', 'ecm'], ['Digit5', 'medkit', 'Botiquín', 'medkits'], ['Digit1', 'laptop', 'Hacker', 'hackerUses'], ['Digit2', 'scope', 'Tirador', 'sniperUses'], ['KeyT', 'flag', 'Marcar', null]];
   function build() {
     root.innerHTML = `
       <div class="stick left" id="tsL" aria-label="Joystick de movimiento"><div class="knob">${icon('run')}</div><span class="lbl">Mover · o toca a la izquierda</span></div>

@@ -1,7 +1,7 @@
 'use strict';
 // ===== Audio sintetizado con Web Audio: efectos posicionales y música adaptativa =====
 const Sound = (() => {
-  let ctx = null, master, sfxBus, musBus, comp, noiseBuf;
+  let ctx = null, master, sfxBus, musBus, comp, noiseBuf, muffleF;
   const st = { sfx: 0.8, music: 0.45, muted: false };
   let lx = 0, ly = 0;
   function init() {
@@ -9,7 +9,7 @@ const Sound = (() => {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     ctx = new AC();
     comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(ctx.destination);
-    master = ctx.createGain(); master.connect(comp);
+    master = ctx.createGain(); muffleF = ctx.createBiquadFilter(); muffleF.type = 'lowpass'; muffleF.frequency.value = 22000; muffleF.Q.value = 0.5; master.connect(muffleF); muffleF.connect(comp);
     sfxBus = ctx.createGain(); sfxBus.connect(master);
     musBus = ctx.createGain(); musBus.connect(master);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -37,6 +37,12 @@ const Sound = (() => {
     shot(v) { const t = now(); noise(t, 0.22, { freq: 2600, sweep: 280, vol: 0.9 * v }); tone(t, 140, 0.14, { type: 'triangle', slide: 45, vol: 0.7 * v }); noise(t + 0.02, 0.4, { freq: 500, vol: 0.18 * v, type: 'lowpass' }); },
     smg(v) { const t = now(); noise(t, 0.12, { freq: 2400, sweep: 400, vol: 0.7 * v }); tone(t, 120, 0.08, { type: 'triangle', slide: 50, vol: 0.5 * v }); },
     flashbang(v) { const t = now(); noise(t, 0.5, { freq: 3200, sweep: 200, vol: 1.1 * v }); tone(t, 70, 0.4, { type: 'triangle', slide: 30, vol: 0.9 * v }); tone(t + 0.1, 3700, 2.6, { type: 'sine', vol: 0.1 * v }); },
+    bark(v) { const t = now(); for (let k = 0; k < 2; k++) { const t0 = t + k * 0.16; tone(t0, 420 + Math.random() * 60, 0.09, { type: 'sawtooth', slide: 240, vol: 0.32 * v, filter: 1500 }); noise(t0, 0.07, { type: 'bandpass', freq: 900, q: 2, vol: 0.3 * v }); } },
+    growl(v) { const t = now(); tone(t, 85, 0.7, { type: 'sawtooth', slide: 70, vol: 0.16 * v, filter: 420, att: 0.12 }); noise(t, 0.7, { type: 'bandpass', freq: 220, q: 3, vol: 0.12 * v, att: 0.15 }); },
+    yelp(v) { const t = now(); tone(t, 900, 0.25, { type: 'sawtooth', slide: 1500, vol: 0.25 * v, filter: 2400 }); tone(t + 0.25, 1300, 0.3, { type: 'sawtooth', slide: 700, vol: 0.2 * v, filter: 2400 }); },
+    bite(v) { const t = now(); noise(t, 0.08, { type: 'bandpass', freq: 1400, q: 1.5, vol: 0.5 * v }); tone(t, 300, 0.12, { type: 'sawtooth', slide: 160, vol: 0.2 * v, filter: 1200 }); },
+    shieldHit(v) { const t = now(); tone(t, 1700 + Math.random() * 500, 0.18, { type: 'triangle', slide: 900, vol: 0.25 * v }); noise(t, 0.1, { type: 'highpass', freq: 3000, vol: 0.3 * v }); },
+    pin(v) { const t = now(); tone(t, 3100, 0.04, { type: 'square', vol: 0.06 * v }); tone(t + 0.07, 2300, 0.05, { type: 'square', vol: 0.05 * v }); },
     vent(v) { const t = now(); for (let k = 0; k < 4; k++) noise(t + k * 0.22, 0.12, { freq: 900, vol: 0.22 * v }); tone(t, 220, 0.3, { type: 'square', slide: 180, vol: 0.04 * v }); },
     shotgun(v) { const t = now(); noise(t, 0.4, { freq: 1800, sweep: 160, vol: 1 * v }); tone(t, 90, 0.25, { type: 'triangle', slide: 35, vol: 0.9 * v }); noise(t + 0.05, 0.6, { freq: 400, vol: 0.25 * v }); },
     rifle(v) { const t = now(); noise(t, 0.2, { freq: 3200, sweep: 300, vol: 0.85 * v }); tone(t, 180, 0.1, { type: 'square', slide: 60, vol: 0.35 * v, filter: 900 }); noise(t + 0.03, 0.5, { freq: 600, vol: 0.2 * v }); },
@@ -79,6 +85,14 @@ const Sound = (() => {
   function play(name, vol = 1) { if (!ctx || st.muted) return; try { S[name] && S[name](vol); } catch (e) { } }
   function at(name, x, y, range = 700, vol = 1) { const d = Math.hypot(x - lx, y - ly); if (d > range) return; play(name, vol * Math.pow(1 - d / range, 1.4)); }
   function listener(x, y) { lx = x; ly = y; }
+  // aturdimiento: todo se oye apagado y queda un pitido en los oídos que se desvanece
+  function muffle(k, dur) {
+    if (!ctx || !muffleF) return; const t = now();
+    muffleF.frequency.cancelScheduledValues(t); muffleF.frequency.setValueAtTime(lerpF(22000, 380, k), t); muffleF.frequency.exponentialRampToValueAtTime(22000, t + dur);
+    const os = ctx.createOscillator(), g = ctx.createGain(); os.frequency.value = 3600 + Math.random() * 300; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06 * k * st.sfx + 0.0002, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    os.connect(g); g.connect(comp); os.start(t); os.stop(t + dur + 0.1);
+  }
+  const lerpF = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k));
 
   // bucles continuos
   function loop(kind) {
@@ -138,7 +152,7 @@ const Sound = (() => {
     while (mus.next < ctx.currentTime + 0.12) { if (mus.step % 16 === 0) mus.intensity = mus.target; schedStep(mus.next); mus.next += spb; }
   }
   return {
-    init, play, at, listener, loop, apply, st, get ready() { return !!ctx; },
+    init, play, at, listener, loop, apply, st, muffle, get ready() { return !!ctx; },
     music: {
       start() { if (!ctx) return; mus.on = true; mus.next = ctx.currentTime + 0.1; mus.step = 0; if (!mus.timer) mus.timer = setInterval(musicTick, 30); },
       stop() { mus.on = false; },

@@ -440,7 +440,11 @@ const PAL = {
   swat: { body: '#272a30', pants: '#1a1c20', skin: '#b78a68', helmet: '#121417', visor: true },
   heavy: { body: '#34402f', pants: '#1f251c', skin: '#b78a68', helmet: '#1c2119', visor: true, big: true },
   staff: { body: '#e8e8ea', pants: '#2c2f38', skin: '#e2b893', tie: '#2a4f9a' },
-  manager: { body: '#3a3d46', pants: '#24262c', skin: '#d4a782', tie: '#b02a3a' }
+  manager: { body: '#3a3d46', pants: '#24262c', skin: '#d4a782', tie: '#b02a3a' },
+  shield: { body: '#1d2b52', pants: '#141b30', skin: '#c79a74', helmet: '#0f1730', visor: true },
+  inspector: { body: '#eceff3', pants: '#3a3f4a', skin: '#d8ab86', hat: '#2b2f38', hatBrim: true, tie: '#1d3f7a' },
+  vip: { body: '#17181c', pants: '#111216', skin: '#e3b894', tie: '#d4af37', hair: '#b9b9b9' },
+  dog: { body: '#3a2a1c', pants: '#1f160e', skin: '#5a412b', hair: '#1f160e' }
 };
 const CIV_SHIRTS = ['#c0392b', '#2980b9', '#27ae60', '#8e44ad', '#d35400', '#16a085', '#f1c40f', '#e84393', '#7f8c8d', '#ecf0f1'];
 const HAIRS = ['#1b120b', '#4a2f1a', '#8a5a2b', '#d9b26b', '#9a9a9a', '#2b2b2b', '#a8432a'];
@@ -549,6 +553,28 @@ function drawHuman(c, x, y, ang, o) {
 }
 
 // ---------- objetos interactivos (estado dinámico) ----------
+// perro guardián visto desde arriba
+function drawDog(c, n) {
+  const pal = n.pal, down = n.down || n.dead, sw = n.moving ? Math.sin(n.walk * 1.4) * 4 : 0;
+  c.save(); c.translate(n.x, n.y); c.rotate(n.ang); c.lineCap = 'round';
+  c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(1, 3, 15, 8, 0, 0, TAU); c.fill();
+  if (down) { c.rotate(0.3); }
+  // patas
+  if (!down) for (const [x, s] of [[7, 1], [-7, -1]]) for (const side of [-1, 1]) limb(c, x, side * 4, x + (side * s > 0 ? sw : -sw), side * 7.5, pal.hair, 2.6);
+  // cola
+  const wag = n.state === 'patrol' || n.state === 'idle' ? Math.sin(W.t * 9) * 0.5 : n.state === 'bark' || n.state === 'combat' ? 0 : -0.3;
+  c.strokeStyle = pal.body; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-10, 0); c.quadraticCurveTo(-15, wag * 4, -17, wag * 9); c.stroke();
+  // cuerpo y cabeza
+  c.fillStyle = pal.body; c.beginPath(); c.ellipse(0, 0, 11, 5.6, 0, 0, TAU); c.fill();
+  c.fillStyle = shade(pal.body, -0.25); c.beginPath(); c.ellipse(-1, 0, 7, 3, 0, 0, TAU); c.fill();
+  c.fillStyle = pal.body; c.beginPath(); c.ellipse(11, 0, 5, 4.2, 0, 0, TAU); c.fill();
+  c.fillStyle = pal.skin; c.beginPath(); c.ellipse(15.5, 0, 3, 2.4, 0, 0, TAU); c.fill();
+  c.fillStyle = '#111'; c.beginPath(); c.arc(18, 0, 1.1, 0, TAU); c.fill();
+  c.fillStyle = pal.hair; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(9, s * 2.5); c.lineTo(8, s * 6.5); c.lineTo(11.5, s * 3.5); c.fill(); }
+  c.fillStyle = '#c0392b'; c.fillRect(6.5, -4, 1.6, 8); // collar
+  if (down) { c.fillStyle = '#9fe6ff'; c.font = '700 8px sans-serif'; c.fillText('z', 6, -10); }
+  c.restore();
+}
 function drawInter(c, it, t) {
   const p = it.prop;
   switch (it.kind) {

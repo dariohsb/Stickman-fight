@@ -135,6 +135,7 @@ function updatePlayer(dt) {
   if (Input.hit('Digit2') && p.sniperUses > 0) { W.sniperMode = !W.sniperMode; if (W.sniperMode) msg('Francotirador: haz clic sobre un objetivo visible', '#f2c14e'); }
   if (Input.hit('Digit3')) useECM();
   if (Input.hit('Digit4')) useSmoke(mw.x, mw.y);
+  if (Input.hit('Digit6')) useFlashbang(mw.x, mw.y);
   if (Input.hit('Digit5')) useMedkit();
   if (Input.hit('KeyT')) { if (FPV) { const n = FP.pickScreen(innerWidth / 2, innerHeight / 2, null, 110); if (n) { n.markT = W.alarm ? 8 : 14; Sound.play('beep', 0.5); } } else markTarget(mw); }
   if (Input.tapMark) { Input.tapMark = false; if (!W.sniperMode && !W.showMap) { if (FPV) { const n = FP.pickScreen(Input.mx, Input.my, null, 80); if (n) { n.markT = W.alarm ? 8 : 14; Sound.play('beep', 0.5); } } else markTarget(tapW); } }
@@ -162,6 +163,7 @@ function shout() {
   let n0 = 0;
   for (const n of W.npcs) {
     if (n.type !== 'civ' || n.down || n.tied || n.gone) continue;
+    if (n.undercover && dist(n.x, n.y, p.x, p.y) < 330 && losClear(p.x, p.y, n.x, n.y)) { revealAgent(n); continue; }
     if (dist(n.x, n.y, p.x, p.y) < 330 && losClear(p.x, p.y, n.x, n.y)) { n.state = 'cower'; n.cowerT = 28 + rnd.range(0, 8); n.path = null; n.callT = 0; n.callSaid = false; n0++; }
   }
   if (!W.alarm) makeNoise(p.x, p.y, 240, 'shout');
@@ -174,7 +176,7 @@ function takedownTarget() {
     if (n.down || n.dead || n.tied || n.gone || n.carried) continue;
     const d = dist(n.x, n.y, p.x, p.y); if (d > bd) continue;
     const behind = Math.abs(angDiff(n.ang, Math.atan2(p.y - n.y, p.x - n.x))) > 1.75;
-    const ok = n.type === 'civ' ? n.state === 'cower' || behind : (n.state !== 'combat' && n.state !== 'alert' && (behind || n.state === 'idle' && n.susp < 0.2)) || ((n.state === 'combat' || n.state === 'alert') && behind) || (n.state === 'alert' && d < 30);
+    const ok = n.stunT > 0 ? true : n.type === 'dog' ? behind || n.state === 'distract' : n.type === 'civ' ? n.state === 'cower' || behind : (n.state !== 'combat' && n.state !== 'alert' && (behind || n.state === 'idle' && n.susp < 0.2)) || ((n.state === 'combat' || n.state === 'alert') && behind) || (n.state === 'alert' && d < 30);
     if (ok) { best = n; bd = d; }
   }
   return best;
@@ -204,7 +206,11 @@ function sniperShot(mw) {
 function markTarget(mw) {
   let best = null, bd = 50;
   for (const n of W.npcs) { if (n.down || n.dead || n.gone || !n.vis) continue; const d = dist(mw.x, mw.y, n.x, n.y); if (d < bd) { bd = d; best = n; } }
-  if (best) { best.markT = W.alarm ? 8 : 14; Sound.play('beep', 0.5); }
+  if (best) {
+    best.markT = W.alarm ? 8 : 14; Sound.play('beep', 0.5);
+    if (best.undercover && !best.agentKnown) { best.agentKnown = true; floatText(best.x, best.y - 30, 'Policía de paisano', '#3b8cff'); hint('agentMark', 'Has descubierto a un policía de paisano: no se asustará cuando grites. Derríbalo por la espalda [F] antes de que te vea con la máscara.'); }
+    else if (best.type === 'dog') floatText(best.x, best.y - 24, 'Perro guardián', '#f2c14e');
+  }
 }
 
 // ---------- interacciones ----------
@@ -290,6 +296,22 @@ function gatherActions() {
     if (p.carry) add({ ...base, label: 'Conducto de ventilación', blocked: 'No cabes cargando con alguien' });
     else if (p.bag) add({ ...base, label: 'Conducto de ventilación', blocked: 'Con la bolsa no cabes: lánzala [G] o déjala' });
     else add({ ...base, label: 'Gatear por el conducto', time: 1.4, fn: () => { p.x = B.x; p.y = B.y; p.vx = p.vy = 0; p.crouch = true; p.ang = Math.atan2(B.y - v.y, B.x - v.x); Sound.play('vent', 0.8); computeVisibility && computeVisibility(); } });
+  }
+  // imprevistos: el maletín de la entrega y el del cliente VIP
+  if (W.delivery) { const D = W.delivery, d = dist(D.x, D.y, p.x, p.y); if (d < 40) add({ id: 'deliv', key: 'KeyE', d: d - 6, x: D.x, y: D.y, label: 'Coger el maletín de la entrega (' + fmt$(D.value) + ')', time: 1.0, fn: () => { addPocket(D.value, D.x, D.y); W.delivery = null; W.stats.extraLoot = (W.stats.extraLoot || 0) + 1; } }); }
+  for (const v of W.npcs) {
+    if (!v.vip || !v.briefcase || v.gone || v.carried) continue;
+    const d = dist(v.x, v.y, p.x, p.y); if (d > 36) continue;
+    const helpless = v.down || v.tied || v.state === 'cower';
+    const behind = Math.abs(angDiff(v.ang, Math.atan2(p.y - v.y, p.x - v.x))) > 1.8;
+    const base = { id: 'vip' + v.id, key: 'KeyE', d: d - 5, x: v.x, y: v.y };
+    if (helpless) add({ ...base, label: 'Coger el maletín del VIP (' + fmt$(v.briefcase) + ')', time: 0.8, fn: () => { addPocket(v.briefcase, v.x, v.y); v.briefcase = 0; W.stats.extraLoot = (W.stats.extraLoot || 0) + 1; } });
+    else if (!behind) add({ ...base, label: 'Robar el maletín al VIP', blocked: 'Acércate por la espalda para que no te vea' });
+    else if (!handsFree()) add({ ...base, label: 'Robar el maletín al VIP', blocked: 'Necesitas las manos libres' });
+    else add({ ...base, label: 'Robar el maletín al VIP (' + fmt$(v.briefcase) + ')', time: 1.3, fn: () => {
+      const esc = v.escort; if (esc && !esc.down && !esc.dead && canSeePoint(esc, p.x, p.y, 2.2, 260) && !W.alarm) { guardAlert(esc, p.x, p.y, 'player'); return; }
+      addPocket(v.briefcase, v.x, v.y); v.briefcase = 0; W.stats.extraLoot = (W.stats.extraLoot || 0) + 1; msg('¡Maletín robado sin que se diera cuenta!', '#6fdc8c', 4, 'star');
+    } });
   }
   // ventanas: romper (ruido), cortar el cristal (silencio, con cortavidrios) y saltar por las rotas
   {
@@ -481,13 +503,25 @@ function updateNPCs(dt) {
     // empuje de los impactos (los cuerpos resbalan por el suelo hasta chocar con paredes y muebles)
     if (n.kvx || n.kvy) { moveEnt(n, n.kvx * dt, n.kvy * dt, true); const f = Math.exp(-(n.down ? 6 : 12) * dt); n.kvx *= f; n.kvy *= f; if (Math.abs(n.kvx) + Math.abs(n.kvy) < 4) n.kvx = n.kvy = 0; }
     if (n.down || n.tied || n.dead) continue;
-    if (n.type === 'civ') updateCiv(n, dt); else updateGuard(n, dt);
+    if (n.stunT > 0) { n.stunT -= dt; n.moving = false; n.seesPlayer = false; n.lookT = (n.lookT || 0) + dt; n.ang += Math.sin(n.lookT * 7) * dt * 2; continue; }
+    if (n.type === 'civ') updateCiv(n, dt); else if (n.type === 'dog') updateDog(n, dt); else updateGuard(n, dt);
   }
   // separación
   const list = W.npcs.filter(n => !n.down && !n.dead && !n.gone && !n.carried && !n.tied && n.state !== 'cower');
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
     const a = list[i], b = list[j]; const d = dist(a.x, a.y, b.x, b.y), m = a.r + b.r;
-    if (d < m && d > 0.01) { const push = (m - d) / 2; const ux = (a.x - b.x) / d, uy = (a.y - b.y) / d; a.x += ux * push; a.y += uy * push; b.x -= ux * push; b.y -= uy * push; collideCircle(a, true); collideCircle(b, true); }
+    if (d < m && d > 0.01) { const push = m - d, wa = a.moving && !b.moving ? 0.25 : !a.moving && b.moving ? 0.75 : 0.5; const ux = (a.x - b.x) / d, uy = (a.y - b.y) / d; a.x += ux * push * wa; a.y += uy * push * wa; b.x -= ux * push * (1 - wa); b.y -= uy * push * (1 - wa);
+      if (a.moving && b.moving) { const k = push * 0.45; a.x -= uy * k; a.y += ux * k; b.x += uy * k; b.y -= ux * k; } // al cruzarse se apartan a un lado en vez de bloquearse
+      collideCircle(a, true); collideCircle(b, true); }
+  }
+  // control de progreso real: si alguien lleva un rato «andando» sin avanzar (atasco con otros), da un rodeo
+  for (const n of list) {
+    n.progT = (n.progT || 0) + dt;
+    if (n.progT < 1.4) continue;
+    n.progT = 0;
+    const moved = Math.hypot(n.x - (n.chkX ?? n.x + 99), n.y - (n.chkY ?? n.y));
+    if (n.moving && n.path && moved < 10) { const a = rnd.range(0, TAU); moveEnt(n, Math.cos(a) * 12, Math.sin(a) * 12, true); if (n.path.length - n.pi > 1) n.pi++; else if (n.goal) setPath(n, n.goal.x, n.goal.y); }
+    n.chkX = n.x; n.chkY = n.y;
   }
   for (let i = W.npcs.length - 1; i >= 0; i--) if (W.npcs[i].gone) W.npcs.splice(i, 1);
 }
@@ -559,11 +593,14 @@ function endHeist(escaped, reason) {
     else lines.push(['Contrato no cumplido (mínimo ' + fmt$(L.minTake) + ')', 0]);
     if (!W.alarm) { const b = Math.round(take * 0.25); lines.push(['Fantasma: sin alarma (+25 %)', b]); payout += b; }
     if (W.stats.kills === 0) { const b = Math.round(take * 0.1); lines.push(['Profesional: sin bajas (+10 %)', b]); payout += b; }
+    if (W.bonus) { const B = BONUSES[W.bonus], ok = bonusState(true) === 'ok', b = ok ? Math.round(take * B.pct) : 0; lines.push([`Objetivo extra · ${B.name} (${ok ? '+' + Math.round(B.pct * 100) + ' %' : 'no cumplido'})`, b]); payout += b; }
     if (W.civPenalty) { const pen = Math.round(W.civPenalty * 2500 * tg.lootMult); lines.push(['Civiles heridos', -pen]); payout -= pen; }
   }
   payout = Math.max(0, payout);
   const xp = escaped ? Math.round((payout / 14 + (W.alarm ? 0 : 450) + 250 * tg.stars + (W.specialSecured || W.specialTaken ? 600 : 0)) * W.diff.xp) : 120;
-  W.result = { escaped, reason: reason || '', take, payout, lines, xp, stealth: !W.alarm, time: W.t, stats: { ...W.stats }, special: W.specialSecured || W.specialTaken, met: take >= L.minTake, contract: W.contract };
+  W.result = { escaped, reason: reason || '', take, payout, lines, xp, stealth: !W.alarm, time: W.t, stats: { ...W.stats }, special: W.specialSecured || W.specialTaken, met: take >= L.minTake, contract: W.contract, stars: tg.stars,
+    bonus: W.bonus, bonusOk: escaped && W.bonus ? bonusState(true) === 'ok' : false, events: (W.events || []).filter(e => e.started).map(e => e.id) };
+  Object.assign(W.result, gradeScore(W.result));
   for (const k in W.loops) W.loops[k].stop();
   Sound.music.set(0);
   Sound.play(escaped ? 'win' : 'lose');
@@ -601,6 +638,10 @@ function render() {
   if (W.police.phase === 'assault' || W.police.phase === 'break') for (const s of L.policeSpawns.slice(0, 2)) drawPoliceCar(ctx, s.x + (s.x < L.W * T / 2 ? 30 : -30), s.y - 20, t);
   // objetos
   for (const it of L.inter) if (inView(it.x, it.y)) drawInter(ctx, it, t);
+  // agujeros de bala en paredes y muebles
+  for (const im of W.impacts) { ctx.fillStyle = 'rgba(15,15,18,0.75)'; ctx.beginPath(); ctx.arc(im.x, im.y, 1.6, 0, TAU); ctx.fill(); }
+  if (W.delivery) { const D = W.delivery, pul = 0.5 + 0.5 * Math.sin(W.t * 5); ctx.fillStyle = `rgba(111,220,140,${0.15 + pul * 0.2})`; ctx.beginPath(); ctx.arc(D.x, D.y, 16, 0, TAU); ctx.fill(); ctx.fillStyle = '#5a3a1e'; rr(ctx, D.x - 8, D.y - 5, 16, 11, 2); ctx.fill(); ctx.fillStyle = '#c9a24a'; ctx.fillRect(D.x - 3, D.y - 7, 6, 2); ctx.fillRect(D.x - 1, D.y - 1, 2, 2); }
+  for (const g of W.grenades) { const gl = 0.35 + 0.25 * Math.sin(W.t * 20); const rg = ctx.createRadialGradient(g.x, g.y - g.z * 0.35, 0, g.x, g.y - g.z * 0.35, 16); rg.addColorStop(0, `rgba(255,250,220,${gl})`); rg.addColorStop(1, 'rgba(255,250,220,0)'); ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(g.x, g.y - g.z * 0.35, 16, 0, TAU); ctx.fill(); }
   for (const g of W.grenades) { const bl = g.fuse < 0.5 && Math.floor(g.fuse * 16) % 2 === 0; ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(g.x, g.y + 2, 5, 3, 0, 0, TAU); ctx.fill(); ctx.save(); ctx.translate(g.x, g.y - g.z * 0.35); ctx.rotate(g.spin); ctx.fillStyle = '#2f3a44'; rr(ctx, -5, -3, 10, 6, 2); ctx.fill(); ctx.fillStyle = bl ? '#fff' : '#9aa6b2'; ctx.fillRect(-2, -4, 4, 2); ctx.restore(); }
   for (const k of W.pickups) { ctx.fillStyle = '#3d4a2f'; rr(ctx, k.x - 7, k.y - 5, 14, 10, 2); ctx.fill(); ctx.fillStyle = '#f2c14e'; ctx.fillRect(k.x - 4, k.y - 2, 8, 2); }
   for (const c of W.coins) { const f = c.t / c.dur; const x = lerp(c.ox, c.tx, f), y = lerp(c.oy, c.ty, f) - Math.sin(f * Math.PI) * 40; ctx.fillStyle = '#f2c14e'; ctx.beginPath(); ctx.arc(x, y, 3, 0, TAU); ctx.fill(); }
@@ -662,7 +703,7 @@ function render() {
   ctx.globalCompositeOperation = 'source-over';
   // conos de visión
   if (!W.demo) {
-    for (const n of order) { if (n.type === 'civ' || n.down || n.dead || n.tied || !(n.vis || n.markT > 0)) continue; drawCone(ctx, n.x, n.y, n.ang, n.state === 'combat' ? 0 : 2.0, npcRange(n) * (W.L.night ? 0.75 : 1), n.state === 'alert' || n.state === 'combat' ? '255,59,78' : n.susp > 0.05 ? '255,170,60' : '242,220,120', n.state === 'combat' ? 0 : 0.16); }
+    for (const n of order) { if (n.type === 'civ' || n.down || n.dead || n.tied || !(n.vis || n.markT > 0)) continue; drawCone(ctx, n.x, n.y, n.ang, n.type === 'dog' ? TAU - 0.02 : n.state === 'combat' ? 0 : 2.0, n.type === 'dog' ? (W.player.crouch ? 62 : 105) : npcRange(n) * (W.L.night ? 0.75 : 1), n.state === 'alert' || n.state === 'combat' ? '255,59,78' : n.susp > 0.05 ? '255,170,60' : '242,220,120', n.state === 'combat' ? 0 : 0.16); }
     const off = camsDisabled();
     for (const c of W.cams) { if (!c.seen || !inView(c.x, c.y, 300)) continue; drawCamera(ctx, c, off, t); }
   }
@@ -726,11 +767,18 @@ function drawCamera(c, cam, off, t) {
   if (cam.susp > 0.02 && !W.alarm) { c.strokeStyle = '#ff3b4e'; c.lineWidth = 3; c.beginPath(); c.arc(cam.x, cam.y - 16, 7, -Math.PI / 2, -Math.PI / 2 + TAU * cam.susp); c.stroke(); }
 }
 function drawNPC(c, n) {
+  if (n.type === 'dog') { drawDog(c, n); if (n.hitT > 0) { c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.arc(n.x, n.y, n.r, 0, TAU); c.fill(); } return; }
   let pose = null, weapon = null;
   if (n.dead || n.down) pose = 'down'; else if (n.tied) pose = 'tied'; else if (n.state === 'cower') pose = 'cower';
   else if (n.type === 'civ') { if (n.state === 'panic') pose = 'hands'; else if (n.state === 'flee' && !W.alarm && n.callT > 0) pose = 'phone'; }
   else if (n.state === 'alert' || n.state === 'combat' || n.type !== 'guard') weapon = n.type === 'swat' ? 'fusil' : n.type === 'heavy' ? 'escopeta' : 'pistola';
   drawHuman(c, n.x, n.y, n.ang, { pal: n.pal, walk: n.walk, stride: n.moving ? 5 : 0, pose, weapon, flash: n.flashT > 0, pager: n.pager && n.pager.active, alpha: n.dead ? 0.85 : undefined });
+  if (!n.down && !n.dead && !n.tied) {
+    if (n.type === 'shield') { const up = !(n.stunT > 0); c.save(); c.translate(n.x, n.y); c.rotate(n.ang + (up ? 0 : 0.9)); c.fillStyle = 'rgba(20,30,50,0.9)'; rr(c, up ? 11 : 6, -13, 5, 26, 2); c.fill(); c.fillStyle = 'rgba(160,200,255,0.55)'; c.fillRect(up ? 12 : 7, -6, 3, 9); c.restore(); }
+    if (n.vip && n.briefcase) { const a = n.ang + 1.35, bx = n.x + Math.cos(a) * 12, by = n.y + Math.sin(a) * 12; c.save(); c.translate(bx, by); c.rotate(n.ang); c.fillStyle = '#5a3a1e'; rr(ctx, -5, -3, 10, 6, 1.5); c.fill(); c.fillStyle = '#d4af37'; c.fillRect(-1, -4, 2, 2); c.restore(); }
+    if (n.undercover || n.agent) { const ex = n.x - Math.cos(n.ang + 1.4) * 6, ey = n.y - Math.sin(n.ang + 1.4) * 6; c.fillStyle = n.agentKnown || n.agent ? '#3b8cff' : '#111'; c.beginPath(); c.arc(ex, ey, 1.6, 0, TAU); c.fill(); }
+    if (n.stunT > 0) { const t = W.t * 6; c.fillStyle = '#fff6b0'; for (let k = 0; k < 3; k++) { const a = t + k * TAU / 3; c.beginPath(); c.arc(n.x + Math.cos(a) * 9, n.y - 16 + Math.sin(a) * 3, 2, 0, TAU); c.fill(); } }
+  }
   if (n.hitT > 0) { c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.arc(n.x, n.y, n.r, 0, TAU); c.fill(); }
 }
 function drawParticles(c, top) {
@@ -916,6 +964,7 @@ function drawHUDInner() {
       const s = toHud(n.x, n.y); if (s.x > 20 && s.x < VW - 20 && s.y > 20 && s.y < VH - 20) continue;
       edgeArrow(s.x, s.y, n.state === 'alert' ? '#ff3b4e' : n.type === 'civ' ? '#ff8c5a' : '#ff9a2e', n.type === 'civ' ? 'phone' : n.state === 'alert' ? 'bell' : 'eye');
     }
+    if (W.delivery) { const D = W.delivery, s = toHud(D.x, D.y); if (s.x < 20 || s.x > VW - 20 || s.y < 20 || s.y > VH - 20) edgeArrow(s.x, s.y, '#6fdc8c', 'cash', Math.round(dist(p.x, p.y, D.x, D.y) / T) + ' m'); }
     const total0 = W.secured + W.pocket, vz = L.vanZone;
     const ck = W.coach;
     if (ck && ck.target) {
@@ -936,6 +985,9 @@ function drawHUDInner() {
   objs.push({ done: total >= L.minTake, text: `Botín: ${fmt$(total)} / ${fmt$(L.minTake)}`, prog: clamp(total / L.minTake, 0, 1) });
   if (W.tg.special) objs.push({ done: W.specialSecured || W.specialTaken, text: 'Opcional: ' + W.tg.special.name, opt: true });
   objs.push({ done: !W.alarm, text: W.alarm ? 'Sigilo perdido' : 'Sin alarma: +25 %', fail: W.alarm, opt: true });
+  if (W.bonus) { const B = BONUSES[W.bonus], bs = bonusState(false); objs.push({ done: bs === 'ok', fail: bs === 'fail', opt: true, text: bonusHud(W.bonus, bs) + ` · +${Math.round(B.pct * 100)} %` }); }
+  if (W.delivery) objs.push({ done: false, opt: true, text: `Entrega: maletín ${fmt$(W.delivery.value)} · ${fmtTime(W.delivery.t)}`, prog: W.delivery.t / W.delivery.max });
+  for (const v of W.npcs) if (v.vip && v.briefcase && !v.gone) { objs.push({ done: false, opt: true, text: `VIP: maletín ${fmt$(v.briefcase)} (róbalo por la espalda)` }); break; }
   if (!W.coach) objs.push({ done: false, text: total >= L.minTake ? 'Escapa en la furgoneta' : 'Lleva el botín a la furgoneta' });
   const oh = 44 + objs.length * 23 + 12;
   hudPanel(ox, oy, ow, oh, 0.8, W.tg.color);
@@ -947,7 +999,8 @@ function drawHUDInner() {
     ctx.strokeStyle = cc; ctx.lineWidth = 1.6; rr(ctx, ox + 14, y - 7, 14, 14, 4); ctx.stroke();
     if (o.done) { ctx.fillStyle = 'rgba(111,220,140,0.2)'; ctx.fill(); drawIcon(ctx, 'check', ox + 21, y, 12, '#6fdc8c', 3); }
     else if (o.fail) drawIcon(ctx, 'close', ox + 21, y, 10, '#ff3b4e', 3);
-    txt(o.text, ox + 36, y, { s: 13, w: o.opt ? 500 : 700, c: o.fail ? '#ff6b7a' : o.done ? '#9be8b0' : '#eef2f8' });
+    let fs = 13; ctx.font = `${o.opt ? 500 : 700} 13px ${FONT}`; const mw = ctx.measureText(o.text).width; if (mw > ow - 46) fs = Math.max(10, 13 * (ow - 46) / mw);
+    txt(o.text, ox + 36, y, { s: fs, w: o.opt ? 500 : 700, c: o.fail ? '#ff6b7a' : o.done ? '#9be8b0' : '#eef2f8' });
     if (o.prog != null && !o.done) { bar(ox + 36, y + 9, ow - 52, 3, o.prog, '#6fdc8c'); }
   });
   // ----- estado (centro arriba) -----
@@ -1108,7 +1161,7 @@ function drawHUDInner() {
     ctx.font = `400 ${compact ? 32 : 38}px ${DFONT}`; txt('/ ' + p.reserve, ax0 + ctx.measureText(String(p.ammo)).width + 6, ammoY + 3, { s: 18, w: 400, f: DFONT, c: '#95a1b3' });
     if (!TM && p.ammo <= p.weapon.mag * 0.25 && p.reserve > 0) { keyCap('R', px0 + PW - 24, ammoY - 2, '#f2c14e', '#1a1205'); txt('Recargar', px0 + PW - 36, ammoY - 2, { s: 11, a: 'right', c: '#f2c14e' }); }
   }
-  const gear = [['ties', p.ties, null], ['coin', p.coins, 'X'], ['smoke', p.smoke, '4'], ['ecm', p.ecm, '3'], ['medkit', p.medkits, '5'], ['flame', p.thermite, 'H'], ['laptop', p.hackerUses, '1'], ['scope', p.sniperUses, '2']].filter(g => g[1] > 0 || g[0] === 'ties' || g[0] === 'coin');
+  const gear = [['ties', p.ties, null], ['coin', p.coins, 'X'], ['smoke', p.smoke, '4'], ['flash', p.flashbangs, '6'], ['ecm', p.ecm, '3'], ['medkit', p.medkits, '5'], ['flame', p.thermite, 'H'], ['laptop', p.hackerUses, '1'], ['scope', p.sniperUses, '2']].filter(g => g[1] > 0 || g[0] === 'ties' || g[0] === 'coin');
   const gy = compact ? py0 + 48 : py0 + 68;
   if (!compact) gear.forEach((g, i) => { const x = px0 + 24 + i * 30, y = gy; drawIcon(ctx, g[0], x, y, 17, g[1] > 0 ? '#dfe6f0' : '#5b6575'); txt(String(g[1]), x + 11, y + 6, { s: 10, w: 800, c: g[1] > 0 ? '#f2c14e' : '#5b6575' }); if (!TM && g[2]) keyCap(g[2], x, y + 17); });
   // ----- acciones de contexto (derribo / gritar) -----
@@ -1168,7 +1221,7 @@ function update(dt) {
   if (!W.demo) updatePlayer(dt);
   collectEvidenceIfStale();
   updateNPCs(dt);
-  updateCams(dt); updateLasers(dt); updateDrills(dt); updatePagers(dt); updatePolice(dt); updateBags(dt); updateMisc(dt); updateGrenades(dt);
+  updateCams(dt); updateLasers(dt); updateDrills(dt); updatePagers(dt); updatePolice(dt); updateBags(dt); updateMisc(dt); updateGrenades(dt); updateRadioCheck(dt); updateEvents(dt);
   if (!W.demo) {
     computeVisibility(); if (!W.ended) updateCoach(dt);
     Sound.listener(W.player.x, W.player.y);

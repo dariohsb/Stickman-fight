@@ -75,6 +75,7 @@ const UPGRADES = {
 const GEAR = {
   bridas: { name: 'Bridas', icon: 'ties', price: 250, qty: 4, desc: '+4 bridas. Ata a los civiles que tiras al suelo gritando: atados ya no se levantan ni avisan. Empiezas con 2.' },
   humo: { name: 'Granada de humo', icon: 'smoke', price: 700, qty: 1, desc: '[4] Lánzala entre tú y un guardia o una cámara: nadie ve a través de la nube en 12 s. Para cruzar un pasillo vigilado o para huir.' },
+  cegadora: { name: 'Granada cegadora', icon: 'flash', price: 1200, qty: 1, desc: '[6] Aturde unos segundos a guardias, perros y policías que miren hacia ella: no ven ni disparan y puedes derribarlos de frente. Los escudos bajan la guardia. Hace mucho ruido.' },
   ecm: { name: 'Inhibidor ECM', icon: 'ecm', price: 1800, qty: 1, desc: '[3] 15 s sin cámaras ni móviles. Úsalo cuando un civil vaya a llamar a la policía o para cruzar una zona llena de cámaras.' },
   botiquin: { name: 'Botiquín', icon: 'medkit', price: 900, qty: 1, desc: '[5] Recupera toda la salud. Solo hace falta si acabas a tiros.' },
   termita: { name: 'Termita', icon: 'flame', price: 3500, qty: 1, desc: '[H] en la puerta de la bóveda: la abre en 12 s, pero hace muchísimo ruido. Plan B si no consigues el código.' },
@@ -109,3 +110,20 @@ const LOOT_TYPES = {
 
 function repForXp(xp) { let lvl = 0; while (xp >= xpForLevel(lvl + 1)) lvl++; return lvl; }
 function xpForLevel(n) { return Math.round(900 * Math.pow(n, 1.55)); }
+
+// objetivo extra de cada contrato: un reto opcional con su recompensa
+const BONUSES = {
+  rapido: { name: 'Relámpago', icon: 'clock', pct: 0.2, text: tg => 'Escapa en menos de ' + fmtTime(bonusTime(tg)) },
+  intocable: { name: 'Intocable', icon: 'eyeoff', pct: 0.3, text: () => 'Que nadie llegue a detectarte' },
+  pacifista: { name: 'Sin pólvora', icon: 'gun', pct: 0.2, text: () => 'No dispares ni una bala' },
+  limpio: { name: 'Sin rastro', icon: 'users', pct: 0.2, text: () => 'Ningún cuerpo ni rehén a la vista al huir' },
+  codicia: { name: 'Codicia', icon: 'cash', pct: 0.15, text: () => 'Asegura el doble del botín mínimo' },
+  especial: { name: 'Pieza única', icon: 'gem', pct: 0.25, text: tg => 'Llévate: ' + tg.special.name, need: tg => !!tg.special }
+};
+function bonusHud(id, st) {
+  const tg = W.tg, total = W.secured + W.pocket;
+  return ({ rapido: st === 'fail' ? 'Relámpago: fuera de tiempo' : 'Relámpago: huye en ' + fmtTime(bonusTime(tg) - W.t), intocable: 'Intocable: que nadie te detecte', pacifista: 'Sin pólvora: ni un disparo', limpio: 'Sin rastro: oculta los cuerpos', codicia: `Codicia: ${fmt$(total)} / ${fmt$(W.L.minTake * 2)}`, especial: 'Pieza única: ' + (tg.special ? tg.special.name : '') })[id];
+}
+function bonusTime(tg) { return 150 + tg.stars * 60; }
+function pickBonus(tg, R = rnd) { const ks = Object.keys(BONUSES).filter(k => !BONUSES[k].need || BONUSES[k].need(tg)); return R.pick(ks); }
+const GRADES = ['F', 'D', 'C', 'B', 'A', 'S'];

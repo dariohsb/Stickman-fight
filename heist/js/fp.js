@@ -653,9 +653,46 @@ const FP = (() => {
     const m = new THREE_.Mesh(geo, new THREE_.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE_.AdditiveBlending, depthWrite: false, side: THREE_.DoubleSide, fog: false }));
     m.position.set(8, 44, 7); return m;
   }
+  // perro: cuerpo, cuatro patas articuladas, cabeza con hocico y orejas, cola
+  function makeDog(pal) {
+    const lam = (c) => new THREE_.MeshLambertMaterial({ color: c });
+    const mats = { body: lam(pal.body), dark: lam(pal.hair), muzzle: lam(pal.skin), collar: lam('#c0392b'), nose: lam('#111111') };
+    const g = new THREE_.Group(), body = new THREE_.Group(); g.add(body);
+    const M = (geo, m, parent = body) => { const me = new THREE_.Mesh(geo, m); parent.add(me); return me; };
+    const torso = M(new THREE_.CapsuleGeometry(5.2, 15, 4, 10), mats.body); torso.rotation.z = Math.PI / 2; torso.position.set(0, 18, 0);
+    const back = M(new THREE_.BoxGeometry(14, 3, 6), mats.dark); back.position.set(-1, 22.5, 0);
+    const head = new THREE_.Group(); head.position.set(12, 23, 0); body.add(head);
+    M(new THREE_.SphereGeometry(4.6, 12, 9), mats.body, head).scale.set(1.05, 1, 0.95);
+    const mz = M(new THREE_.BoxGeometry(6.5, 3.6, 4), mats.muzzle, head); mz.position.set(5, -1.2, 0);
+    const ns = M(new THREE_.BoxGeometry(1.4, 1.6, 2), mats.nose, head); ns.position.set(8.3, -0.6, 0);
+    for (const s of [-1, 1]) { const e = M(new THREE_.ConeGeometry(1.7, 4.6, 6), mats.dark, head); e.position.set(-0.5, 4.6, s * 2.6); e.rotation.x = s * 0.25; const ey = M(new THREE_.BoxGeometry(0.6, 1, 1), mats.nose, head); ey.position.set(3.9, 1.3, s * 1.9); }
+    const col = M(new THREE_.TorusGeometry(3.6, 0.7, 6, 14), mats.collar); col.position.set(9, 20.5, 0); col.rotation.y = Math.PI / 2;
+    const legs = [];
+    for (const [x, z] of [[8, -3.2], [8, 3.2], [-8, -3.2], [-8, 3.2]]) { const pv = new THREE_.Group(); pv.position.set(x, 15, z); body.add(pv); const l = M(new THREE_.CapsuleGeometry(1.5, 10, 3, 6), mats.dark, pv); l.position.y = -7; const paw = M(new THREE_.BoxGeometry(3, 1.6, 2.6), mats.dark, pv); paw.position.set(0.8, -14, 0); legs.push(pv); }
+    const tail = new THREE_.Group(); tail.position.set(-10, 21, 0); body.add(tail); const tl = M(new THREE_.CapsuleGeometry(1, 8, 3, 6), mats.body, tail); tl.position.set(-3, 3, 0); tl.rotation.z = 0.9;
+    const sh = new THREE_.Mesh(humanGeos().shadow, new THREE_.MeshBasicMaterial({ map: lvl.shadowTex, transparent: true, depthWrite: false })); sh.position.y = 0.7; sh.scale.set(34, 1, 16); sh.renderOrder = 1; g.add(sh);
+    const dummy = new THREE_.Group(); dummy.visible = false; body.add(dummy); g.scale.setScalar(1.15);
+    return { g, body, head, legs, tail, legL: legs[0], legR: legs[1], armL: legs[2], armR: legs[3], gun: dummy, pager: dummy, mats, shadow: sh, dog: true, base: Object.fromEntries(Object.entries(mats).map(([k, m]) => [k, m.color.clone()])) };
+  }
   function npcObj(n) {
     let o = lvl.npc.get(n); if (o) return o;
+    if (n.type === 'dog') {
+      o = makeDog(n.pal || PAL.dog);
+      const gm = new THREE_.MeshBasicMaterial({ color: 0xffaa3c, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false });
+      const ghost = new THREE_.Mesh(new THREE_.CapsuleGeometry(6, 18, 3, 8), gm); ghost.rotation.z = Math.PI / 2; ghost.position.y = 18; ghost.renderOrder = 5; o.ghost = ghost; o.g.add(ghost);
+      o.flash = new THREE_.Group(); o.mf = new THREE_.Group();
+      scene.add(o.g); lvl.npc.set(n, o); return o;
+    }
     o = makeHuman(n.pal || PAL.guard, n.type === 'heavy');
+    if (n.type === 'shield') {
+      const sg = new THREE_.Group(); sg.position.set(14, 0, -2); o.body.add(sg);
+      const pl = new THREE_.Mesh(new THREE_.BoxGeometry(2.2, 46, 24), new THREE_.MeshLambertMaterial({ color: 0x1a2438 })); pl.position.y = 33; sg.add(pl);
+      const vp = new THREE_.Mesh(new THREE_.BoxGeometry(2.4, 8, 14), new THREE_.MeshLambertMaterial({ color: 0x8fb4e8, transparent: true, opacity: 0.6 })); vp.position.y = 46; sg.add(vp);
+      const st = new THREE_.Mesh(new THREE_.BoxGeometry(2.5, 3, 24.2), new THREE_.MeshBasicMaterial({ color: new THREE_.Color(0.9, 0.95, 1.3) })); st.position.y = 30; sg.add(st);
+      o.shield = sg;
+    }
+    if (n.vip) { const bc = new THREE_.Mesh(new THREE_.BoxGeometry(12, 9, 3.5), new THREE_.MeshLambertMaterial({ color: 0x5a3a1e })); bc.position.set(0, -29, 0); o.armL.add(bc); o.briefcase = bc; }
+    if (n.undercover || n.agent) { const ep = new THREE_.Mesh(new THREE_.SphereGeometry(1.3, 6, 5), new THREE_.MeshLambertMaterial({ color: 0x15161a })); ep.position.set(-0.3, 60.6, -6.6); o.body.add(ep); const cord = new THREE_.Mesh(new THREE_.CylinderGeometry(0.3, 0.3, 8, 4), new THREE_.MeshBasicMaterial({ color: 0x15161a })); cord.position.set(-1, 55.5, -6.2); o.body.add(cord); }
     o.flash = flashCone(); o.flash.visible = false; o.body.add(o.flash);
     o.mf = new THREE_.Sprite(new THREE_.SpriteMaterial({ map: lvl.glowTex, color: new THREE_.Color(2.2, 1.6, 0.8), transparent: true, depthWrite: false, blending: THREE_.AdditiveBlending })); o.mf.scale.set(22, 22, 1); o.mf.position.set(26, 41, 3); o.mf.visible = false; o.body.add(o.mf);
     // silueta a través de las paredes para los marcados
@@ -664,10 +701,28 @@ const FP = (() => {
     o.ghost = ghost; o.g.add(ghost);
     scene.add(o.g); lvl.npc.set(n, o); return o;
   }
+  function updDog(n, o, t, P) {
+    o.g.position.set(n.x, 0, n.y); o.g.rotation.y = -n.ang;
+    const b = o.body; b.position.set(0, 0, 0); b.rotation.set(0, 0, 0);
+    const sw = n.moving ? Math.sin(n.walk * 1.3) * 0.7 : 0;
+    o.legs[0].rotation.z = sw; o.legs[3].rotation.z = sw; o.legs[1].rotation.z = -sw; o.legs[2].rotation.z = -sw;
+    const agit = n.state === 'bark' || n.state === 'combat' || n.state === 'growl';
+    o.head.rotation.set(0, 0, agit ? 0.15 + (n.state === 'bark' ? Math.abs(Math.sin(t * 9)) * 0.2 : 0) : n.state === 'distract' ? -0.5 : Math.sin(t * 1.5) * 0.08);
+    o.tail.rotation.set(agit ? 0 : Math.sin(t * (n.state === 'patrol' ? 10 : 3)) * 0.6, 0, agit ? 0.5 : -0.2);
+    if (n.down) { b.rotation.x = Math.PI / 2; b.position.y = 6; o.legs.forEach(l => l.rotation.z = 0.4); o.head.rotation.z = -0.2; }
+    if (n.stunT > 0) b.rotation.x = Math.sin(t * 6) * 0.2;
+    const v = lightAt(n.x, n.y); lightRGB(v, tmpC); const hit = n.hitT > 0 ? 1 : 0;
+    for (const k in o.mats) { const m = o.mats[k]; m.color.copy(o.base[k]); m.color.r = m.color.r * tmpC[0] + hit; m.color.g = m.color.g * tmpC[1] + hit; m.color.b = m.color.b * tmpC[2] + hit; }
+    o.shadow.scale.set(n.down ? 30 : 34, 1, n.down ? 26 : 16);
+    o.ghost.visible = n.markT > 0 && !n.down && !n.vis;
+  }
   function updNPC(n, o, t, P) {
     const far = dist(n.x, n.y, P.x, P.y) > 1500;
     const hide = n.gone || n.carried || n.hidden || far;
     o.g.visible = !hide; if (hide) return;
+    if (o.dog) return updDog(n, o, t, P);
+    if (o.briefcase) o.briefcase.visible = !!n.briefcase && !n.down;
+    if (o.shield) { const up = !(n.stunT > 0) && !n.down && !n.dead; o.shield.visible = !n.down && !n.dead; o.shield.rotation.set(up ? 0 : 0.2, up ? 0 : 1.1, up ? 0 : -0.5); }
     o.g.position.set(n.x, 0, n.y); o.g.rotation.y = -n.ang;
     const b = o.body; b.position.set(0, 0, 0); b.rotation.set(0, 0, 0);
     let swing = n.moving ? Math.sin(n.walk * 1.0) * 0.6 : 0;
@@ -849,7 +904,7 @@ const FP = (() => {
       for (const n of W.npcs) {
         if (n.type === 'civ' || n.down || n.dead || n.tied || n.gone || !(n.vis || n.markT > 0) || dist(n.x, n.y, P.x, P.y) > 900) continue;
         const red = n.state === 'alert' || n.state === 'combat';
-        updCone(n, n.x, n.y, n.ang, n.state === 'combat' ? 0.0001 : 2.0, npcRange(n) * (W.L.night ? 0.75 : 1), red ? [1, 0.23, 0.3] : n.susp > 0.05 ? [1, 0.6, 0.18] : [1, 0.85, 0.5], 0.22 + n.susp * 0.25);
+        updCone(n, n.x, n.y, n.ang, n.type === 'dog' ? TAU - 0.02 : n.state === 'combat' ? 0.0001 : 2.0, n.type === 'dog' ? (P.crouch ? 62 : 105) : npcRange(n) * (W.L.night ? 0.75 : 1), red ? [1, 0.23, 0.3] : n.susp > 0.05 ? [1, 0.6, 0.18] : [1, 0.85, 0.5], 0.22 + n.susp * 0.25);
       }
       const off = camsDisabled();
       for (const c of W.cams) if (c.seen && !c.dead && !off && dist(c.x, c.y, P.x, P.y) < 900) updCone(c, c.x, c.y, c.ang, 1.0, (c.range || 300) * (W.L.night ? 0.8 : 1), c.susp > 0.05 ? [1, 0.3, 0.3] : [0.45, 0.78, 1], 0.2 + c.susp * 0.3);
@@ -870,9 +925,13 @@ const FP = (() => {
     const pol = W.police && W.police.phase !== 'none' && W.police.phase !== 'waiting';
     for (const pc of lvl.police) { pc.g.visible = pol; if (pol) { const on = Math.sin(t * 12) > 0; pc.red.material.color.set(on ? 0xff3040 : 0x400008); pc.blue.material.color.set(on ? 0x000820 : 0x3070ff); pc.gr.visible = on; pc.gb.visible = !on; } }
     // munición en el suelo
+    // maletín de la entrega
+    if (W.delivery && !lvl.deliv) { const gr = new THREE_.Group(); const bx = new THREE_.Mesh(new THREE_.BoxGeometry(14, 10, 4.5), new THREE_.MeshLambertMaterial({ color: 0x5a3a1e })); bx.position.y = 5; gr.add(bx); const hd = new THREE_.Mesh(new THREE_.BoxGeometry(5, 2, 1.5), new THREE_.MeshBasicMaterial({ color: new THREE_.Color(1.4, 1.1, 0.4) })); hd.position.y = 11; gr.add(hd); const gw = new THREE_.Sprite(new THREE_.SpriteMaterial({ map: lvl.glowTex, color: 0x6fdc8c, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE_.AdditiveBlending })); gw.scale.set(34, 34, 1); gw.position.y = 7; gr.add(gw); scene.add(gr); lvl.deliv = gr; }
+    if (lvl.deliv) { if (!W.delivery) { scene.remove(lvl.deliv); lvl.deliv = null; } else { lvl.deliv.position.set(W.delivery.x, 0, W.delivery.y); lvl.deliv.rotation.y = t * 0.8; } }
     if (!lvl.grens) lvl.grens = new Map();
     for (const [g, m] of lvl.grens) if (!W.grenades.includes(g)) { scene.remove(m); lvl.grens.delete(g); }
-    for (const g of W.grenades) { let m = lvl.grens.get(g); if (!m) { m = new THREE_.Group(); const b = new THREE_.Mesh(new THREE_.CylinderGeometry(2.6, 2.6, 8, 10), new THREE_.MeshLambertMaterial({ color: 0x2f3a44 })); b.rotation.z = Math.PI / 2; m.add(b); const c = new THREE_.Mesh(new THREE_.BoxGeometry(2, 3, 3), new THREE_.MeshBasicMaterial({ color: 0xaab4c0 })); c.position.set(4.5, 0, 0); m.add(c); scene.add(m); lvl.grens.set(g, m); m.userData.led = c; } m.position.set(g.x, g.z + 2.6, g.y); m.rotation.y = g.spin; m.userData.led.material.color.setRGB(...(g.fuse < 0.5 && Math.floor(g.fuse * 16) % 2 === 0 ? [3, 3, 3] : [0.67, 0.7, 0.75])); }
+    for (const g of W.grenades) { let m = lvl.grens.get(g); if (!m) { m = new THREE_.Group(); const b = new THREE_.Mesh(new THREE_.CylinderGeometry(2.6, 2.6, 8, 10), new THREE_.MeshLambertMaterial({ color: 0x2f3a44 })); b.rotation.z = Math.PI / 2; m.add(b); const c = new THREE_.Mesh(new THREE_.BoxGeometry(2, 3, 3), new THREE_.MeshBasicMaterial({ color: 0xaab4c0 })); c.position.set(4.5, 0, 0); m.add(c); const gw = new THREE_.Sprite(new THREE_.SpriteMaterial({ map: lvl.glowTex, color: new THREE_.Color(1.6, 1.5, 1.1), transparent: true, depthWrite: false, blending: THREE_.AdditiveBlending })); gw.scale.set(26, 26, 1); m.add(gw); m.userData.gw = gw; scene.add(m); lvl.grens.set(g, m); m.userData.led = c; }
+      m.userData.gw.material.opacity = 0.45 + 0.35 * Math.sin(t * 22); m.userData.gw.scale.setScalar(g.fuse < 0.5 ? 40 : 26); m.position.set(g.x, g.z + 2.6, g.y); m.rotation.y = g.spin; m.userData.led.material.color.setRGB(...(g.fuse < 0.5 && Math.floor(g.fuse * 16) % 2 === 0 ? [3, 3, 3] : [0.67, 0.7, 0.75])); }
     for (const [k, m] of lvl.pickups) if (!W.pickups.includes(k)) { scene.remove(m); lvl.pickups.delete(k); }
     for (const k of W.pickups) { let m = lvl.pickups.get(k); if (!m) { m = new THREE_.Group(); const bx = new THREE_.Mesh(new THREE_.BoxGeometry(12, 7, 8), new THREE_.MeshLambertMaterial({ color: 0x3d4a2f })); bx.position.y = 3.5; m.add(bx); const st_ = new THREE_.Mesh(new THREE_.BoxGeometry(12.2, 1.6, 8.2), new THREE_.MeshBasicMaterial({ color: new THREE_.Color(1.6, 1.2, 0.35) })); st_.position.y = 5; m.add(st_); const gl_ = new THREE_.Sprite(new THREE_.SpriteMaterial({ map: lvl.glowTex, color: 0xf2c14e, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE_.AdditiveBlending })); gl_.scale.set(30, 30, 1); gl_.position.y = 6; m.add(gl_); scene.add(m); lvl.pickups.set(k, m); } m.position.set(k.x, 0, k.y); m.rotation.y = t * 1.2; }
     // bolsas lanzadas
