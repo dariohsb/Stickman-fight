@@ -60,7 +60,7 @@ export class FX {
     this.glow = new Particles(s, Math.round(700 * this.qp), glowTex(), true);
     // luces dinámicas reutilizables (número fijo: no recompila sombreadores)
     this.lights = [];
-    for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xffa850, 0, 14, 2); l.castShadow = false; s.add(l); this.lights.push({ l, t: 0, max: 0, i0: 0 }); }
+    for (let i = 0; i < 3; i++) { const l = new THREE.PointLight(0xffa850, 0, 14, 2); l.castShadow = false; l.position.set(0, -500, 0); s.add(l); this.lights.push({ l, t: 0, max: 0, i0: 0 }); }
     // trazadoras
     this.tracers = [];
     const tm = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.6, 1.2), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -71,6 +71,8 @@ export class FX {
     this.holeMat = dm(holeTex()); this.scorchMat = dm(scorchTex()); this.bloodMat = dm(bloodTex(), { roughness: 0.4 });
     this.decalGeo = new THREE.PlaneGeometry(1, 1);
     this.fires = []; this.smokers = [];
+    // dos luces fijas que se asignan a los fuegos más cercanos (número de luces constante: sin recompilar)
+    this.fireLights = [0, 1].map(() => { const l = new THREE.PointLight(0xff8a3a, 0, 12, 2); l.position.set(0, -500, 0); s.add(l); return l; });
     this.time = 0;
     this.shell = [];
   }
@@ -131,15 +133,16 @@ export class FX {
       while (f.acc > 1) { f.acc--; this.glow.emit({ x: f.x + (r() - 0.5) * f.s, y: f.y, z: f.z + (r() - 0.5) * f.s, vx: wind.x * 0.3 + (r() - 0.5) * 0.4, vy: 1.4 + r() * 1.6, vz: wind.z * 0.3 + (r() - 0.5) * 0.4, life: 0, max: 0.5 + r() * 0.5, s0: 0.6 * f.s, s1: 0.1, rot: r() * 6, vr: (r() - 0.5) * 2, r: 2.4, g: 1.0 + r() * 0.4, b: 0.25, a: 0.9, fade: 1.2 });
         if (r() < 0.12) this.glow.emit({ x: f.x, y: f.y + 0.5, z: f.z, vx: (r() - 0.5) * 1.5 + wind.x, vy: 2 + r() * 3, vz: (r() - 0.5) * 1.5 + wind.z, life: 0, max: 1.5 + r(), s0: 0.04, s1: 0.03, rot: 0, r: 3, g: 1.4, b: 0.4, a: 1, drag: 0.6 });
         if (r() < 0.25) this.smoke.emit({ x: f.x, y: f.y + 1, z: f.z, vx: wind.x * 0.6, vy: 1.6 + r(), vz: wind.z * 0.6, life: 0, max: 3 + r() * 2, s0: 0.6, s1: 3, rot: r() * 6, vr: 0.2, r: 0.12, g: 0.11, b: 0.1, a: 0.5, drag: 0.3, fin: 0.15 }); }
-      if (!f.light) { f.light = new THREE.PointLight(0xff8a3a, 0, 12, 2); f.light.position.set(f.x, f.y + 0.8, f.z); this.scene.add(f.light); }
-      f.light.intensity = (6 + Math.sin(this.time * 17 + f.x) * 1.5 + Math.sin(this.time * 31) * 1) * f.s;
     }
+    // las luces de fuego van a los dos incendios más cercanos a la cámara
+    const near = this.fires.map(f => [f, cam.position.distanceToSquared(_v.set(f.x, f.y, f.z))]).sort((a, b) => a[1] - b[1]);
+    this.fireLights.forEach((l, i) => { const e = near[i]; if (!e || e[1] > 45 * 45) { l.intensity = 0; l.position.set(0, -500, 0); return; } const f = e[0]; l.position.set(f.x, f.y + 0.8, f.z); l.intensity = (6 + Math.sin(this.time * 17 + f.x) * 1.5 + Math.sin(this.time * 31) * 1) * f.s; });
     for (const s of this.smokers) {
       s.acc += dt * 4 * s.s * this.qp;
       while (s.acc > 1) { s.acc--; this.smoke.emit({ x: s.x + (r() - 0.5) * 2, y: s.y, z: s.z + (r() - 0.5) * 2, vx: wind.x, vy: 1.2 + r() * 0.8, vz: wind.z, life: 0, max: 9 + r() * 6, s0: 1.2 * s.s, s1: 6.5 * s.s, rot: r() * 6, vr: (r() - 0.5) * 0.15, r: 0.2, g: 0.19, b: 0.18, a: 0.4, drag: 0.08, fin: 0.1, fade: 1.2 }); }
     }
     this.smoke.update(dt); this.glow.update(dt);
-    for (const L of this.lights) { if (L.t < L.max) { L.t += dt; L.l.intensity = L.i0 * Math.max(0, 1 - L.t / L.max); } else L.l.intensity = 0; }
+    for (const L of this.lights) { if (L.t < L.max) { L.t += dt; L.l.intensity = L.i0 * Math.max(0, 1 - L.t / L.max); } else if (L.l.intensity) { L.l.intensity = 0; L.l.position.set(0, -500, 0); } } // luces sin uso: lejos y apagadas
     for (let i = this.tracers.length - 1; i >= 0; i--) {
       const t = this.tracers[i]; t.d += t.speed * dt;
       if (t.d > t.L) { this.scene.remove(t.m); this.tracers.splice(i, 1); continue; }

@@ -11,6 +11,7 @@ export class HUD {
     this.wName = $('#wName'); this.ammo = $('#ammo'); this.res = $('#reserve'); this.gren = $('#grenN');
     this.hpBar = $('#hp i'); this.cross = $('#cross'); this.hitm = $('#hitm'); this.prm = $('#prompt'); this.prmT = $('#prompt span'); this.prmB = $('#prompt i');
     this.radioBox = $('#radio'); this.dmg = $('#dmg'); this.gw = $('#gwarn'); this.fps = $('#fps');
+    this.useBtn = $('#useBtn'); this.useT = this.useBtn.querySelector('span'); this.useB = this.useBtn.querySelector('i'); this.tGren = $('#tGren'); this.bCrouch = $('.b-crouch');
     this.hitT = 0; this.dirs = []; this.frames = 0; this.fpsT = 0;
     this._v = new THREE.Vector3();
   }
@@ -22,18 +23,20 @@ export class HUD {
     this.radioBox.appendChild(d); while (this.radioBox.children.length > 3) this.radioBox.firstChild.remove();
     setTimeout(() => d.classList.add('out'), 6500); setTimeout(() => d.remove(), 7300);
   }
-  hit(head, killed) { this.hitT = 0.22; this.hitm.className = killed ? 'kill' : head ? 'head' : ''; }
+  vibe(ms) { if (window.APP && APP.settings.vibrate !== false && document.body.classList.contains('touch')) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } }
+  hit(head, killed) { this.vibe(killed ? 25 : 8); this.hitT = 0.22; this.hitm.className = killed ? 'kill' : head ? 'head' : ''; }
   kill() { }
   prompt(p) {
-    if (!p) { this.prm.hidden = true; return; }
+    if (!p) { this.prm.hidden = true; if (!this.useBtn.hidden) this.useBtn.hidden = true; return; }
+    if (this.useBtn.hidden) this.useBtn.hidden = false; if (this.useT.textContent !== p.label) this.useT.textContent = p.label; this.useB.style.width = Math.round(Math.min(1, p.k) * 100) + '%';
     this.prm.hidden = false; this.prmT.textContent = p.label; this.prmB.style.width = Math.round(Math.min(1, p.k) * 100) + '%';
   }
-  damageDir(from) { this.dirs.push({ x: from.x, z: from.z, t: 1.4 }); }
+  damageDir(from) { this.vibe(40); this.dirs.push({ x: from.x, z: from.z, t: 1.4 }); }
   update(g, dt) {
     const p = g.p, cam = g.engine.camera;
     // munición
     const w = p.weapon, d = WEAPONS[w.key];
-    this.wName.textContent = d.short; this.ammo.textContent = p.reloadT > 0 ? '—' : w.ammo; this.res.textContent = w.reserve; this.gren.textContent = p.grenades;
+    this.wName.textContent = d.short; this.ammo.textContent = p.reloadT > 0 ? '—' : w.ammo; this.res.textContent = w.reserve; this.gren.textContent = p.grenades; if (this.tGren.textContent != p.grenades) this.tGren.textContent = p.grenades; this.bCrouch.classList.toggle('act', p.crouch);
     this.ammo.classList.toggle('low', w.ammo <= Math.ceil(d.mag * 0.25));
     this.hpBar.style.width = p.hp + '%'; this.hpBar.parentElement.classList.toggle('low', p.hp < 35);
     // mira: separación según la dispersión

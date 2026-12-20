@@ -101,6 +101,11 @@ export class Bot {
     this.perceive(dt);
     const T = this.target;
     if (T && !T.alive) { this.target = null; this.seeing = false; if (!this.enemies().length) this.state = 'idle'; }
+    // salir del combate: sin ver a nadie durante un rato, o (aliados) si el jugador se ha alejado
+    if (this.state === 'combat' && !this.seeing) {
+      const away = this.team === 'ally' && g.player && Math.hypot(g.player.pos.x - this.pos.x, g.player.pos.z - this.pos.z) > 28;
+      if (away || g.time - (this.lastSeenT || 0) > (this.team === 'ally' ? 10 : 20)) { this.state = 'idle'; this.target = null; this.path = null; if (this.cover) { this.cover.taken = null; this.cover = null; } }
+    }
     let moveSpeed = 0, wantCrouch = this.crouch, aim = false, lookYaw = null, lookPitch = 0;
     if (this.state === 'combat') {
       const th = T && T.alive ? T.pos : this.last;

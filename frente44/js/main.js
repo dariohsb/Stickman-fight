@@ -12,13 +12,16 @@ import { Input } from './input.js';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'frente44.settings';
-const DEF = { quality: 'alta', sens: 1, fov: 72, vol: 0.8, invert: false, fps: false, shake: true, diff: 'veterano', loadout: 'fusilero' };
+const DEF = { quality: 'alta', sens: 1, touchSens: 1, btnSize: 1, aimAssist: true, vibrate: true, dynRes: true, fov: 72, vol: 0.8, invert: false, fps: false, shake: true, diff: 'veterano', loadout: 'fusilero' };
 function loadSettings() { try { return { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { return { ...DEF }; } }
 function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { } }
 const isTouch = matchMedia('(pointer: coarse)').matches && 'ontouchstart' in window;
 
-const app = window.APP = { settings: loadSettings(), state: 'loading' };
-if (isTouch && !localStorage.getItem(KEY)) app.settings.quality = 'media';
+const app = window.APP = { settings: loadSettings(), state: 'loading', Input_endFrame: () => Input.endFrame() };
+let firstRun = true; try { firstRun = !localStorage.getItem(KEY); } catch (e) { }
+if (isTouch && firstRun) app.settings.quality = 'media';
+if (isTouch) document.body.classList.add('touch');
+document.documentElement.style.setProperty('--bs', app.settings.btnSize);
 
 const bar = $('#loadBar i'), ltxt = $('#loadText');
 const step = (k, t) => new Promise(r => { bar.style.width = Math.round(k * 100) + '%'; ltxt.textContent = t; requestAnimationFrame(() => setTimeout(r, 16)); });
@@ -50,7 +53,9 @@ async function boot() {
   engine.resize();
   addEventListener('resize', () => engine.resize());
   Input.init(canvas, (locked) => { if (!locked && app.state === 'playing' && !isTouch) pause(); });
-  if (isTouch) Input.initTouch($('#touch'), (dx, dy) => { Input.mdx += dx * 1.6; Input.mdy += dy * 1.6; });
+  // mirar en táctil con una ligera aceleración: precisión en gestos lentos, giros rápidos con gestos amplios
+  if (isTouch) Input.initTouch($('#touch'), (dx, dy) => { const v = Math.hypot(dx, dy), a = 1 + Math.min(1.2, Math.max(0, v - 6) * 0.04); Input.mdx += dx * a; Input.mdy += dy * a; });
+  engine.dynRes = app.settings.dynRes !== false;
   await step(1, 'Listo');
   $('#loading').hidden = true;
   showMenu();
@@ -60,7 +65,7 @@ async function boot() {
 
 // ---------- menús ----------
 function showMenu() {
-  app.state = 'menu'; $('#menu').hidden = false; $('#pause').hidden = true; $('#end').hidden = true; app.hud.show(false); $('#touch').hidden = true;
+  app.state = 'menu'; document.body.classList.remove('playing'); $('#menu').hidden = false; $('#pause').hidden = true; $('#end').hidden = true; app.hud.show(false); $('#touch').hidden = true;
   setPanel('main');
 }
 function setPanel(id) { for (const p of document.querySelectorAll('.panel')) p.hidden = p.dataset.p !== id; }
@@ -70,15 +75,15 @@ function startMission() {
   const lo = app.settings.loadout === 'asalto' ? ['thompson', 'colt'] : ['garand', 'colt'];
   app.game = new Game(app, { diff: app.settings.diff, loadout: lo });
   $('#menu').hidden = true; $('#pause').hidden = true; $('#end').hidden = true; app.hud.show(true);
-  app.state = 'playing';
-  if (isTouch) { $('#touch').hidden = false; try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => { }); } catch (e) { } }
+  app.state = 'playing'; document.body.classList.add('playing'); Input.resetTouch();
+  if (isTouch) { $('#touch').hidden = false; try { const fs = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (fs && fs.then) fs.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch (e) { } }
   else Input.lock($('#c'));
 }
-function pause() { app.state = 'paused'; $('#pause').hidden = false; $('#touch').hidden = true; }
-function resume() { $('#pause').hidden = true; app.state = 'playing'; if (isTouch) $('#touch').hidden = false; else Input.lock($('#c')); }
+function pause() { if (app.state !== 'playing') return; app.state = 'paused'; document.body.classList.remove('playing'); $('#pause').hidden = false; $('#touch').hidden = true; Input.resetTouch(); }
+function resume() { $('#pause').hidden = true; app.state = 'playing'; document.body.classList.add('playing'); Input.resetTouch(); if (app.audio.c && app.audio.c.state === 'suspended') app.audio.c.resume().catch(() => { }); if (isTouch) $('#touch').hidden = false; else Input.lock($('#c')); }
 app.endMission = (r) => {
   setTimeout(() => {
-    app.state = 'end'; if (document.pointerLockElement) document.exitPointerLock();
+    app.state = 'end'; document.body.classList.remove('playing'); if (document.pointerLockElement) document.exitPointerLock();
     $('#end').hidden = false; $('#touch').hidden = true; app.hud.show(false);
     $('#endTitle').textContent = r.win ? 'Misión cumplida' : 'Caído en combate';
     $('#endText').textContent = r.win ? 'Los planos de defensa llegan al mando aliado. Le Mesnil-Sauveur es libre.' : 'La operación tendrá que esperar. Inténtalo de nuevo.';
@@ -92,12 +97,16 @@ app.endMission = (r) => {
 function fillSettings() {
   const s = app.settings;
   $('#sQuality').value = s.quality; $('#sSens').value = s.sens; $('#sFov').value = s.fov; $('#sVol').value = s.vol;
+  $('#sTouch').value = s.touchSens; $('#sBtn').value = s.btnSize; $('#sAssist').checked = s.aimAssist; $('#sVibe').checked = s.vibrate; $('#sDyn').checked = s.dynRes;
+  $('#vTouch').textContent = (+s.touchSens).toFixed(2); $('#vBtn').textContent = Math.round(s.btnSize * 100) + ' %';
   $('#sInvert').checked = s.invert; $('#sFps').checked = s.fps; $('#sShake').checked = s.shake;
   for (const k of ['Sens', 'Fov', 'Vol']) $('#v' + k).textContent = k === 'Vol' ? Math.round($('#s' + k).value * 100) + ' %' : k === 'Fov' ? $('#s' + k).value + '°' : (+$('#s' + k).value).toFixed(2);
 }
 function readSettings() {
   const s = app.settings, oldQ = s.quality;
   s.quality = $('#sQuality').value; s.sens = +$('#sSens').value; s.fov = +$('#sFov').value; s.vol = +$('#sVol').value;
+  s.touchSens = +$('#sTouch').value; s.btnSize = +$('#sBtn').value; s.aimAssist = $('#sAssist').checked; s.vibrate = $('#sVibe').checked; s.dynRes = $('#sDyn').checked;
+  document.documentElement.style.setProperty('--bs', s.btnSize); app.engine.dynRes = s.dynRes;
   s.invert = $('#sInvert').checked; s.fps = $('#sFps').checked; s.shake = $('#sShake').checked;
   saveSettings(s); app.audio.setVolume(s.vol);
   if (oldQ !== s.quality) { app.engine.setQuality(s.quality); $('#qNote').hidden = false; }
@@ -121,7 +130,12 @@ for (const g of ['diff', 'loadout']) document.addEventListener('change', (e) => 
 for (const r of document.querySelectorAll('input[name=diff]')) r.checked = r.value === app.settings.diff;
 for (const r of document.querySelectorAll('input[name=loadout]')) r.checked = r.value === app.settings.loadout;
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && app.state === 'paused' && isTouch) resume(); if ((e.code === 'KeyP') && app.state === 'playing') { if (document.pointerLockElement) document.exitPointerLock(); else pause(); } });
-$('#pauseBtn') && $('#pauseBtn').addEventListener('click', () => { if (app.state === 'playing') pause(); });
+// al salir de la app o girar el móvil en vertical, la partida se pausa sola
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { pause(); if (app.audio && app.audio.c && app.audio.c.state === 'running') app.audio.c.suspend().catch(() => { }); }
+  else if (app.audio && app.audio.c && app.state !== 'paused') app.audio.c.resume().catch(() => { });
+});
+if (isTouch) matchMedia('(orientation: portrait)').addEventListener('change', (e) => { if (e.matches) pause(); });
 
 // ---------- bucle ----------
 function loop(now) {
@@ -129,9 +143,12 @@ function loop(now) {
   const e = app.engine; let dt = Math.min(0.05, (now - app.last) / 1000); app.last = now;
   const L = app.level; L.windU.value += dt;
   let fx = { hurt: 0, flash: 0, viewmodel: false };
+  if (app.state === 'playing' && Input.hit('Pause')) pause();
+  const cp = e.camera.position; if (L.grass) for (const g of L.grass) g.mesh.visible = Math.abs(g.x - cp.x) < 105 && Math.abs(g.z - cp.z) < 105;
+  if (app.state === 'playing' || app.state === 'menu') e.adapt(dt);
   if (app.state === 'playing' && app.game) {
     app.game.update(dt);
-    const g = app.game; fx.hurt = Math.max(g.hurtFlash, (1 - g.p.hp / 100) * 0.8); fx.flash = g.flash; fx.viewmodel = !g.p.dead;
+    const g = app.game; fx.hurt = Math.max(g.hurtFlash, (1 - g.p.hp / 100) * 0.8); fx.flash = g.flash; fx.viewmodel = !g.p.dead; fx.sunVis = g.sunVis;
     app.audio.tickAmbience(dt, g.phase >= 1 ? 0.8 : 0.3);
     e.followSun(g.p.pos);
   } else if (app.state === 'menu' || app.state === 'loading') {

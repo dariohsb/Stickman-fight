@@ -25,7 +25,9 @@ export class Player {
     const g = this.g, w = g.world, S = g.settings;
     if (this.dead) return;
     // mirar
-    const sens = (S.sens || 1) * 0.0022 * (this.ads ? 1 / this.def.zoom : 1);
+    let sens = (Input.touch ? (S.touchSens || 1) * 0.0042 : (S.sens || 1) * 0.0022) * (this.ads ? 1 / this.def.zoom : 1);
+    const as = Input.touch && S.aimAssist !== false ? this.assist(dt) : null;
+    if (as) sens *= 1 - 0.5 * (1 - as.ang / 0.14); // frena la mirada sobre un enemigo
     this.yaw += Input.mdx * sens; this.pitch -= Input.mdy * sens * (S.invert ? -1 : 1);
     // el retroceso sube el arma en unas centésimas, no de golpe
     const rk = Math.min(1, dt * 28), rp = this.recoilP * rk, ry = this.recoilY * rk;
@@ -90,10 +92,33 @@ export class Player {
     this.weaponLogic(dt);
   }
   surface() { const w = this.g.world; for (const b of w.boxesNear(this.pos.x, this.pos.z, 0.3)) if (Math.abs(b.max.y - this.pos.y) < 0.05 && this.pos.x > b.min.x && this.pos.x < b.max.x && this.pos.z > b.min.z && this.pos.z < b.max.z) return b.mat; const r = Math.abs(this.pos.z - this.g.level.roadZ(this.pos.x)); return r < 3.5 && this.pos.x > -49 && this.pos.x < 57 ? 'stone' : 'dirt'; }
+  // enemigo más cercano a la mira (en ángulo) y visible; se recalcula cada pocos fotogramas
+  assist(dt) {
+    this.assistCD = (this.assistCD || 0) - dt;
+    if (this.assistCD > 0) return this.assistT;
+    this.assistCD = 0.08; this.assistT = null;
+    const g = this.g, e = this.eyePos(_v); let best = null, ba = 0.14;
+    for (const b of g.bots) {
+      if (!b.alive || b.team === 'ally') continue;
+      const tp = b.aimPoint(_v2), dx = tp.x - e.x, dz = tp.z - e.z, dist = Math.hypot(dx, dz); if (dist > 70 || dist < 1) continue;
+      const dy = Math.atan2(dz, dx) - this.yaw, yawD = Math.atan2(Math.sin(dy), Math.cos(dy)), pD = Math.atan2(tp.y - e.y, dist) - this.pitch;
+      const ang = Math.hypot(yawD, pD); if (ang >= ba) continue;
+      if (!g.world.los(e, tp)) continue;
+      ba = ang; best = { ang, dy: yawD, dp: pD };
+    }
+    return (this.assistT = best);
+  }
   weaponLogic(dt) {
     const g = this.g, wp = this.weapon, d = this.def;
     this.fireT -= dt; this.bolt -= dt;
+    const wasAds = this.ads;
     this.ads = (Input.mouse[2] || Input.down('Aim')) && !this.sprint && this.reloadT <= 0 && this.g.vm.throwT < 0;
+    // asistencia táctil: al empezar a apuntar, la mira se centra en el enemigo cercano; luego lo sigue suavemente
+    const as = this.assistT;
+    if (as && this.ads && Input.touch && g.settings.aimAssist !== false) {
+      const k = !wasAds ? 0.75 : Math.min(1, dt * 2.2);
+      this.yaw += as.dy * k; this.pitch += as.dp * k; as.dy *= 1 - k; as.dp *= 1 - k;
+    }
     // cambio de arma
     let sw = -1; if (Input.hit('Digit1')) sw = 0; if (Input.hit('Digit2')) sw = 1; if (Input.wheel || Input.hit('Swap')) sw = (this.cur + 1) % this.slots.length;
     if (sw >= 0 && sw !== this.cur && sw < this.slots.length) { this.cur = sw; this.reloadT = 0; this.fireT = 0.45; g.vm.set(this.weapon.key); g.audio.click(0, 0.2, 900); }

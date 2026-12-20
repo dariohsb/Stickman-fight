@@ -198,14 +198,32 @@ function ik(sh, el, target, pole) {
   el.quaternion.setFromUnitVectors(DOWN, handW);
 }
 
+// detalle de tela: variación de tono y trama fina sobre el color por vértice (programa compartido)
+function clothDetail(mat) {
+  mat.customProgramCacheKey = () => 'cloth1';
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vCP;
+      float cH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+      float cN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(cH(i), cH(i + vec3(1,0,0)), f.x), mix(cH(i + vec3(0,1,0)), cH(i + vec3(1,1,0)), f.x), f.y),
+                   mix(mix(cH(i + vec3(0,0,1)), cH(i + vec3(1,0,1)), f.x), mix(cH(i + vec3(0,1,1)), cH(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { float n = cN(vCP * 0.35) * 0.6 + cN(vCP * 1.3) * 0.4; float weave = sin(vCP.x * 9.0 + vCP.y * 9.0) * sin(vCP.y * 9.0 - vCP.z * 9.0);
+        diffuseColor.rgb *= 0.84 + n * 0.26 + weave * 0.025; }`);
+  };
+}
+
 export class Soldier {
   constructor(scene, o) {
     this.team = o.team; this.weapon = o.weapon || 'kar98';
     const P = bodyParts(o.team, (o.seed || 0) % 6);
-    const mat = this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 });
+    const mat = this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 }); clothDetail(mat);
     const g = this.g = new THREE.Group(), root = this.root = new THREE.Group(), body = this.body = new THREE.Group();
     g.add(root); root.add(body); root.scale.setScalar(U);
-    const M = (geo, parent) => { const me = new THREE.Mesh(geo, mat); me.castShadow = true; me.receiveShadow = true; parent.add(me); return me; };
+    this.meshes = []; this.shadowOn = true;
+    const M = (geo, parent) => { const me = new THREE.Mesh(geo, mat); me.castShadow = true; me.receiveShadow = true; parent.add(me); this.meshes.push(me); return me; };
     const piv = (parent, x, y, z) => { const p = new THREE.Group(); p.position.set(x, y, z); parent.add(p); return p; };
     M(P.pelvis, body);
     this.spine = piv(body, 0, 31, 0); M(P.torso, this.spine);
@@ -219,7 +237,7 @@ export class Soldier {
     // arma
     const gm = gunModel(this.weapon);
     this.gunMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 });
-    this.gun = new THREE.Group(); const gmesh = new THREE.Mesh(gm.geo, this.gunMat); gmesh.castShadow = true; this.gun.add(gmesh); this.spine.add(this.gun);
+    this.gun = new THREE.Group(); const gmesh = new THREE.Mesh(gm.geo, this.gunMat); gmesh.castShadow = true; this.meshes.push(gmesh); this.gun.add(gmesh); this.spine.add(this.gun);
     this.gunInfo = gm;
     this.flash = null;
     this.J = { spine: this.spine, head: this.head, hipL: this.hipL, hipR: this.hipR, kneeL: this.kneeL, kneeR: this.kneeR };
@@ -328,6 +346,8 @@ export class Soldier {
   chestPos(out) { this.g.updateMatrixWorld(); return out.set(0, 12, 0).applyMatrix4(this.spine.matrixWorld); }
   pelvisPos(out) { this.g.updateMatrixWorld(); return out.set(0, 27, 0).applyMatrix4(this.body.matrixWorld); }
   kneePos(out, r) { this.g.updateMatrixWorld(); return out.set(0, 0, 0).applyMatrix4((r ? this.kneeR : this.kneeL).matrixWorld); }
+  // nivel de detalle: lejos no proyecta sombra; muy lejos no se dibuja
+  lod(dist) { const vis = dist < 170, sh = dist < 45; this.g.visible = vis; if (sh !== this.shadowOn) { this.shadowOn = sh; for (const m of this.meshes) m.castShadow = sh; } }
   setHit(v) { this.mat.emissive.setRGB(v * 0.5, 0, 0); }
   dispose(scene) { scene.remove(this.g); this.mat.dispose(); this.gunMat.dispose(); }
 }

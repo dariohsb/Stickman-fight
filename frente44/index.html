@@ -58,6 +58,11 @@
       <label class="set"><span>Sensibilidad <em id="vSens"></em></span><input id="sSens" type="range" min="0.2" max="3" step="0.05"></label>
       <label class="set"><span>Campo de visión <em id="vFov"></em></span><input id="sFov" type="range" min="60" max="95" step="1"></label>
       <label class="set"><span>Volumen <em id="vVol"></em></span><input id="sVol" type="range" min="0" max="1" step="0.05"></label>
+      <label class="set"><span>Sensibilidad táctil <em id="vTouch"></em></span><input id="sTouch" type="range" min="0.3" max="3" step="0.05"></label>
+      <label class="set"><span>Tamaño de los botones <em id="vBtn"></em></span><input id="sBtn" type="range" min="0.75" max="1.4" step="0.05"></label>
+      <label class="chk"><input id="sAssist" type="checkbox"> Asistencia de apuntado (táctil)</label>
+      <label class="chk"><input id="sVibe" type="checkbox"> Vibración (táctil)</label>
+      <label class="chk"><input id="sDyn" type="checkbox"> Resolución dinámica (más fluidez)</label>
       <label class="chk"><input id="sInvert" type="checkbox"> Invertir eje vertical</label>
       <label class="chk"><input id="sShake" type="checkbox"> Temblor de cámara</label>
       <label class="chk"><input id="sFps" type="checkbox"> Mostrar FPS</label>
@@ -74,6 +79,12 @@
       <div><kbd>R</kbd>Recargar</div><div><kbd>G</kbd>Lanzar granada</div>
       <div><kbd>1</kbd> <kbd>2</kbd> <kbd>Rueda</kbd>Cambiar arma</div><div><kbd>F</kbd>Usar o recoger arma</div>
       <div><kbd>Esc</kbd>Pausa</div>
+    </div>
+    <div class="touchHelp">
+      <p><b>Moverse:</b> toca y arrastra en la mitad izquierda; empuja el joystick hasta el borde para correr.</p>
+      <p><b>Mirar:</b> desliza en la mitad derecha. Mantén pulsado el botón de fuego y arrástralo para disparar y corregir la puntería a la vez.</p>
+      <p><b>Mira:</b> tócala para apuntar y otra vez para dejar de apuntar. Con la asistencia activada, la mira se centra en el enemigo cercano.</p>
+      <p><b>Usar:</b> aparece un botón grande cuando hay algo que coger o accionar.</p>
     </div>
     <p class="note">Consejos: agáchate tras muros y sacos para que no te alcancen. La salud se recupera si dejas de recibir daño. Los disparos a la cabeza hacen mucho más daño. Recoge armas y munición de los caídos con F.</p>
     <nav class="row"><button data-act="back" class="big">Volver</button></nav>
@@ -96,19 +107,20 @@
 </div>
 
 <div id="touch" hidden>
-  <div class="stick"><i></i></div>
-  <button id="pauseBtn" aria-label="Pausa">❚❚</button>
-  <div class="tb">
-    <button data-k="Fire" data-look="1" class="fire" aria-label="Disparar">Fuego</button>
-    <button data-k="Aim" data-toggle="1" aria-label="Apuntar">Mira</button>
-    <button data-k="Reload" aria-label="Recargar">R</button>
-    <button data-k="Grenade" aria-label="Granada">Gran.</button>
-    <button data-k="KeyC" aria-label="Agacharse">Agach.</button>
-    <button data-k="Space" aria-label="Saltar">Saltar</button>
-    <button data-k="Swap" aria-label="Cambiar arma">Arma</button>
-    <button data-k="Use" aria-label="Usar">Usar</button>
-  </div>
+  <div class="stick"><i></i><span>Correr</span></div>
+  <button id="pauseBtn" data-k="Pause" aria-label="Pausa">❚❚</button>
+  <button class="tbtn b-swap" data-k="Swap" aria-label="Cambiar de arma">Arma</button>
+  <button class="tbtn b-fireL" data-k="Fire" data-look="1" aria-label="Disparar">Fuego</button>
+  <button class="tbtn b-fire" data-k="Fire" data-look="1" aria-label="Disparar (arrastra para apuntar)"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M20 3v9M20 28v9M3 20h9M28 20h9" stroke="currentColor" stroke-width="2.5"/></svg></button>
+  <button class="tbtn b-aim" data-k="Aim" data-toggle="1" aria-label="Apuntar con la mira">Mira</button>
+  <button class="tbtn b-jump" data-k="Space" aria-label="Saltar">Saltar</button>
+  <button class="tbtn b-crouch" data-k="KeyC" aria-label="Agacharse">Agach.</button>
+  <button class="tbtn b-reload" data-k="Reload" aria-label="Recargar">Recarg.</button>
+  <button class="tbtn b-gren" data-k="Grenade" aria-label="Lanzar granada">Gran.<b id="tGren">4</b></button>
+  <button class="tbtn b-use" id="useBtn" data-k="Use" hidden><span></span><i></i></button>
 </div>
+
+<div id="rotate"><div><b>Gira el dispositivo</b><span>Frente 44 se juega en horizontal.</span></div></div>
 
 <div id="pause" hidden>
   <div class="panel">

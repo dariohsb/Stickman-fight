@@ -11,18 +11,55 @@ import { Sky } from 'three/addons/objects/Sky.js';
 
 // calidad: sombras, oclusión ambiental, hierba, resolución
 export const QUALITY = {
-  baja: { name: 'Baja', pr: 0.75, shadow: 1024, shadowSoft: false, ao: false, bloom: false, smaa: false, grass: 0, trees: 0.5, particles: 0.5, aniso: 2 },
-  media: { name: 'Media', pr: 1, shadow: 2048, shadowSoft: true, ao: false, bloom: true, smaa: true, grass: 9000, trees: 0.8, particles: 0.8, aniso: 4 },
-  alta: { name: 'Alta', pr: 1, shadow: 4096, shadowSoft: true, ao: true, bloom: true, smaa: true, grass: 22000, trees: 1, particles: 1, aniso: 8 },
-  ultra: { name: 'Ultra', pr: 1.5, shadow: 4096, shadowSoft: true, ao: true, bloom: true, smaa: true, grass: 42000, trees: 1, particles: 1, aniso: 16 }
+  baja: { name: 'Baja', shadowEvery: 3, pr: 0.75, shadow: 1024, shadowSoft: false, ao: false, bloom: false, smaa: false, grass: 0, trees: 0.5, particles: 0.5, aniso: 2 },
+  media: { name: 'Media', shadowEvery: 2, pr: 1, shadow: 2048, shadowSoft: true, ao: false, bloom: true, smaa: true, grass: 9000, trees: 0.8, particles: 0.8, aniso: 4 },
+  alta: { name: 'Alta', shadowEvery: 2, pr: 1, shadow: 4096, shadowSoft: true, ao: true, bloom: true, smaa: true, grass: 22000, trees: 1, particles: 1, aniso: 8 },
+  ultra: { name: 'Ultra', shadowEvery: 1, aoFull: true, pr: 1.5, shadow: 4096, shadowSoft: true, ao: true, bloom: true, smaa: true, grass: 42000, trees: 1, particles: 1, aniso: 16 }
 };
+
+// atmósfera: niebla que se espesa cerca del suelo y se tiñe hacia el sol, y sombras de nubes
+// (se modifican los fragmentos de sombreador comunes antes de compilar ningún material)
+function installAtmosphere(sunDir) {
+  const S = THREE.ShaderChunk, f = (v) => v.toFixed(4);
+  const sun = `vec3(${f(sunDir.x)}, ${f(sunDir.y)}, ${f(sunDir.z)})`;
+  S.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth; varying vec3 vFogWP;\n#endif';
+  S.fog_vertex = '#ifdef USE_FOG\n vFogDepth = - mvPosition.z; vFogWP = cameraPosition + transpose(mat3(viewMatrix)) * mvPosition.xyz;\n#endif';
+  S.fog_pars_fragment = `#ifdef USE_FOG
+    uniform vec3 fogColor; varying float vFogDepth; varying vec3 vFogWP;
+    #ifdef FOG_EXP2
+      uniform float fogDensity;
+    #else
+      uniform float fogNear; uniform float fogFar;
+    #endif
+    float atmH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float atmN(vec2 p) { vec2 i = floor(p), q = fract(p); q = q * q * (3.0 - 2.0 * q);
+      return mix(mix(atmH(i), atmH(i + vec2(1, 0)), q.x), mix(atmH(i + vec2(0, 1)), atmH(i + vec2(1, 1)), q.x), q.y); }
+    float cloudShade(vec3 wp) { vec2 p = wp.xz * 0.011 + vec2(3.1, 7.7); float n = atmN(p) * 0.65 + atmN(p * 2.3) * 0.35; return mix(0.42, 1.0, smoothstep(0.38, 0.62, n)); }
+  #endif`;
+  S.fog_fragment = `#ifdef USE_FOG
+    #ifdef FOG_EXP2
+      vec3 fV = vFogWP - cameraPosition; float fD = length(fV); vec3 fDir = fV / max(fD, 1e-3);
+      float fH = max(0.0, (vFogWP.y + cameraPosition.y) * 0.5 + 2.0);
+      float fDen = fogDensity * (0.55 + 0.95 * exp(-fH * 0.07));
+      float fogFactor = 1.0 - exp(- fDen * fDen * fD * fD);
+      float fSun = pow(max(dot(fDir, ${sun}), 0.0), 6.0);
+      vec3 fCol = mix(fogColor, vec3(1.0, 0.78, 0.55), fSun * 0.5);
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, fCol, fogFactor);
+    #else
+      float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);
+    #endif
+  #endif`;
+  const L = 'getDirectionalLightInfo( directionalLight, directLight );';
+  if (S.lights_fragment_begin.includes(L)) S.lights_fragment_begin = S.lights_fragment_begin.replace(L, L + '\n #ifdef USE_FOG\n directLight.color *= cloudShade(vFogWP);\n #endif');
+}
 
 // gradación de color final: viñeta, grano de película, leve aberración y tinte cálido
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, vig: { value: 0.35 }, grain: { value: 0.045 }, hurt: { value: 0 }, flash: { value: 0 }, sat: { value: 0.88 }, ca: { value: 0.0012 } },
+  uniforms: { tDiffuse: { value: null }, sunUV: { value: new THREE.Vector2(-9, -9) }, sunAmt: { value: 0 }, aspect: { value: 1.6 }, time: { value: 0 }, vig: { value: 0.35 }, grain: { value: 0.045 }, hurt: { value: 0 }, flash: { value: 0 }, sat: { value: 0.88 }, ca: { value: 0.0012 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float time, vig, grain, hurt, flash, sat, ca; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform vec2 sunUV; uniform float sunAmt, aspect; uniform float time, vig, grain, hurt, flash, sat, ca; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
     void main(){
       vec2 d = vUv - 0.5; float r = length(d);
@@ -31,6 +68,14 @@ const GradeShader = {
       float l = dot(c, vec3(0.299,0.587,0.114));
       c = mix(vec3(l), c, sat - hurt * 0.5);
       c *= vec3(1.03, 1.0, 0.94);
+      // resplandor del sol y reflejos de la lente
+      if (sunAmt > 0.001) {
+        vec2 sd = (vUv - sunUV) * vec2(aspect, 1.0); float d = length(sd);
+        vec3 sc = vec3(1.0, 0.82, 0.6);
+        c += sc * sunAmt * (exp(-d * 5.0) * 0.22 + exp(-d * 26.0) * 0.35 + max(0.0, 1.0 - abs(sd.y) * 60.0) * exp(-abs(sd.x) * 2.5) * 0.05);
+        vec2 axis = vec2(0.5) - sunUV;
+        for (int i = 1; i <= 3; i++) { float k = float(i) * 0.55; vec2 gp = sunUV + axis * (1.0 + k); float gd = length((vUv - gp) * vec2(aspect, 1.0)); c += vec3(0.55, 0.7, 1.0) * sunAmt * 0.035 * (1.0 - smoothstep(0.0, 0.07 + k * 0.03, gd)); }
+      }
       c *= 1.0 - vig * smoothstep(0.32, 0.85, r);
       c = mix(c, vec3(0.45, 0.02, 0.02) * (0.4 + l), hurt * smoothstep(0.2, 0.75, r) * 0.85);
       c += (h(vUv * 1000.0 + time) - 0.5) * grain;
@@ -56,6 +101,7 @@ export class Engine {
     this.q = QUALITY.alta;
     this.clock = new THREE.Clock();
     this.fovBase = 72;
+    this.frame = 0; this.resScale = 1; this.ftAvg = 16.7; this.adaptT = 0; this.dynRes = true;
   }
   // cielo físico al atardecer, luz solar y entorno para reflejos
   setupSky(opts = {}) {
@@ -66,6 +112,7 @@ export class Engine {
     const elev = THREE.MathUtils.degToRad(opts.elev ?? 13), az = THREE.MathUtils.degToRad(opts.az ?? 235);
     this.sunDir = new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - elev, az);
     u.sunPosition.value.copy(this.sunDir);
+    installAtmosphere(this.sunDir);
     s.add(sky);
     // entorno (IBL) generado a partir del propio cielo
     const pm = new THREE.PMREMGenerator(this.renderer);
@@ -106,6 +153,7 @@ export class Engine {
       ao.updateGtaoMaterial({ radius: 0.55, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12 });
       ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
       ao.blendIntensity = 0.95;
+      if (!q.aoFull) { const ss = ao.setSize.bind(ao); ao.setSize = (w, h) => ss(Math.max(1, w >> 1), Math.max(1, h >> 1)); } // a media resolución
       c.addPass(ao);
     } else this.ao = null;
     if (q.bloom) { this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.22, 0.35, 2.4); c.addPass(this.bloom); }
@@ -115,6 +163,7 @@ export class Engine {
   }
   resize() {
     const w = innerWidth, h = innerHeight;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.q.pr) * this.resScale);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.vmCam.aspect = w / h; this.vmCam.updateProjectionMatrix();
@@ -128,8 +177,27 @@ export class Engine {
     sun.target.position.set(x, 0, z);
     sun.position.set(x + this.sunDir.x * 200, this.sunDir.y * 200, z + this.sunDir.z * 200);
   }
+  // resolución dinámica: baja la resolución interna si no se llega a ~50 fps y la recupera con margen
+  adapt(dt) {
+    if (!this.dynRes) { if (this.resScale !== 1) { this.resScale = 1; this.resize(); } return; }
+    this.ftAvg += (dt * 1000 - this.ftAvg) * 0.05; this.adaptT += dt;
+    if (this.adaptT < 1.5) return;
+    let s = this.resScale;
+    if (this.ftAvg > 21) s = Math.max(0.55, s - 0.1); else if (this.ftAvg < 17.6 && this.adaptT > 4) s = Math.min(1, s + 0.05); else return;
+    this.adaptT = 0; if (Math.abs(s - this.resScale) > 0.01) { this.resScale = s; this.resize(); }
+  }
   render(dt, fx) {
+    this.frame++;
+    // la sombra del sol se redibuja cada N fotogramas y una sola vez por fotograma (el pase de oclusión no la repite)
+    if (this.sun) { this.sun.shadow.autoUpdate = false; if (this.frame % (this.q.shadowEvery || 1) === 0) this.sun.shadow.needsUpdate = true; }
     const g = this.grade;
+    if (g && this.sunDir) {
+      // posición del sol en pantalla para el resplandor
+      const cam = this.camera, p = _sp.copy(this.sunDir).multiplyScalar(500).add(cam.position).project(cam);
+      const on = p.z < 1 ? Math.max(0, 1 - Math.max(Math.abs(p.x), Math.abs(p.y)) * 0.8) : 0;
+      g.uniforms.sunUV.value.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5); g.uniforms.aspect.value = cam.aspect;
+      const tgt = on * (fx.sunVis === false ? 0 : 1); g.uniforms.sunAmt.value += (tgt - g.uniforms.sunAmt.value) * Math.min(1, dt * 8);
+    }
     if (g) { g.uniforms.time.value = (g.uniforms.time.value + dt * 7.3) % 100; g.uniforms.hurt.value = fx.hurt || 0; g.uniforms.flash.value = fx.flash || 0; }
     this.composer.render(dt);
     if (fx.viewmodel) {
@@ -139,3 +207,4 @@ export class Engine {
     }
   }
 }
+const _sp = new THREE.Vector3();

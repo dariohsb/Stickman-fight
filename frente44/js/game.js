@@ -208,7 +208,7 @@ export class Game {
     this.hud.kill(by.isPlayer, zone === 'head', b.team);
   }
   dropWeapon(key, x, z, ammo) {
-    const gm = gunModel(key); const m = new THREE.Mesh(gm.geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 }));
+    const gm = gunModel(key); const m = new THREE.Mesh(gm.geo, this.dropMat || (this.dropMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 })));
     m.scale.setScalar(SOLDIER_SCALE); const y = this.world.groundAt(x, z, 50);
     m.position.set(x, y + 0.05, z); m.rotation.set(0, Math.random() * 6, 0); m.rotateX(Math.PI / 2); m.castShadow = true;
     this.scene.add(m); this.pickups.push({ key, x, z, y, ammo, m });
@@ -316,6 +316,7 @@ export class Game {
     this.sprK = (this.sprK || 0) + ((p.sprint ? 1 : 0) - (this.sprK || 0)) * Math.min(1, dt * 6);
     const base = this.settings.fov || 72; cam.fov = (base + this.sprK * 5) / this.zoomK; cam.updateProjectionMatrix();
     e.vmCam.fov = 52 / Math.sqrt(this.zoomK); e.vmCam.updateProjectionMatrix();
+    for (const b of this.bots) b.model.lod(Math.hypot(b.pos.x - eye.x, b.pos.z - eye.z));
     // escucha
     this.audio.listener.x = eye.x; this.audio.listener.y = eye.y; this.audio.listener.z = eye.z; this.audio.listener.yaw = p.yaw;
     // ¿le da el sol al arma?

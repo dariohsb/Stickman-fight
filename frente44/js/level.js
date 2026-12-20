@@ -594,7 +594,7 @@ export function buildLevel(engine, T, q) {
     // normales hacia arriba para iluminar la hierba como el suelo
     const tg2 = new THREE.PlaneGeometry(0.9, 0.55); tg2.translate(0, 0.27, 0); const tg3 = tg2.clone().rotateY(Math.PI / 3), tg4 = tg2.clone().rotateY(-Math.PI / 3);
     const tuftG = mergeGeometries([tg2, tg3, tg4]); { const n = tuftG.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); }
-    const N = q.grass, im = new THREE.InstancedMesh(tuftG, gm, N); const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), Col = new THREE.Color();
+    const N = q.grass, cells = new Map(), CS = 30; const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), Col = new THREE.Color();
     let n = 0, tries = 0;
     while (n < N && tries++ < N * 6) {
       const x = B.x0 + R() * (B.x1 - B.x0), z = B.z0 + R() * (B.z1 - B.z0);
@@ -604,11 +604,19 @@ export function buildLevel(engine, T, q) {
       if (x > 8 && x < 26 && z > -63 && z < -37) continue;
       if (trenchDist(x, z) < 1.8) continue;
       const s = 0.7 + R() * 0.8; P.set(x, heightAt(x, z) - 0.03, z); Q.setFromAxisAngle(S.set(0, 1, 0), R() * 6.28); S.set(s, s * (0.8 + R() * 0.6), s);
-      M4.compose(P, Q, S); im.setMatrixAt(n, M4);
-      const v = 0.75 + R() * 0.4, dry = R() < 0.2; im.setColorAt(n, Col.setRGB(v * (dry ? 1.15 : 0.95), v, v * (dry ? 0.7 : 0.85)));
+      M4.compose(P, Q, S);
+      const v = 0.75 + R() * 0.4, dry = R() < 0.2; Col.setRGB(v * (dry ? 1.15 : 0.95), v, v * (dry ? 0.7 : 0.85));
+      const key = Math.floor(x / CS) + ':' + Math.floor(z / CS); let c = cells.get(key); if (!c) cells.set(key, c = { m: [], c: [], x: (Math.floor(x / CS) + 0.5) * CS, z: (Math.floor(z / CS) + 0.5) * CS });
+      c.m.push(M4.clone()); c.c.push(Col.clone());
       n++;
     }
-    im.count = n; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); info.grass = im;
+    // hierba por zonas de 30 m: el recorte por cámara y por distancia evita dibujar la del resto del mapa
+    info.grass = [];
+    for (const c of cells.values()) {
+      const im = new THREE.InstancedMesh(tuftG, gm, c.m.length);
+      c.m.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, c.c[i]); });
+      im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); info.grass.push({ mesh: im, x: c.x, z: c.z });
+    }
   }
 
   // suelo lejano (más allá del terreno)
