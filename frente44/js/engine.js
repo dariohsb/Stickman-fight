@@ -12,7 +12,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 // calidad: sombras, oclusión ambiental, hierba, resolución
 export const QUALITY = {
   baja: { name: 'Baja', shadowEvery: 3, pr: 1, minScale: 0.6, shadow: 1024, shadowSoft: false, ao: false, bloom: false, smaa: false, grass: 0, trees: 0.5, particles: 0.5, aniso: 2 },
-  media: { name: 'Media', rays: 0.8, dust: 0.6, shadowEvery: 2, pr: 1.5, minScale: 0.6, shadow: 2048, shadowSoft: true, ao: false, bloom: false, smaa: true, grass: 9000, trees: 0.8, particles: 0.8, aniso: 4 },
+  media: { name: 'Media', rays: 0.8, dust: 0.6, shadowEvery: 2, pr: 1.5, minScale: 0.6, shadow: 2048, shadowSoft: true, ao: false, bloom: false, smaa: true, grass: 9000, trees: 0.8, particles: 0.8, aniso: 8 },
   alta: { name: 'Alta', rays: 1, dust: 1, shadowEvery: 2, pr: 1.25, minScale: 0.7, shadow: 4096, shadowSoft: true, ao: true, bloom: true, smaa: true, grass: 22000, trees: 1, particles: 1, aniso: 8 },
   ultra: { name: 'Ultra', rays: 1, dust: 1, shadowEvery: 1, aoFull: true, pr: 1.75, minScale: 0.75, shadow: 4096, shadowSoft: true, ao: true, bloom: true, smaa: true, grass: 42000, trees: 1, particles: 1, aniso: 16 }
 };
@@ -56,7 +56,7 @@ function installAtmosphere(sunDir) {
 
 // gradación de color final: viñeta, grano de película, leve aberración y tinte cálido
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, sunUV: { value: new THREE.Vector2(-9, -9) }, sunAmt: { value: 0 }, aspect: { value: 1.6 }, rays: { value: 1 }, rayAmt: { value: 0 }, texel: { value: new THREE.Vector2(1 / 1024, 1 / 576) }, sharp: { value: 0.3 }, time: { value: 0 }, vig: { value: 0.35 }, grain: { value: 0.045 }, hurt: { value: 0 }, flash: { value: 0 }, sat: { value: 0.88 }, ca: { value: 0.0012 } },
+  uniforms: { tDiffuse: { value: null }, sunUV: { value: new THREE.Vector2(-9, -9) }, sunAmt: { value: 0 }, aspect: { value: 1.6 }, rays: { value: 1 }, rayAmt: { value: 0 }, texel: { value: new THREE.Vector2(1 / 1024, 1 / 576) }, sharp: { value: 0.3 }, time: { value: 0 }, vig: { value: 0.35 }, grain: { value: 0.045 }, hurt: { value: 0 }, flash: { value: 0 }, sat: { value: 0.88 }, ca: { value: 0.0005 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `
     uniform sampler2D tDiffuse; uniform vec2 sunUV; uniform float sunAmt, rayAmt, aspect, rays, sharp; uniform vec2 texel; uniform float time, vig, grain, hurt, flash, sat, ca; varying vec2 vUv;
@@ -120,6 +120,7 @@ export class Engine {
     const s = this.scene;
     const sky = this.sky = new Sky(); sky.scale.setScalar(4000);
     const u = sky.material.uniforms;
+    if (u.cloudCoverage) { u.cloudCoverage.value = 0.45; u.cloudDensity.value = 0.55; u.cloudElevation.value = 0.55; }
     u.turbidity.value = opts.turbidity ?? 4.5; u.rayleigh.value = opts.rayleigh ?? 2.0; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.86;
     const elev = THREE.MathUtils.degToRad(opts.elev ?? 13), az = THREE.MathUtils.degToRad(opts.az ?? 235);
     this.sunDir = new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - elev, az);
@@ -201,9 +202,10 @@ export class Engine {
     } else this.ao = null;
     if (q.bloom) { this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.22, 0.35, 2.4); c.addPass(this.bloom); }
     c.addPass(new OutputPass());
+    // el suavizado va antes de la gradación: la nitidez y el grano se aplican sobre la imagen ya suavizada
+    if (q.smaa) c.addPass(new SMAAPass());
     this.grade = new ShaderPass(GradeShader); this.grade.uniforms.rays.value = q.rays || 0; c.addPass(this.grade);
     if (this.dust) { this.dust.visible = !!q.dust; this.dust.geometry.setDrawRange(0, Math.round(600 * (q.dust || 0))); }
-    if (q.smaa) c.addPass(new SMAAPass());
   }
   resize() {
     const w = innerWidth, h = innerHeight;
@@ -216,7 +218,7 @@ export class Engine {
       const pr = this.renderer.getPixelRatio(), dpr = devicePixelRatio || 1;
       this.grade.uniforms.texel.value.set(1 / (w * pr), 1 / (h * pr));
       // cuanto menos píxeles reales por píxel de pantalla, más nitidez
-      this.grade.uniforms.sharp.value = Math.min(0.45, 0.15 + Math.max(0, dpr - pr) * 0.2);
+      this.grade.uniforms.sharp.value = Math.min(0.6, 0.32 + Math.max(0, dpr - pr) * 0.2);
       this.grade.uniforms.grain.value = 0.045 * Math.min(1, pr / Math.min(dpr, 1.5));
     }
   }
@@ -256,6 +258,7 @@ export class Engine {
     }
     if (g) { g.uniforms.time.value = (g.uniforms.time.value + dt * 7.3) % 100; g.uniforms.hurt.value = fx.hurt || 0; g.uniforms.flash.value = fx.flash || 0; }
     if (this.dust && this.dust.visible) { const u = this.dust.material.uniforms; u.uT.value += dt; u.uPx.value = this.renderer.getPixelRatio(); }
+    if (this.sky && this.sky.material.uniforms.time) this.sky.material.uniforms.time.value += dt;
     this.composer.render(dt);
     if (fx.viewmodel) {
       const r = this.renderer; r.autoClear = false; r.clearDepth();
