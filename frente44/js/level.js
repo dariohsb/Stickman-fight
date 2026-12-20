@@ -52,8 +52,8 @@ export function buildLevel(engine, T, q) {
   const R = rng(1944);
   const parts = {}; // material -> geometrías
   const add = (mat, g) => { (parts[mat] || (parts[mat] = [])).push(g.index ? g : g); };
-  const UVS = { stone: 0.5, plaster: 0.33, roof: 0.5, wood: 0.5, cobble: 0.33, sack: 1, metalOlive: 0.5, metalGrey: 0.5, metalBurnt: 0.5, bark: 0.5, dirt: 0.25, darkWood: 0.5 };
-  const MATKIND = { stone: 'stone', plaster: 'stone', roof: 'stone', wood: 'wood', darkWood: 'wood', cobble: 'stone', sack: 'sand', metalOlive: 'metal', metalGrey: 'metal', metalBurnt: 'metal', bark: 'wood', dirt: 'dirt' };
+  const UVS = { stone: 0.5, plaster: 0.33, roof: 0.5, wood: 0.5, cobble: 0.33, sack: 1, metalOlive: 0.5, metalGrey: 0.5, metalBurnt: 0.5, bark: 0.5, dirt: 0.25, darkWood: 0.5, bank: 0.25 };
+  const MATKIND = { stone: 'stone', plaster: 'stone', roof: 'stone', wood: 'wood', darkWood: 'wood', cobble: 'stone', sack: 'sand', metalOlive: 'metal', metalGrey: 'metal', metalBurnt: 'metal', bark: 'wood', dirt: 'dirt', bank: 'dirt' };
   // caja visible + colisión
   const solid = (mat, x0, y0, z0, x1, y1, z1, o = {}) => {
     if (o.visual !== false) add(mat, boxGeo(x0, y0, z0, x1, y1, z1, UVS[mat] ?? 0.5));
@@ -100,6 +100,10 @@ export function buildLevel(engine, T, q) {
         float big = texture2D(map, vW / 61.0).g;
         vec3 w = vSplat; w = max(w + vec3(0.0, 0.0, 0.0), 0.0);
         vec4 cA = texture2D(map, uA) * (0.82 + big * 0.4), cB = texture2D(mapB, uB), cC = texture2D(mapC, uC);
+        // variación de gran escala: claros de hierba seca y zonas húmedas más oscuras (se nota sobre todo de lejos)
+        float dry = smoothstep(0.5, 0.78, atmN(vW * 0.03 + 1.7) * 0.7 + atmN(vW * 0.11) * 0.3), damp = smoothstep(0.55, 0.8, atmN(vW * 0.07 + 9.1));
+        cA.rgb *= mix(vec3(1.0), vec3(1.28, 1.14, 0.72), dry * 0.75) * (1.0 - damp * 0.18);
+        cB.rgb *= 1.0 + (atmN(vW * 0.09 + 3.0) - 0.5) * 0.3;
         diffuseColor *= cA * w.x + cB * w.y + cC * w.z;
         // charcos en el barro: más oscuros, lisos y reflejan el cielo
         float pn = atmN(vW * 0.21) * 0.65 + atmN(vW * 0.63 + 5.3) * 0.35, dW = smoothstep(0.55, 0.9, w.y);
@@ -518,7 +522,7 @@ export function buildLevel(engine, T, q) {
   // ================= setos (bocage) =================
   // una sola textura y un solo material para todas las hojas; la variedad de tono va por vértice (menos llamadas de dibujo)
   const leafTx = leafTex(3, [62, 100]);
-  const leafMat = new THREE.MeshStandardMaterial({ map: leafTx, vertexColors: true, alphaTest: 0.45, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 }); leafMat.userData.wind = true;
+  const leafMat = new THREE.MeshStandardMaterial({ map: leafTx, vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 }); leafMat.userData.wind = true;
   const leafDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafTx, alphaTest: 0.45 });
   const TINT = [[1, 1, 1], [0.9, 1.0, 0.78], [1.1, 1.03, 0.82]];
   const cardGeos = [];
@@ -536,7 +540,10 @@ export function buildLevel(engine, T, q) {
       if (gaps.some(([gx, gz, gr]) => Math.hypot(x - gx, z - gz) < gr)) continue;
       const y = heightAt(x, z), hh = 2.2 + vnoise(x * 0.3, z * 0.3, 1e6, 21) * 1.6;
       // talud de tierra
-      const bank = new THREE.BoxGeometry(1.25, 1.0, 1.25); bank.translate(x, y + 0.2, z); add('dirt', worldUV(bank, 0.25));
+      // talud con sección de trapecio, cubierto de hierba (los trozos se encadenan a lo largo del seto)
+      const bank = new THREE.BoxGeometry(1.08 * len / n, 1.0, 1.9, 1, 1, 1), bp = bank.attributes.position;
+      for (let i = 0; i < bp.count; i++) if (bp.getY(i) > 0) { bp.setZ(i, bp.getZ(i) * 0.42); bp.setY(i, bp.getY(i) + (R() - 0.5) * 0.12); }
+      bank.computeVertexNormals(); bank.rotateY(-Math.atan2(bz - az, bx - ax)); bank.translate(x, y + 0.15, z); add('bank', worldUV(bank, 0.25));
       for (let c = 0; c < 7; c++) card(x + (R() - 0.5) * 1.6, y + 0.9 + R() * hh, z + (R() - 0.5) * 1.6, 1.4 + R() * 0.9, (k + c) % 3);
       world.addBox({ x: x - 0.6, y: y - 1, z: z - 0.6 }, { x: x + 0.6, y: y + 0.7, z: z + 0.6 }, 'dirt', { cover: true });
       world.addBox({ x: x - 0.6, y: y + 0.7, z: z - 0.6 }, { x: x + 0.6, y: y + hh + 0.8, z: z + 0.6 }, 'foliage', { ray: false });
@@ -587,6 +594,7 @@ export function buildLevel(engine, T, q) {
     darkWood: new THREE.MeshStandardMaterial({ ...T.wood, color: 0x5a4a3c, roughness: 1, metalness: 0 }),
     sack: new THREE.MeshStandardMaterial({ ...T.sack, roughness: 1, metalness: 0 }),
     dirt: new THREE.MeshStandardMaterial({ ...T.dirt, roughness: 1, metalness: 0 }),
+    bank: new THREE.MeshStandardMaterial({ ...T.grass, color: 0xb4b08a, roughness: 1, metalness: 0 }),
     metalOlive: new THREE.MeshStandardMaterial({ ...T.metalOlive, roughness: 1, metalness: 0.55 }),
     metalGrey: new THREE.MeshStandardMaterial({ ...T.metalGrey, roughness: 1, metalness: 0.65 }),
     metalBurnt: new THREE.MeshStandardMaterial({ ...T.metalBurnt, roughness: 1, metalness: 0.4 }),

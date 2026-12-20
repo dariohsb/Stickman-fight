@@ -87,20 +87,24 @@ export function makeTextures(Q = 1024) {
   }, { normal: 5 });
   // revoque desconchado con piedra debajo y manchas de humedad
   T.plaster = build(S, (u, v, o) => {
-    const n = fbm(u, v, 4, 6, 41), n2 = fbm(u, v, 16, 4, 43), stain = fbm(u, v, 3, 4, 47);
-    const chip = fbm(u, v, 6, 5, 49);
-    if (chip > 0.62) {
+    const n = fbm(u, v, 4, 6, 41), n2 = fbm(u, v, 16, 4, 43), stain = fbm(u, v, 5, 5, 47), fine = fbm(u, v, 64, 2, 53);
+    const chip = fbm(u, v, 6, 5, 49) + (fbm(u, v, 24, 3, 55) - 0.5) * 0.12;
+    if (chip > 0.68) {
       masonry(u, v, 10, 13, tmp2); const id = tmp2[0], e = tmp2[1];
       const t = 0.5 + id * 0.15 + (n2 - 0.5) * 0.2;
       const mo = e < 0.07;
       o[0] = mo ? 0.5 : t * 0.95; o[1] = mo ? 0.48 : t * 0.86; o[2] = mo ? 0.43 : t * 0.72;
       o[3] = mo ? 0.0 : 0.15 + Math.min(e, 0.2); o[4] = 0.9;
     } else {
-      const edge = clamp01((0.62 - chip) * 25);
-      let t = 0.78 + (n - 0.5) * 0.12 + (n2 - 0.5) * 0.05;
-      let r = t * 1.0, g = t * 0.95, b = t * 0.84;
-      const s = clamp01((stain - 0.45) * 2.5); r *= 1 - s * 0.35; g *= 1 - s * 0.36; b *= 1 - s * 0.32;
-      o[0] = r; o[1] = g; o[2] = b; o[3] = 0.4 + edge * 0.15 + n2 * 0.04; o[4] = 0.88 + n2 * 0.1;
+      const edge = clamp01((0.68 - chip) * 30);
+      // revoque: tono que varía suavemente, grano fino de arena y chorreones verticales de suciedad
+      let t = 0.8 + (n - 0.5) * 0.1 + (n2 - 0.5) * 0.05 + (fine - 0.5) * 0.06;
+      let r = t * 1.0, g = t * 0.955, b = t * 0.86;
+      const s = clamp01((stain - 0.48) * 2.2) * 0.2;
+      const streak = Math.pow(vnoise(u * 48, 0.5, 48, 51), 3) * (0.4 + fbm(u, v, 3, 3, 57) * 0.8);
+      const dk = s + streak * 0.22 + (1 - edge) * 0.08;
+      r *= 1 - dk; g *= 1 - dk * 1.02; b *= 1 - dk * 0.95;
+      o[0] = r; o[1] = g; o[2] = b; o[3] = 0.4 + edge * 0.15 + n2 * 0.04 + fine * 0.03; o[4] = 0.88 + n2 * 0.1;
     }
   }, { normal: 4 });
   // tejas de barro
