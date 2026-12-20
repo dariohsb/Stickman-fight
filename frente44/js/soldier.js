@@ -18,7 +18,7 @@ export function mergeParts(parts) {
     c.set(p.c);
     const pa = g.attributes.position.array, na = g.attributes.normal.array;
     for (let i = 0; i < pa.length; i++) { pos.push(pa[i]); nor.push(na[i]); }
-    for (let i = 0; i < pa.length / 3; i++) col.push(c.r, c.g, c.b);
+    for (let i = 0; i < pa.length / 3; i++) { const k = p.grad ? p.grad(pa[i * 3], pa[i * 3 + 1], pa[i * 3 + 2]) : 1; col.push(c.r * k, c.g * k, c.b * (p.gradB ? k * p.gradB : k)); }
     if (g !== g0) g0.dispose(); g.dispose();
   }
   const out = new THREE.BufferGeometry();
@@ -33,6 +33,20 @@ const Sph = (r, a = 12, b = 9) => new THREE.SphereGeometry(r, a, b);
 const Cap = (r, l, a = 4, b = 10) => new THREE.CapsuleGeometry(r, l, a, b);
 const Cyl = (t, b, h, s = 12) => new THREE.CylinderGeometry(t, b, h, s);
 const RX = Math.PI / 2;
+// perfil de revolución [radio, altura] de abajo arriba: formas orgánicas sin aristas
+const Lathe = (prof, seg = 14) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+// cabeza: esfera deformada (mandíbula más estrecha, mentón adelantado, sienes planas)
+function headGeo() {
+  const g = new THREE.SphereGeometry(6.5, 22, 16), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const t = y / 6.5;
+    z *= 0.9 * (t < 0 ? 0.8 + 0.2 * (1 + t) : 1);
+    if (t < 0 && x > 0) x += -t * 1.1;
+    if (x < -2) x *= 1.06; // occipital
+    p.setXYZ(i, x, y * 1.08, z);
+  }
+  g.computeVertexNormals(); return g;
+}
 const shade = (hex, f) => new THREE.Color(hex).multiplyScalar(f).getHex();
 
 // cascos por perfil de revolución
@@ -66,7 +80,7 @@ function bodyParts(team, v) {
   const cloth = (h >> 6) & 1 ? u.tunic : u.tunic2, pants = u.pants, web = u.web, boots = u.boots;
   const lip = shade(skin, 0.68);
   const pelvis = [
-    { g: Cyl(7.8, 7.4, 8, 12), s: [0.68, 1, 1], t: [0, 29, 0], c: pants },
+    { g: Lathe([[0.01, 23.6], [6.0, 24.2], [7.2, 26.4], [7.7, 29], [7.4, 31.4], [0.01, 32]]), s: [0.7, 1, 1], c: pants },
     { g: Box(11.2, 2.4, 17), t: [0, 32.6, 0], c: web },
     { g: Box(0.8, 2.4, 3), t: [5.8, 32.6, 0], c: team === 'ally' ? '#8a8060' : '#6a6a62' }
   ];
@@ -75,11 +89,11 @@ function bodyParts(team, v) {
   if (team === 'ally') pelvis.push({ g: Cyl(2.3, 2.3, 6, 10), t: [-1, 28.5, -8.6], c: '#4d5236' }); // cantimplora
   else { pelvis.push({ g: Cyl(2.6, 2.6, 9, 12), r: [0, 0, 0.2], t: [-6, 26, 3], c: '#4f5642' }); pelvis.push({ g: Box(3, 6, 7), t: [-5.5, 28, -6], c: '#5a5a48' }); }
   const torso = [
-    { g: Cyl(8.4, 7.6, 13, 14), s: [0.66, 1, 1], t: [0, 6.5, 0], c: cloth },
-    { g: Cap(6, 9.8, 4, 12), r: [RX, 0, 0], s: [1.05, 1, 1], t: [0, 15.5, 0], c: cloth },
-    { g: Sph(3.8, 10, 8), s: [1, 0.85, 1], t: [0, 19.8, -9.2], c: cloth },
-    { g: Sph(3.8, 10, 8), s: [1, 0.85, 1], t: [0, 19.8, 9.2], c: cloth },
-    { g: Cyl(2.6, 3, 5.5, 10), t: [0.3, 23.6, 0], c: skin },
+    // tronco: cintura, pecho ancho y caída de hombros
+    { g: Lathe([[0.01, -1], [6.8, -1], [7.1, 2], [7.7, 6], [8.7, 10], [9.3, 13.5], [9.2, 16.5], [8.4, 19], [6.4, 21], [3.4, 22.4], [0.01, 22.6]], 18), s: [0.62, 1, 0.92], c: cloth },
+    { g: Sph(3.1, 12, 9), s: [1, 0.85, 1], t: [-0.2, 19.4, -8.8], c: cloth },
+    { g: Sph(3.1, 12, 9), s: [1, 0.85, 1], t: [-0.2, 19.4, 8.8], c: cloth },
+    { g: Lathe([[2.9, 20.5], [2.7, 23], [2.4, 26.5], [0.01, 26.6]], 12), t: [0.3, 0, 0], c: skin },
     { g: Box(5.5, 2.2, 11.5), t: [2.2, 21.6, 0], c: shade(cloth, 0.85) }, // cuello de la guerrera
     // bolsillos de pecho con solapa
     { g: Box(1, 4, 4), t: [5.6, 12.5, -4.2], c: shade(cloth, 0.9) }, { g: Box(1.2, 1.3, 4.3), t: [5.8, 14.8, -4.2], c: shade(cloth, 0.8) },
@@ -94,12 +108,16 @@ function bodyParts(team, v) {
   if (team === 'ally') { torso.push({ g: Box(5, 11, 12), t: [-7.2, 12, 0], c: '#7d7354' }); torso.push({ g: Cap(2.6, 10, 3, 8), r: [RX, 0, 0], t: [-7.8, 19, 0], c: '#5d5a44' }); } // mochila y manta
   else torso.push({ g: Box(3.5, 7, 9), t: [-6.5, 13, 0], c: '#3e4034' });
   const head = [
-    { g: Sph(6.5, 16, 12), s: [1, 1.1, 0.94], t: [0, 6.6, 0], c: skin },
-    { g: Sph(4.9, 12, 9), s: [1, 0.8, 0.88], t: [0.5, 3.0, 0], c: skin },
-    { g: Sph(2.2, 10, 8), s: [0.9, 0.8, 1.2], t: [4.3, 0.9, 0], c: skin },
-    { g: Box(1.9, 2.4, 1.5), r: [0, 0, 0.3], t: [6.3, 5.7, 0], c: skin },
-    { g: Box(0.4, 0.45, 2.2), t: [5.75, 3.0, 0], c: lip }
+    // cara: cráneo deformado, pómulos, arco de las cejas, nariz y mentón; barba incipiente en la mandíbula
+    { g: headGeo(), t: [0, 6.6, 0], c: skin, grad: (x, y) => (y < 5.2 && x > 1.5 ? 0.9 : 1), gradB: 1.04 },
+    { g: Sph(4.1, 14, 10), s: [1.05, 0.78, 0.92], t: [1.6, 2.7, 0], c: skin, grad: (x) => (x > 2 ? 0.88 : 0.95), gradB: 1.05 },
+    { g: Sph(1.9, 10, 8), s: [0.9, 0.85, 1.15], t: [4.9, 1.2, 0], c: skin, grad: () => 0.9, gradB: 1.05 },
+    { g: Cyl(0.55, 1.05, 2.9, 6), r: [0, 0, -0.32], t: [6.35, 5.3, 0], c: skin },
+    { g: Sph(0.75, 8, 6), t: [6.85, 4.1, 0], c: skin },
+    { g: Cap(0.85, 4.4, 3, 8), r: [RX, 0, 0], t: [5.45, 8.0, 0], c: shade(skin, 0.96) },
+    { g: Box(0.4, 0.42, 2.3), t: [5.95, 2.9, 0], c: lip }
   ];
+  for (const s of [-1, 1]) head.push({ g: Sph(1.7, 10, 8), s: [0.8, 0.7, 1], t: [4.7, 5.5, s * 3.0], c: skin });
   for (const s of [-1, 1]) {
     head.push({ g: Sph(1.5, 7, 6), s: [0.55, 1, 1], t: [-0.4, 6, s * 6.1], c: skin });
     head.push({ g: Box(0.6, 1.5, 2.6), t: [5.5, 7.25, s * 2.35], c: shade(skin, 0.62) }); // cuenca del ojo
@@ -112,22 +130,22 @@ function bodyParts(team, v) {
   head.push({ g: helmetGeo(team === 'ally' ? 'm1' : 'ger'), t: [0, 9.2, 0], c: u.helmet });
   for (const s of [-1, 1]) head.push({ g: Box(0.5, 8, 0.6), r: [s * 0.1, 0, 0.15], t: [2.2, 4.5, s * 6.2], c: team === 'ally' ? '#6c6248' : '#1a1816' });
   if (team === 'ally' && (h >> 8) % 3 === 0) head.push({ g: Box(16, 0.4, 16.5), t: [0, 13, 0], s: [1, 1, 1], c: '#4f523a' }); // red del casco
-  const thigh = [{ g: Cap(3.8, 8.5, 4, 10), t: [0, -6.6, 0], c: pants }];
+  const thigh = [{ g: Lathe([[0.01, -15.4], [3.0, -15], [3.3, -12], [3.8, -6], [4.3, -1.5], [3.9, 1], [0.01, 1.8]]), c: pants }];
   const shin = [
-    { g: Cap(3.25, 8.4, 4, 10), t: [0, -6.4, 0], c: pants },
+    { g: Lathe([[0.01, -13], [2.6, -12.5], [2.7, -9], [3.3, -4.5], [3.4, -2], [3.1, 0.5], [0.01, 1.3]]), c: pants },
     { g: Box(8.6, 3.6, 5.6), t: [1.9, -12.8, 0], c: boots },
     { g: Sph(2.9, 8, 6), s: [1, 0.6, 0.95], t: [5.6, -13.4, 0], c: boots }
   ];
-  if (team === 'ally') shin.push({ g: Cyl(3.7, 3.5, 7, 10), t: [0, -8.5, 0], c: u.legg });
-  else shin.push({ g: Cyl(3.75, 3.6, 10, 12), t: [0, -7.5, 0], c: boots });
-  const upper = [{ g: Cap(3, 7.6, 4, 10), t: [0, -5.6, 0], c: cloth }];
+  if (team === 'ally') shin.push({ g: Cyl(3.45, 3.0, 7, 12), t: [0, -8.5, 0], c: u.legg });
+  else shin.push({ g: Cyl(3.55, 3.2, 10, 14), t: [0, -7.5, 0], c: boots });
+  const upper = [{ g: Lathe([[0.01, -12], [2.4, -11.4], [2.6, -8], [2.85, -3], [2.8, 0], [0.01, 1.6]]), c: cloth }];
   const fore = [
-    { g: Cap(2.6, 7.2, 4, 10), t: [0, -5.3, 0], c: cloth },
+    { g: Lathe([[0.01, -10.6], [2.1, -10], [2.5, -6], [2.75, -2], [2.6, 0.5], [0.01, 1.2]]), c: cloth },
     { g: Cyl(2.8, 2.8, 1.6, 10), t: [0, -10, 0], c: shade(cloth, 0.85) },
     { g: Sph(2.85, 10, 8), s: [0.8, 1.2, 0.7], t: [0.4, -12.6, 0], c: skin },
     { g: Box(1.6, 3.4, 1.6), r: [0, 0, 0.6], t: [1.9, -11.6, 0], c: skin }
   ];
-  const hg = mergeParts(head); hg.scale(0.86, 0.86, 0.86); hg.translate(0, -0.4, 0);
+  const hg = mergeParts(head); hg.scale(0.78, 0.78, 0.78); hg.translate(0, 0.2, 0);
   P = { pelvis: mergeParts(pelvis), torso: mergeParts(torso), head: hg, thigh: mergeParts(thigh), shin: mergeParts(shin), upper: mergeParts(upper), fore: mergeParts(fore) };
   cache.set(key, P); return P;
 }
@@ -241,7 +259,7 @@ export class Soldier {
     this.hipL = piv(body, 0, 28, -4.4); this.hipR = piv(body, 0, 28, 4.4);
     this.kneeL = piv(this.hipL, 0, -13.5, 0); this.kneeR = piv(this.hipR, 0, -13.5, 0);
     for (const [a, b] of [[this.hipL, this.kneeL], [this.hipR, this.kneeR]]) parts.push([P.thigh, a], [P.shin, b]);
-    this.shL = piv(this.spine, 0, 20, -12.3); this.shR = piv(this.spine, 0, 20, 12.3);
+    this.shL = piv(this.spine, 0, 19.4, -10.4); this.shR = piv(this.spine, 0, 19.4, 10.4);
     this.elL = piv(this.shL, 0, -UA, 0); this.elR = piv(this.shR, 0, -UA, 0);
     for (const [a, b] of [[this.shL, this.elL], [this.shR, this.elR]]) parts.push([P.upper, a], [P.fore, b]);
     const bones = [bodyB, this.spine, this.head, this.hipL, this.hipR, this.kneeL, this.kneeR, this.shL, this.shR, this.elL, this.elR];
