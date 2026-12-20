@@ -257,6 +257,8 @@ export class Soldier {
         geos.push(gg);
       }
       P.skinGeo = mergeGeometries(geos, false);
+      // oclusión por altura: piernas y botas más en sombra que el pecho (da volumen a la figura)
+      { const pa = P.skinGeo.attributes.position, ca = P.skinGeo.attributes.color; for (let i = 0; i < pa.count; i++) { const y = pa.getY(i), k = 0.7 + 0.3 * Math.min(1, Math.max(0, y / 42)); ca.setXYZ(i, ca.getX(i) * k, ca.getY(i) * k, ca.getZ(i) * k); } }
     }
     const sm = this.skin = new THREE.SkinnedMesh(P.skinGeo, mat); sm.castShadow = true; sm.receiveShadow = true;
     root.add(sm); sm.updateMatrixWorld(true); sm.bind(new THREE.Skeleton(bones));
