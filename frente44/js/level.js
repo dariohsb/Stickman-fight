@@ -98,17 +98,40 @@ export function buildLevel(engine, T, q) {
         float big = texture2D(map, vW / 61.0).g;
         vec3 w = vSplat; w = max(w + vec3(0.0, 0.0, 0.0), 0.0);
         vec4 cA = texture2D(map, uA) * (0.82 + big * 0.4), cB = texture2D(mapB, uB), cC = texture2D(mapC, uC);
-        diffuseColor *= cA * w.x + cB * w.y + cC * w.z;`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness; roughnessFactor *= texture2D(roughnessMap, uA).g * w.x + texture2D(rB, uB).g * w.y + texture2D(rC, uC).g * w.z;`)
+        diffuseColor *= cA * w.x + cB * w.y + cC * w.z;
+        // charcos en el barro: más oscuros, lisos y reflejan el cielo
+        float pn = atmN(vW * 0.21) * 0.65 + atmN(vW * 0.63 + 5.3) * 0.35, dW = smoothstep(0.55, 0.9, w.y);
+        float wet = smoothstep(0.5, 0.62, pn) * dW, pud = smoothstep(0.61, 0.69, pn) * dW;
+        diffuseColor.rgb *= 1.0 - wet * 0.3 - pud * 0.3;`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness; roughnessFactor *= texture2D(roughnessMap, uA).g * w.x + texture2D(rB, uB).g * w.y + texture2D(rC, uC).g * w.z; roughnessFactor = mix(mix(roughnessFactor, 0.45, wet), 0.06, pud);`)
       .replace('#include <normal_fragment_maps>', `
         vec3 mapN = (texture2D(normalMap, uA).xyz * w.x + texture2D(nB, uB).xyz * w.y + texture2D(nC, uC).xyz * w.z) * 2.0 - 1.0;
-        mapN.xy *= normalScale;
+        mapN.xy *= normalScale * (1.0 - pud * 0.92);
         normal = normalize( tbn * mapN );`);
   };
   // la geometría usa uv = coordenadas de mundo (para tangentes del mapa de normales)
   { const uv = tg.attributes.uv; for (let i = 0; i < tp.count; i++) uv.setXY(i, tp.getX(i) / 4, tp.getZ(i) / 4); }
-  const terrain = new THREE.Mesh(tg, tm); terrain.receiveShadow = true; scene.add(terrain);
-  info.terrain = terrain;
+  // el terreno se divide en sectores que comparten vértices: la cámara solo dibuja los que ve
+  {
+    const TX = 4, TZ = 3, vx = segX + 1, idx = tg.index.array;
+    const tiles = Array.from({ length: TX * TZ }, () => []);
+    for (let t = 0; t < idx.length; t += 6) {
+      const q = t / 6, cx = q % segX, cz = (q / segX) | 0;
+      const k = Math.min(TZ - 1, (cz * TZ / segZ) | 0) * TX + Math.min(TX - 1, (cx * TX / segX) | 0);
+      for (let j = 0; j < 6; j++) tiles[k].push(idx[t + j]);
+    }
+    info.terrain = [];
+    for (const list of tiles) {
+      if (!list.length) continue;
+      const g = new THREE.BufferGeometry();
+      for (const [n, a] of Object.entries(tg.attributes)) g.setAttribute(n, a);
+      g.setIndex(list);
+      const bb = new THREE.Box3(), v = new THREE.Vector3();
+      for (const i of list) bb.expandByPoint(v.fromBufferAttribute(tp, i));
+      g.boundingBox = bb; g.boundingSphere = bb.getBoundingSphere(new THREE.Sphere());
+      const m = new THREE.Mesh(g, tm); m.receiveShadow = true; scene.add(m); info.terrain.push(m);
+    }
+  }
 
   // ================= casas =================
   // pared con huecos (puertas/ventanas) y daños; construida por celdas de 0,4 m y fusionada en rectángulos
@@ -491,13 +514,18 @@ export function buildLevel(engine, T, q) {
   info.flak = flakPos;
 
   // ================= setos (bocage) =================
-  const leafT = [leafTex(3, [72, 92]), leafTex(5, [60, 85]), leafTex(9, [80, 105])];
-  const leafMat = leafT.map(t => { const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 }); m.userData.wind = true; return m; });
-  const cardGeos = [[], [], []];
+  // una sola textura y un solo material para todas las hojas; la variedad de tono va por vértice (menos llamadas de dibujo)
+  const leafTx = leafTex(3, [62, 100]);
+  const leafMat = new THREE.MeshStandardMaterial({ map: leafTx, vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 }); leafMat.userData.wind = true;
+  const leafDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafTx, alphaTest: 0.45 });
+  const TINT = [[1, 1, 1], [0.9, 1.0, 0.78], [1.1, 1.03, 0.82]];
+  const cardGeos = [];
   function card(x, y, z, s, k) {
     const g = new THREE.PlaneGeometry(s, s); g.rotateX((R() - 0.5) * 1.2); g.rotateY(R() * Math.PI); g.rotateZ((R() - 0.5) * 0.6); g.translate(x, y, z);
-    // normales apuntando hacia fuera del arbusto (luz más suave)
-    cardGeos[k].push(g);
+    const t = TINT[k % 3], v = 0.88 + R() * 0.24, c = new Float32Array(12);
+    for (let i = 0; i < 4; i++) { c[i * 3] = t[0] * v; c[i * 3 + 1] = t[1] * v; c[i * 3 + 2] = t[2] * v; }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    cardGeos.push(g);
   }
   function hedge(ax, az, bx, bz, gaps = []) {
     const len = Math.hypot(bx - ax, bz - az), n = Math.floor(len / 1.0);
@@ -566,9 +594,9 @@ export function buildLevel(engine, T, q) {
   const meshes = [];
   for (const [k, arr] of Object.entries(parts)) {
     const norm = arr.map(g => { let h = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(h.attributes)) if (!['position', 'normal', 'uv'].includes(a)) h.deleteAttribute(a); if (!h.attributes.uv) worldUV(h); return h; });
-    // trozos de ~60 m para que el recorte por frustum funcione
+    // trozos de ~90 m para que el recorte por frustum funcione
     const chunks = new Map();
-    for (const g of norm) { g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); const key = Math.floor(c.x / 60) + ':' + Math.floor(c.z / 60); (chunks.get(key) || chunks.set(key, []).get(key)).push(g); }
+    for (const g of norm) { g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); const key = Math.floor(c.x / 90) + ':' + Math.floor(c.z / 90); (chunks.get(key) || chunks.set(key, []).get(key)).push(g); }
     for (const list of chunks.values()) {
       const g = mergeGeometries(list, false); if (!g) continue;
       const m = new THREE.Mesh(g, MATS[k]); m.castShadow = true; m.receiveShadow = true; scene.add(m); meshes.push(m);
@@ -577,12 +605,11 @@ export function buildLevel(engine, T, q) {
   if (trunkGeos.length) { const m = new THREE.Mesh(mergeGeometries(trunkGeos.map(g => g.index ? g.toNonIndexed() : g)), barkMat); m.castShadow = m.receiveShadow = true; scene.add(m); }
   // hojas con viento
   const windU = { value: 0 }; info.windU = windU;
-  for (const m of leafMat) m.onBeforeCompile = (sh) => { mipAlpha(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(normal * 0.6 + (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);'); sh.uniforms.uWind = windU; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 wp0 = modelMatrix * vec4(position,1.0); transformed.x += sin(uWind * 1.7 + wp0.x * 0.35 + wp0.y * 0.5) * 0.06 * position.y * 0.05 + sin(uWind*2.3 + wp0.z) * 0.04; transformed.z += cos(uWind * 1.3 + wp0.z * 0.4) * 0.05;'); };
-  cardGeos.forEach((list, k) => {
-    if (!list.length) return;
-    const chunks = new Map(); for (const g of list) { const p = g.attributes.position; const key = Math.floor(p.getX(0) / 50) + ':' + Math.floor(p.getZ(0) / 50); (chunks.get(key) || chunks.set(key, []).get(key)).push(g); }
-    for (const l of chunks.values()) { const g = mergeGeometries(l); const m = new THREE.Mesh(g, leafMat[k]); m.castShadow = true; m.receiveShadow = true; m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafT[k], alphaTest: 0.45 }); scene.add(m); }
-  });
+  leafMat.onBeforeCompile = (sh) => { mipAlpha(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(normal * 0.6 + (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);'); sh.uniforms.uWind = windU; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 wp0 = modelMatrix * vec4(position,1.0); transformed.x += sin(uWind * 1.7 + wp0.x * 0.35 + wp0.y * 0.5) * 0.06 * position.y * 0.05 + sin(uWind*2.3 + wp0.z) * 0.04; transformed.z += cos(uWind * 1.3 + wp0.z * 0.4) * 0.05;'); };
+  if (cardGeos.length) {
+    const chunks = new Map(); for (const g of cardGeos) { const p = g.attributes.position; const key = Math.floor(p.getX(0) / 70) + ':' + Math.floor(p.getZ(0) / 70); (chunks.get(key) || chunks.set(key, []).get(key)).push(g); }
+    for (const l of chunks.values()) { const m = new THREE.Mesh(mergeGeometries(l), leafMat); m.castShadow = true; m.receiveShadow = true; m.customDepthMaterial = leafDepth; scene.add(m); }
+  }
   if (wireGeos.length) { const m = new THREE.Mesh(mergeGeometries(wireGeos), wireMat); scene.add(m); }
   if (poleWires.length) { const m = new THREE.Mesh(mergeGeometries(poleWires), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 })); scene.add(m); }
 

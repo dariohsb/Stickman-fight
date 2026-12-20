@@ -1,6 +1,7 @@
 // Soldados: esqueleto articulado con piezas fusionadas (color por vértice), uniformes de 1944,
 // cinemática inversa de brazos para sujetar el arma y caída animada al morir
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const U = 0.0268; // 1 unidad del modelo en metros (el modelo mide ~66 u)
 const TAU = Math.PI * 2;
@@ -223,20 +224,39 @@ export class Soldier {
     const g = this.g = new THREE.Group(), root = this.root = new THREE.Group(), body = this.body = new THREE.Group();
     g.add(root); root.add(body); root.scale.setScalar(U);
     this.meshes = []; this.shadowOn = true;
-    const M = (geo, parent) => { const me = new THREE.Mesh(geo, mat); me.castShadow = true; me.receiveShadow = true; parent.add(me); this.meshes.push(me); return me; };
-    const piv = (parent, x, y, z) => { const p = new THREE.Group(); p.position.set(x, y, z); parent.add(p); return p; };
-    M(P.pelvis, body);
-    this.spine = piv(body, 0, 31, 0); M(P.torso, this.spine);
-    this.head = piv(this.spine, 0, 24, 0); M(P.head, this.head);
+    const piv = (parent, x, y, z) => { const p = new THREE.Bone(); p.position.set(x, y, z); parent.add(p); return p; };
+    // el cuerpo es una sola malla con piel rígida (cada vértice sigue a un hueso): 1 llamada de dibujo en vez de 11
+    const bodyB = new THREE.Bone(); body.add(bodyB);
+    const parts = [[P.pelvis, bodyB]];
+    this.spine = piv(body, 0, 31, 0); parts.push([P.torso, this.spine]);
+    this.head = piv(this.spine, 0, 24, 0); parts.push([P.head, this.head]);
     this.hipL = piv(body, 0, 28, -4.4); this.hipR = piv(body, 0, 28, 4.4);
     this.kneeL = piv(this.hipL, 0, -13.5, 0); this.kneeR = piv(this.hipR, 0, -13.5, 0);
-    for (const [a, b] of [[this.hipL, this.kneeL], [this.hipR, this.kneeR]]) { M(P.thigh, a); M(P.shin, b); }
+    for (const [a, b] of [[this.hipL, this.kneeL], [this.hipR, this.kneeR]]) parts.push([P.thigh, a], [P.shin, b]);
     this.shL = piv(this.spine, 0, 20, -12.3); this.shR = piv(this.spine, 0, 20, 12.3);
     this.elL = piv(this.shL, 0, -UA, 0); this.elR = piv(this.shR, 0, -UA, 0);
-    for (const [a, b] of [[this.shL, this.elL], [this.shR, this.elR]]) { M(P.upper, a); M(P.fore, b); }
+    for (const [a, b] of [[this.shL, this.elL], [this.shR, this.elR]]) parts.push([P.upper, a], [P.fore, b]);
+    const bones = [bodyB, this.spine, this.head, this.hipL, this.hipR, this.kneeL, this.kneeR, this.shL, this.shR, this.elL, this.elR];
+    g.updateMatrixWorld(true);
+    if (!P.skinGeo) {
+      const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), m = new THREE.Matrix4(), geos = [];
+      for (const [geo, bone] of parts) {
+        const gg = geo.index ? geo.toNonIndexed() : geo.clone(); gg.applyMatrix4(m.multiplyMatrices(inv, bone.matrixWorld));
+        const n = gg.attributes.position.count, bi = bones.indexOf(bone), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+        for (let i = 0; i < n; i++) { si[i * 4] = bi; sw[i * 4] = 1; }
+        gg.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); gg.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+        for (const a of Object.keys(gg.attributes)) if (!['position', 'normal', 'color', 'skinIndex', 'skinWeight'].includes(a)) gg.deleteAttribute(a);
+        geos.push(gg);
+      }
+      P.skinGeo = mergeGeometries(geos, false);
+    }
+    const sm = this.skin = new THREE.SkinnedMesh(P.skinGeo, mat); sm.castShadow = true; sm.receiveShadow = true;
+    root.add(sm); sm.updateMatrixWorld(true); sm.bind(new THREE.Skeleton(bones));
+    sm.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 30, 0), 80); // holgada: cubre también el cuerpo caído
+    this.meshes.push(sm);
     // arma
     const gm = gunModel(this.weapon);
-    this.gunMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 });
+    this.gunMat = _gunMat || (_gunMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 }));
     this.gun = new THREE.Group(); const gmesh = new THREE.Mesh(gm.geo, this.gunMat); gmesh.castShadow = true; this.meshes.push(gmesh); this.gun.add(gmesh); this.spine.add(this.gun);
     this.gunInfo = gm;
     this.flash = null;
@@ -349,8 +369,9 @@ export class Soldier {
   // nivel de detalle: lejos no proyecta sombra; muy lejos no se dibuja
   lod(dist) { const vis = dist < 170, sh = dist < 45; this.g.visible = vis; if (sh !== this.shadowOn) { this.shadowOn = sh; for (const m of this.meshes) m.castShadow = sh; } }
   setHit(v) { this.mat.emissive.setRGB(v * 0.5, 0, 0); }
-  dispose(scene) { scene.remove(this.g); this.mat.dispose(); this.gunMat.dispose(); }
+  dispose(scene) { scene.remove(this.g); this.mat.dispose(); this.skin.skeleton.dispose(); }
 }
+let _gunMat = null;
 const _z = new THREE.Vector3(0, 0, 1);
 const _pR = new THREE.Vector3(0, -0.6, 1), _pL = new THREE.Vector3(0, -1, -0.7);
 const _lowP = new THREE.Vector3(6, 6, 3), _aimP = new THREE.Vector3(4, 15.5, 7.5);
