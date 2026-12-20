@@ -367,7 +367,7 @@ export class Soldier {
   pelvisPos(out) { this.g.updateMatrixWorld(); return out.set(0, 27, 0).applyMatrix4(this.body.matrixWorld); }
   kneePos(out, r) { this.g.updateMatrixWorld(); return out.set(0, 0, 0).applyMatrix4((r ? this.kneeR : this.kneeL).matrixWorld); }
   // nivel de detalle: lejos no proyecta sombra; muy lejos no se dibuja
-  lod(dist) { const vis = dist < 170, sh = dist < 45; this.g.visible = vis; if (sh !== this.shadowOn) { this.shadowOn = sh; for (const m of this.meshes) m.castShadow = sh; } }
+  lod(dist) { const vis = dist < 260, sh = dist < 45; this.g.visible = vis; if (sh !== this.shadowOn) { this.shadowOn = sh; for (const m of this.meshes) m.castShadow = sh; } }
   setHit(v) { this.mat.emissive.setRGB(v * 0.5, 0, 0); }
   dispose(scene) { scene.remove(this.g); this.mat.dispose(); this.skin.skeleton.dispose(); }
 }
