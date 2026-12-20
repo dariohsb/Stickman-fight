@@ -11,10 +11,10 @@ import { Sky } from 'three/addons/objects/Sky.js';
 
 // calidad: sombras, oclusión ambiental, hierba, resolución
 export const QUALITY = {
-  baja: { name: 'Baja', shadowEvery: 3, pr: 1, minScale: 0.6, shadow: 1024, shadowSoft: false, ao: false, bloom: false, smaa: false, grass: 0, trees: 0.5, particles: 0.5, aniso: 2 },
-  media: { name: 'Media', rays: 0.8, dust: 0.6, shadowEvery: 2, pr: 1.5, minScale: 0.6, shadow: 2048, shadowSoft: true, ao: false, bloom: false, smaa: true, grass: 9000, trees: 0.8, particles: 0.8, aniso: 8 },
-  alta: { name: 'Alta', rays: 1, dust: 1, shadowEvery: 2, pr: 1.25, minScale: 0.7, shadow: 4096, shadowSoft: true, ao: true, bloom: true, smaa: true, grass: 22000, trees: 1, particles: 1, aniso: 8 },
-  ultra: { name: 'Ultra', rays: 1, dust: 1, shadowEvery: 1, aoFull: true, pr: 1.75, minScale: 0.75, shadow: 4096, shadowSoft: true, ao: true, bloom: true, smaa: true, grass: 42000, trees: 1, particles: 1, aniso: 16 }
+  baja: { name: 'Baja', shadowEvery: 3, pr: 1, minScale: 0.6, shadow: 1024, shadowSoft: false, msaa: 0, ao: false, bloom: false, smaa: true, grass: 0, trees: 0.5, particles: 0.5, aniso: 2 },
+  media: { name: 'Media', rays: 0.8, dust: 0.6, shadowEvery: 2, pr: 1.5, minScale: 0.6, shadow: 2048, shadowSoft: true, msaa: 4, ao: false, bloom: false, smaa: false, grass: 9000, trees: 0.8, particles: 0.8, aniso: 8 },
+  alta: { name: 'Alta', rays: 1, dust: 1, shadowEvery: 2, pr: 1.5, minScale: 0.7, shadow: 4096, shadowSoft: true, msaa: 4, ao: true, bloom: true, smaa: false, grass: 22000, trees: 1, particles: 1, aniso: 8 },
+  ultra: { name: 'Ultra', rays: 1, dust: 1, shadowEvery: 1, aoFull: true, pr: 2, minScale: 0.75, shadow: 4096, shadowSoft: true, msaa: 4, ao: true, bloom: true, smaa: false, grass: 42000, trees: 1, particles: 1, aniso: 16 }
 };
 
 // atmósfera: niebla que se espesa cerca del suelo y se tiñe hacia el sol, y sombras de nubes
@@ -100,7 +100,7 @@ const GradeShader = {
 export class Engine {
   constructor(canvas) {
     this.canvas = canvas;
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.9;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
@@ -182,7 +182,9 @@ export class Engine {
   buildComposer() {
     if (this.composer) this.composer.dispose();
     const q = this.q, r = this.renderer;
-    const c = this.composer = new EffectComposer(r);
+    // multimuestreo (MSAA) en la escena: bordes limpios y, con alfa a cobertura, hojas e hierba sin dientes de sierra
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: q.msaa || 0 });
+    const c = this.composer = new EffectComposer(r, rt);
     c.addPass(new RenderPass(this.scene, this.camera));
     if (q.ao) {
       const ao = this.ao = new GTAOPass(this.scene, this.camera, 1, 1);
@@ -218,8 +220,8 @@ export class Engine {
       const pr = this.renderer.getPixelRatio(), dpr = devicePixelRatio || 1;
       this.grade.uniforms.texel.value.set(1 / (w * pr), 1 / (h * pr));
       // cuanto menos píxeles reales por píxel de pantalla, más nitidez
-      this.grade.uniforms.sharp.value = Math.min(0.6, 0.32 + Math.max(0, dpr - pr) * 0.2);
-      this.grade.uniforms.grain.value = 0.045 * Math.min(1, pr / Math.min(dpr, 1.5));
+      this.grade.uniforms.sharp.value = Math.min(0.35, 0.16 + Math.max(0, dpr - pr) * 0.12) * Math.min(1, this.resScale + 0.15);
+      this.grade.uniforms.grain.value = 0.03 * Math.min(1, pr / Math.min(dpr, 1.5));
     }
   }
   // la sombra del sol sigue al jugador (alineada a texel para que no tiemble)

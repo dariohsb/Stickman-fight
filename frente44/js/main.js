@@ -35,7 +35,7 @@ async function boot() {
   engine.setupSky({ elev: 12, az: 245 });
   engine.setQuality(app.settings.quality);
   await step(0.15, 'Tallando la piedra, el yeso y la madera…');
-  const T = app.tex = makeTextures(q.shadow >= 4096 ? 1024 : 512);
+  const T = app.tex = makeTextures(q.shadow >= 2048 ? 1024 : 512); // texturas a 1024 desde calidad media: más detalle de cerca
   await step(0.45, 'Levantando Le Mesnil-Sauveur…');
   const level = app.level = buildLevel(engine, T, q);
   await step(0.75, 'Encendiendo los incendios…');

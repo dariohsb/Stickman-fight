@@ -84,6 +84,8 @@ export function buildLevel(engine, T, q) {
     splat[i * 3] = Math.max(0, 1 - dirt - cob); splat[i * 3 + 1] = dirt; splat[i * 3 + 2] = cob;
   }
   tg.setAttribute('splat', new THREE.BufferAttribute(splat, 3)); tg.computeVertexNormals();
+  // el suelo se ve en ángulo muy rasante: filtrado anisótropo al máximo para que no se emborrone ni parpadee a lo lejos
+  { const mx = Math.min(16, engine.renderer.capabilities.getMaxAnisotropy()); for (const k of ['grass', 'dirt', 'cobble']) for (const t of [T[k].map, T[k].normalMap, T[k].roughnessMap]) if (t) { t.anisotropy = mx; t.needsUpdate = true; } }
   const tm = new THREE.MeshStandardMaterial({ map: T.grass.map, normalMap: T.grass.normalMap, roughnessMap: T.grass.roughnessMap, roughness: 1, metalness: 0 });
   tm.onBeforeCompile = (sh) => {
     sh.uniforms.mapB = { value: T.dirt.map }; sh.uniforms.mapC = { value: T.cobble.map };
@@ -516,7 +518,7 @@ export function buildLevel(engine, T, q) {
   // ================= setos (bocage) =================
   // una sola textura y un solo material para todas las hojas; la variedad de tono va por vértice (menos llamadas de dibujo)
   const leafTx = leafTex(3, [62, 100]);
-  const leafMat = new THREE.MeshStandardMaterial({ map: leafTx, vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 }); leafMat.userData.wind = true;
+  const leafMat = new THREE.MeshStandardMaterial({ map: leafTx, vertexColors: true, alphaTest: 0.45, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 }); leafMat.userData.wind = true;
   const leafDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafTx, alphaTest: 0.45 });
   const TINT = [[1, 1, 1], [0.9, 1.0, 0.78], [1.1, 1.03, 0.82]];
   const cardGeos = [];
@@ -616,7 +618,7 @@ export function buildLevel(engine, T, q) {
   // ================= hierba =================
   if (q.grass > 0) {
     const tuft = grassTuftTex();
-    const gm = new THREE.MeshStandardMaterial({ map: tuft, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, metalness: 0 });
+    const gm = new THREE.MeshStandardMaterial({ map: tuft, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 1, metalness: 0 });
     gm.onBeforeCompile = (sh) => { mipAlpha(sh, 256); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);'); sh.uniforms.uWind = windU; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 wpg = instanceMatrix * vec4(0.0,0.0,0.0,1.0); float sw = sin(uWind * 2.0 + wpg.x * 0.25 + wpg.z * 0.18) * 0.12 + sin(uWind * 3.7 + wpg.x) * 0.04; transformed.x += sw * position.y; transformed.z += sw * 0.6 * position.y;'); };
     // normales hacia arriba para iluminar la hierba como el suelo
     const tg2 = new THREE.PlaneGeometry(0.9, 0.55); tg2.translate(0, 0.27, 0); const tg3 = tg2.clone().rotateY(Math.PI / 3), tg4 = tg2.clone().rotateY(-Math.PI / 3);
