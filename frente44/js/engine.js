@@ -8,14 +8,55 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { SunLight } from 'three/addons/lights/SunLight.js';
+import { SunLightShadow } from 'three/addons/lights/SunLightShadow.js';
 
 // calidad: sombras, oclusión ambiental, hierba, resolución
 export const QUALITY = {
-  baja: { name: 'Baja', shadowEvery: 3, pr: 1, minScale: 0.6, shadow: 1024, shadowSoft: false, msaa: 0, ao: false, bloom: false, smaa: true, grass: 0, trees: 0.5, particles: 0.5, aniso: 2 },
-  media: { name: 'Media', rays: 0.8, dust: 0.6, shadowEvery: 2, pr: 1.5, minScale: 0.6, shadow: 2048, shadowSoft: true, msaa: 4, ao: false, bloom: false, smaa: false, grass: 9000, trees: 0.8, particles: 0.8, aniso: 8 },
-  alta: { name: 'Alta', rays: 1, dust: 1, shadowEvery: 2, pr: 1.5, minScale: 0.7, shadow: 4096, shadowSoft: true, msaa: 4, ao: true, bloom: true, smaa: false, grass: 22000, trees: 1, particles: 1, aniso: 8 },
-  ultra: { name: 'Ultra', rays: 1, dust: 1, shadowEvery: 1, aoFull: true, pr: 2, minScale: 0.75, shadow: 4096, shadowSoft: true, msaa: 4, ao: true, bloom: true, smaa: false, grass: 42000, trees: 1, particles: 1, aniso: 16 }
+  baja: { name: 'Baja', shadowEvery: 3, pr: 1, outPr: 1.5, tex: 1024, cascades: [18, 80], minScale: 0.6, shadow: 1024, shadowSoft: false, msaa: 0, ao: false, bloom: false, smaa: true, grass: 0, trees: 0.5, particles: 0.5, aniso: 4 },
+  media: { name: 'Media', rays: 0.8, dust: 0.6, shadowEvery: 2, pr: 1.5, outPr: 2, tex: 1024, cascades: [22, 100], minScale: 0.6, shadow: 1536, shadowSoft: true, msaa: 4, ao: false, bloom: false, smaa: false, grass: 9000, trees: 0.8, particles: 0.8, aniso: 16 },
+  alta: { name: 'Alta', rays: 1, dust: 1, shadowEvery: 2, pr: 1.5, outPr: 2, tex: 1024, cascades: [24, 120], minScale: 0.7, shadow: 2048, shadowSoft: true, msaa: 4, ao: true, bloom: true, smaa: false, grass: 22000, trees: 1, particles: 1, aniso: 16 },
+  ultra: { name: 'Ultra', rays: 1, dust: 1, shadowEvery: 1, aoFull: true, pr: 2, outPr: 2, tex: 2048, cascades: [26, 150], minScale: 0.75, shadow: 3072, shadowSoft: true, msaa: 4, ao: true, bloom: true, smaa: false, grass: 42000, trees: 1, particles: 1, aniso: 16 }
 };
+
+// sombras del sol en dos cascadas: una muy nítida alrededor del jugador y otra amplia para lo lejano.
+// Cada caja se ajusta en el espacio de la luz al volumen real que recibe sombra (con el sol bajo, una caja
+// cuadrada malgastaría casi toda la resolución a lo largo de la dirección del sol) y se alinea al texel
+// para que las sombras no tiemblen al moverse.
+const _lom = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _v = new THREE.Vector3(), _ld = new THREE.Vector3(), _c = new THREE.Vector3();
+class FitSunShadow extends SunLightShadow {
+  constructor() { super(); this.ranges = [24, 140]; this.tops = [14, 30]; this.focus = new THREE.Vector3(); this.fwd = new THREE.Vector3(1, 0, 0); }
+  updateMatrices(light) {
+    const inset = Math.min(0.25, (Math.ceil(this.radius) + 1) / this.mapSize.x);
+    for (let i = 0; i < 2; i++) this._viewports[i].set(i + inset, inset, 1 - 2 * inset, 1 - 2 * inset);
+    const res = this.mapSize.x * (1 - 2 * inset);
+    _ld.setFromMatrixPosition(light.matrixWorld).negate().normalize();
+    _lom.lookAt(_c.set(0, 0, 0), _ld, _v.set(0, 1, 0)); _inv.copy(_lom).transpose();
+    for (let i = 0; i < 2; i++) {
+      const R = this.ranges[i], top = this.tops[i];
+      // el centro se adelanta un poco hacia donde se mira: más sombra útil delante que detrás
+      const cx = this.focus.x + this.fwd.x * R * 0.35, cz = this.focus.z + this.fwd.z * R * 0.35, cy = this.focus.y;
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity, lx = 0, ly = 0;
+      for (let k = 0; k < 8; k++) {
+        _v.set(((k & 1) ? R : -R), (k & 2) ? top : -4, ((k & 4) ? R : -R)).applyMatrix4(_inv);
+        x0 = Math.min(x0, _v.x); x1 = Math.max(x1, _v.x); y0 = Math.min(y0, _v.y); y1 = Math.max(y1, _v.y); z0 = Math.min(z0, _v.z); z1 = Math.max(z1, _v.z);
+      }
+      _c.set(cx, cy, cz).applyMatrix4(_inv);
+      const hx = (x1 - x0) * 0.5, hy = (y1 - y0) * 0.5, tx = 2 * hx / res, ty = 2 * hy / res;
+      lx = Math.round((_c.x + (x0 + x1) * 0.5) / tx) * tx; ly = Math.round((_c.y + (y0 + y1) * 0.5) / ty) * ty;
+      // el plano cercano se aleja hacia el sol para que tejados y árboles fuera de la caja sigan proyectando sombra
+      const zTop = _c.z + z1 + 160;
+      const cam = this._cameras[i];
+      cam.position.set(lx, ly, zTop).applyMatrix4(_lom);
+      cam.quaternion.setFromRotationMatrix(_lom);
+      cam.left = -hx; cam.right = hx; cam.top = hy; cam.bottom = -hy; cam.near = 0.5; cam.far = zTop - (_c.z + z0) + 2;
+      cam.coordinateSystem = this.camera.coordinateSystem; cam._reversedDepth = this.camera.reversedDepth;
+      cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+      this._cascadeData[i].set(-1e10, 1e10, 1e10, 0);
+      this._updateMatrix(cam, this._matrices[i], this._frustums[i], this._viewports[i]);
+    }
+  }
+}
 
 // atmósfera: niebla que se espesa cerca del suelo y se tiñe hacia el sol, y sombras de nubes
 // (se modifican los fragmentos de sombreador comunes antes de compilar ningún material)
@@ -50,25 +91,64 @@ function installAtmosphere(sunDir) {
       gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);
     #endif
   #endif`;
+  // elección de cascada según si el punto cae dentro de la caja nítida (con fundido en el borde)
+  {
+    const a = S.shadowmap_pars_fragment.indexOf('\t\tfloat getSunShadow('), e0 = S.shadowmap_pars_fragment.indexOf('return shadow;\n\t\t}', a), b = e0 > 0 ? e0 + 'return shadow;\n\t\t}'.length : -1;
+    if (a > 0 && b > a) S.shadowmap_pars_fragment = S.shadowmap_pars_fragment.slice(0, a) + `
+    #if defined( SHADOWMAP_TYPE_PCF )
+    float getSunShadow( sampler2DShadow shadowMap, SunLightShadow sl, int shadowIndex ) {
+    #else
+    float getSunShadow( sampler2D shadowMap, SunLightShadow sl, int shadowIndex ) {
+    #endif
+      vec4 wp = vec4( vSunShadowWorldPosition.xyz + vSunShadowWorldNormal * sl.shadowNormalBias, 1.0 );
+      int o = shadowIndex * SUN_LIGHT_CASCADES;
+      vec4 c0 = sunShadowMatrix[ o ] * wp; vec3 p0 = c0.xyz / c0.w;
+      float e = min( min( p0.x, 0.5 - p0.x ) * 2.0, min( p0.y, 1.0 - p0.y ) );
+      float w = ( p0.z > 1.0 ) ? 1.0 : 1.0 - smoothstep( 0.02, 0.09, e );
+      float s0 = 1.0, s1 = 1.0;
+      if ( w < 1.0 ) s0 = getShadow( shadowMap, sl.shadowMapSize, sl.shadowIntensity, sl.shadowBias, sl.shadowRadius, c0 );
+      if ( w > 0.0 ) s1 = getShadow( shadowMap, sl.shadowMapSize, sl.shadowIntensity, sl.shadowBias * 1.6, sl.shadowRadius * 0.8, sunShadowMatrix[ o + 1 ] * wp );
+      return mix( s0, s1, w );
+    }
+` + S.shadowmap_pars_fragment.slice(b);
+  }
+  const SL = 'getSunLightInfo( sunLight, directLight );';
+  if (S.lights_fragment_begin.includes(SL)) S.lights_fragment_begin = S.lights_fragment_begin.replace(SL, SL + '\n #ifdef USE_FOG\n directLight.color *= cloudShade(vFogWP);\n #endif');
   const L = 'getDirectionalLightInfo( directionalLight, directLight );';
   if (S.lights_fragment_begin.includes(L)) S.lights_fragment_begin = S.lights_fragment_begin.replace(L, L + '\n #ifdef USE_FOG\n directLight.color *= cloudShade(vFogWP);\n #endif');
 }
 
 // gradación de color final: viñeta, grano de película, leve aberración y tinte cálido
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, sunUV: { value: new THREE.Vector2(-9, -9) }, sunAmt: { value: 0 }, aspect: { value: 1.6 }, rays: { value: 1 }, rayAmt: { value: 0 }, texel: { value: new THREE.Vector2(1 / 1024, 1 / 576) }, sharp: { value: 0.3 }, time: { value: 0 }, vig: { value: 0.35 }, grain: { value: 0.045 }, hurt: { value: 0 }, flash: { value: 0 }, sat: { value: 0.88 }, ca: { value: 0.0005 } },
+  uniforms: { tDiffuse: { value: null }, sunUV: { value: new THREE.Vector2(-9, -9) }, sunAmt: { value: 0 }, aspect: { value: 1.6 }, rays: { value: 1 }, rayAmt: { value: 0 }, texel: { value: new THREE.Vector2(1 / 1024, 1 / 576) }, sharp: { value: 0.3 }, time: { value: 0 }, vig: { value: 0.35 }, grain: { value: 0 }, hurt: { value: 0 }, flash: { value: 0 }, sat: { value: 0.88 }, ca: { value: 0.0006 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `
     uniform sampler2D tDiffuse; uniform vec2 sunUV; uniform float sunAmt, rayAmt, aspect, rays, sharp; uniform vec2 texel; uniform float time, vig, grain, hurt, flash, sat, ca; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+    // Catmull-Rom en 5 lecturas bilineales (se omiten las esquinas, de peso casi nulo)
+    vec3 upscale(vec2 uv) {
+      vec2 sz = 1.0 / texel, sp = uv * sz, tc = floor(sp - 0.5) + 0.5, f = sp - tc;
+      vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+      vec2 w12 = w1 + w2, t0 = (tc - 1.0) * texel, t3 = (tc + 2.0) * texel, t12 = (tc + w2 / w12) * texel;
+      vec3 r = texture2D(tDiffuse, vec2(t12.x, t0.y)).rgb * (w12.x * w0.y) + texture2D(tDiffuse, vec2(t0.x, t12.y)).rgb * (w0.x * w12.y)
+        + texture2D(tDiffuse, t12).rgb * (w12.x * w12.y) + texture2D(tDiffuse, vec2(t3.x, t12.y)).rgb * (w3.x * w12.y) + texture2D(tDiffuse, vec2(t12.x, t3.y)).rgb * (w12.x * w3.y);
+      float ws = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+      return max(r / ws, 0.0);
+    }
     void main(){
       vec2 d = vUv - 0.5; float r = length(d);
-      vec2 o = d * ca * (1.0 + hurt * 6.0);
-      vec3 c = vec3(texture2D(tDiffuse, vUv + o).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - o).b);
-      // nitidez adaptativa (realza bordes sin halos): recupera el detalle lejano cuando la resolución interna baja
-      vec3 nb = texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb + texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb;
-      vec3 mn = min(c, nb * 0.25), mx = max(c, nb * 0.25);
-      c = clamp(c + (c - nb * 0.25) * sharp * 1.3, mn * 0.9, mx * 1.08 + 0.01);
+      // reescalado: la escena se dibuja a resolución interna y aquí se reconstruye a la de la pantalla
+      // con un filtro bicúbico Catmull-Rom (bordes definidos en vez del emborronado bilineal)
+      vec3 c = upscale(vUv);
+      // nitidez adaptativa por contraste (tipo RCAS): realza el detalle fino sin halos ni puntos oscuros
+      vec3 nN = texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb, nS = texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb;
+      vec3 nE = texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb, nW = texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb;
+      vec3 mn = min(min(min(nN, nS), min(nE, nW)), c), mx = max(max(max(nN, nS), max(nE, nW)), c);
+      vec3 amp = clamp(min(mn, 1.0 - min(mx, vec3(1.0))) / max(mx, vec3(1e-3)), 0.0, 1.0);
+      vec3 wgt = -sqrt(amp) * sharp * 0.19;
+      c = clamp((c + (nN + nS + nE + nW) * wgt) / (1.0 + 4.0 * wgt), mn * 0.92, mx * 1.05 + 0.005);
+      // aberración cromática solo como efecto de daño
+      if (hurt > 0.01) { vec2 o = d * ca * hurt * 6.0; c.r = mix(c.r, texture2D(tDiffuse, vUv + o).r, 0.8); c.b = mix(c.b, texture2D(tDiffuse, vUv - o).b, 0.8); }
       float l = dot(c, vec3(0.299,0.587,0.114));
       c = mix(vec3(l), c, sat - hurt * 0.5);
       c *= vec3(1.03, 1.0, 0.94);
@@ -137,10 +217,12 @@ export class Engine {
     this.envRT = pm.fromScene(envScene, 0.02);
     s.environment = this.envRT.texture; s.environmentIntensity = 0.4;
     pm.dispose();
-    const sun = this.sun = new THREE.DirectionalLight(0xffd6aa, 2.3);
-    sun.castShadow = true; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.035;
-    const sc = sun.shadow.camera; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 1; sc.far = 400;
-    s.add(sun, sun.target);
+    // sol con sombras en cascada (ver FitSunShadow); la luz brilla desde su posición hacia el origen
+    const sun = this.sun = new SunLight(0xffd6aa, 2.3);
+    sun.shadow = new FitSunShadow();
+    sun.castShadow = true; sun.shadow.bias = -0.00012; sun.shadow.normalBias = 0.03;
+    sun.position.copy(this.sunDir).multiplyScalar(100);
+    s.add(sun);
     this.hemi = new THREE.HemisphereLight(0xa9b8cc, 0x3e3426, 0.38); s.add(this.hemi);
     s.fog = new THREE.FogExp2(0xa8aca2, 0.0038);
     // motas de polvo en el aire alrededor de la cámara: brillan al mirar hacia el sol
@@ -165,16 +247,16 @@ export class Engine {
       });
       const pts = this.dust = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 4; s.add(pts);
     }
-    this.fogBase = 0.0038;
+    this.fogBase = 0.0032; s.fog.density = 0.0032;
   }
   setQuality(key) {
-    const q = this.q = QUALITY[key] || QUALITY.alta; this.qKey = key;
-    const r = this.renderer;
-    r.setPixelRatio(Math.min(devicePixelRatio || 1, q.pr));
+    const q = this.q = QUALITY[key] || QUALITY.alta; this.qKey = key; const r = this.renderer;
     r.shadowMap.type = THREE.PCFShadowMap; // (PCFSoft ya no existe: la suavidad la da el radio)
-    if (this.sun) this.sun.shadow.radius = q.shadowSoft ? 2.5 : 1;
+    if (this.sun) this.sun.shadow.radius = q.shadowSoft ? 2 : 1;
     if (this.sun) {
-      this.sun.shadow.mapSize.set(q.shadow, q.shadow);
+      // el atlas de las dos cascadas mide el doble de ancho: se limita al tamaño máximo de textura del equipo
+      const mx = this.renderer.capabilities.maxTextureSize || 4096, ms = Math.min(q.shadow, Math.floor(mx / 2));
+      this.sun.shadow.mapSize.set(ms, ms); this.sun.shadow.ranges = q.cascades.slice();
       if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
     }
     this.buildComposer(); this.resize();
@@ -202,45 +284,54 @@ export class Engine {
       if (!q.aoFull) { const ss = ao.setSize.bind(ao); ao.setSize = (w, h) => ss(Math.max(1, w >> 1), Math.max(1, h >> 1)); } // a media resolución
       c.addPass(ao);
     } else this.ao = null;
-    if (q.bloom) { this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.22, 0.35, 2.4); c.addPass(this.bloom); }
+    // resplandor solo en lo muy brillante (fuego, sol, fogonazos) y de radio corto: no vela la imagen
+    if (q.bloom) { this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.2, 0.22, 2.6); c.addPass(this.bloom); }
     c.addPass(new OutputPass());
     // el suavizado va antes de la gradación: la nitidez y el grano se aplican sobre la imagen ya suavizada
     if (q.smaa) c.addPass(new SMAAPass());
     this.grade = new ShaderPass(GradeShader); this.grade.uniforms.rays.value = q.rays || 0; c.addPass(this.grade);
     if (this.dust) { this.dust.visible = !!q.dust; this.dust.geometry.setDrawRange(0, Math.round(600 * (q.dust || 0))); }
   }
+  // la pantalla (y el arma en primera persona) va a resolución de salida; la escena, a resolución interna,
+  // que el último pase reescala con filtro bicúbico y nitidez adaptativa
   resize() {
-    const w = innerWidth, h = innerHeight;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.q.pr) * this.resScale);
+    const w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1;
+    const out = this.outPr = Math.min(dpr, this.q.outPr || this.q.pr);
+    const sp = this.scenePr = Math.min(dpr, this.q.pr) * this.resScale;
+    this.renderer.setPixelRatio(out);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.vmCam.aspect = w / h; this.vmCam.updateProjectionMatrix();
-    if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
+    if (this.composer) { this.composer.setPixelRatio(sp); this.composer.setSize(w, h); }
     if (this.grade) {
-      const pr = this.renderer.getPixelRatio(), dpr = devicePixelRatio || 1;
-      this.grade.uniforms.texel.value.set(1 / (w * pr), 1 / (h * pr));
-      // cuanto menos píxeles reales por píxel de pantalla, más nitidez
-      this.grade.uniforms.sharp.value = Math.min(0.35, 0.16 + Math.max(0, dpr - pr) * 0.12) * Math.min(1, this.resScale + 0.15);
-      this.grade.uniforms.grain.value = 0.03 * Math.min(1, pr / Math.min(dpr, 1.5));
+      const iw = Math.max(1, Math.floor(w * sp)), ih = Math.max(1, Math.floor(h * sp));
+      this.grade.uniforms.texel.value.set(1 / iw, 1 / ih);
+      // cuanto más se amplía la imagen interna, más nitidez se recupera
+      const up = out / sp;
+      this.grade.uniforms.sharp.value = Math.min(1, 0.3 + Math.max(0, up - 1) * 0.6);
+      this.grade.uniforms.grain.value = this.film ? 0.022 : 0;
+      this.grade.uniforms.ca.value = 0.0006;
     }
   }
+  setFilm(on) { this.film = !!on; this.resize(); }
   // la sombra del sol sigue al jugador (alineada a texel para que no tiemble)
   followSun(p) {
     const sun = this.sun; if (!sun) return;
-    const ts = 140 / this.q.shadow;
-    const x = Math.round(p.x / ts) * ts, z = Math.round(p.z / ts) * ts;
-    sun.target.position.set(x, 0, z);
-    sun.position.set(x + this.sunDir.x * 200, this.sunDir.y * 200, z + this.sunDir.z * 200);
+    const sh = sun.shadow; sh.focus.set(p.x, p.y || 0, p.z);
+    this.camera.getWorldDirection(_sp); _sp.y = 0; if (_sp.lengthSq() > 1e-4) sh.fwd.copy(_sp.normalize());
   }
   // resolución dinámica: baja la resolución interna si no se llega a ~50 fps y la recupera con margen
   adapt(dt) {
     if (!this.dynRes) { if (this.resScale !== 1 || this.detailCut) { this.resScale = 1; this.detailCut = 0; this.resize(); } return; }
     this.ftAvg += (dt * 1000 - this.ftAvg) * 0.05; this.adaptT += dt;
     if (this.adaptT < 1.5) return;
-    const min = this.q.minScale || 0.6; let s = this.resScale, d = this.detailCut || 0;
+    // prioridad: «nitidez» apenas baja la resolución y recorta antes otros detalles; «fluidez» la baja más
+    const pri = this.priority || 'equilibrio';
+    const min = pri === 'nitidez' ? Math.max(0.85, this.q.minScale || 0.6) : pri === 'fluidez' ? Math.max(0.5, (this.q.minScale || 0.6) - 0.15) : (this.q.minScale || 0.6);
+    let s = this.resScale, d = this.detailCut || 0;
     // primero se recortan detalles poco visibles (sombras menos frecuentes, hierba más cerca); la resolución es lo último
-    if (this.ftAvg > 21) { if (d < 1) d = 1; else if (s > min) s = Math.max(min, s - 0.08); else if (d < 2) d = 2; else return; }
-    else if (this.ftAvg < 17.6 && this.adaptT > 4) { if (d >= 2) d = 1; else if (s < 1) s = Math.min(1, s + 0.05); else if (d > 0) d = 0; else return; }
+    if (this.ftAvg > 21) { if (d < 1) d = 1; else if (pri === 'nitidez' && d < 2) d = 2; else if (s > min) s = Math.max(min, s - 0.08); else if (d < 2) d = 2; else return; }
+    else if (this.ftAvg < 17.6 && this.adaptT > 4) { if (pri === 'nitidez' && s < 1) s = Math.min(1, s + 0.05); else if (d >= 2) d = 1; else if (s < 1) s = Math.min(1, s + 0.05); else if (d > 0) d = 0; else return; }
     else return;
     this.adaptT = 0; this.detailCut = d;
     if (Math.abs(s - this.resScale) > 0.01) { this.resScale = s; this.resize(); }
@@ -259,7 +350,7 @@ export class Engine {
       const tgt = on * (fx.sunVis === false ? 0 : 1); g.uniforms.sunAmt.value += (tgt - g.uniforms.sunAmt.value) * Math.min(1, dt * 8); g.uniforms.rayAmt.value += (on - g.uniforms.rayAmt.value) * Math.min(1, dt * 8);
     }
     if (g) { g.uniforms.time.value = (g.uniforms.time.value + dt * 7.3) % 100; g.uniforms.hurt.value = fx.hurt || 0; g.uniforms.flash.value = fx.flash || 0; }
-    if (this.dust && this.dust.visible) { const u = this.dust.material.uniforms; u.uT.value += dt; u.uPx.value = this.renderer.getPixelRatio(); }
+    if (this.dust && this.dust.visible) { const u = this.dust.material.uniforms; u.uT.value += dt; u.uPx.value = this.scenePr || 1; }
     if (this.sky && this.sky.material.uniforms.time) this.sky.material.uniforms.time.value += dt;
     this.composer.render(dt);
     if (fx.viewmodel) {

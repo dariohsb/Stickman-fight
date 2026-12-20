@@ -54,6 +54,8 @@
     <h2>Ajustes</h2>
     <form id="settingsForm" onsubmit="return false">
       <label class="set"><span>Calidad gráfica</span><select id="sQuality"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option><option value="ultra">Ultra</option></select></label>
+      <label class="set"><span>Prioridad de imagen</span><select id="sPrio"><option value="nitidez">Nitidez</option><option value="equilibrio">Equilibrio</option><option value="fluidez">Fluidez</option><option value="fija">Resolución fija</option></select></label>
+      <label class="chk"><input id="sFilm" type="checkbox"> Grano de película</label>
       <p id="qNote" class="note" hidden>La hierba y los árboles cambian al recargar. <button type="button" data-act="reload" class="mini">Recargar ahora</button></p>
       <label class="set"><span>Sensibilidad <em id="vSens"></em></span><input id="sSens" type="range" min="0.2" max="3" step="0.05"></label>
       <label class="set"><span>Campo de visión <em id="vFov"></em></span><input id="sFov" type="range" min="60" max="95" step="1"></label>
@@ -62,7 +64,6 @@
       <label class="set"><span>Tamaño de los botones <em id="vBtn"></em></span><input id="sBtn" type="range" min="0.75" max="1.4" step="0.05"></label>
       <label class="chk"><input id="sAssist" type="checkbox"> Asistencia de apuntado (táctil)</label>
       <label class="chk"><input id="sVibe" type="checkbox"> Vibración (táctil)</label>
-      <label class="chk"><input id="sDyn" type="checkbox"> Resolución dinámica (más fluidez)</label>
       <label class="chk"><input id="sInvert" type="checkbox"> Invertir eje vertical</label>
       <label class="chk"><input id="sShake" type="checkbox"> Temblor de cámara</label>
       <label class="chk"><input id="sFps" type="checkbox"> Mostrar FPS</label>

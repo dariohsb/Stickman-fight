@@ -29,6 +29,17 @@ export function heightAt(x, z) {
 }
 
 // alfa recortado que no desaparece a lo lejos: compensa la pérdida de cobertura de los mipmaps
+// detalle de cerca: la propia textura repetida a escala fina modula el color (normalizada por su media,
+// que da el último nivel de mipmap), y se desvanece con la distancia; da definición sin más memoria
+function detailMap(sh, k = 4.7, amt = 0.4) {
+  sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    #ifdef USE_MAP
+    { float dz = length(vViewPosition); float df = (1.0 - smoothstep(3.0, 16.0, dz)) * ${amt.toFixed(2)};
+      if (df > 0.003) { vec2 du = vMapUv * ${k.toFixed(2)} + vec2(0.37, 0.61);
+        float dl = dot(texture2D(map, du).rgb, vec3(0.3, 0.55, 0.15)), da = dot(textureLod(map, du, 12.0).rgb, vec3(0.3, 0.55, 0.15));
+        diffuseColor.rgb *= mix(1.0, clamp(dl / max(da, 0.02), 0.55, 1.5), df); } }
+    #endif`);
+}
 function mipAlpha(sh, size = 512) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
     { vec2 mdx = dFdx(vMapUv * ${size}.0), mdy = dFdy(vMapUv * ${size}.0); float ml = max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))); diffuseColor.a *= 1.0 + ml * 0.3; }`);
@@ -109,7 +120,13 @@ export function buildLevel(engine, T, q) {
         // charcos en el barro: más oscuros, lisos y reflejan el cielo
         float pn = atmN(vW * 0.21) * 0.65 + atmN(vW * 0.63 + 5.3) * 0.35, dW = smoothstep(0.55, 0.9, w.y);
         float wet = smoothstep(0.5, 0.62, pn) * dW, pud = smoothstep(0.61, 0.69, pn) * dW;
-        diffuseColor.rgb *= (1.0 - wet * 0.3 - pud * 0.3) * vAO;`)
+        diffuseColor.rgb *= (1.0 - wet * 0.3 - pud * 0.3) * vAO;
+        // detalle fino de cerca (granos de tierra, briznas, juntas de los adoquines)
+        { float dz = length(vViewPosition); float df = (1.0 - smoothstep(2.5, 14.0, dz)) * 0.45 * (1.0 - pud);
+          if (df > 0.003) { vec2 dA = vW * 1.37 + 0.31, dC = vW * 1.13 + 0.77;
+            vec3 L = vec3(0.3, 0.55, 0.15);
+            float dl = dot(texture2D(map, dA).rgb, L) / max(dot(textureLod(map, dA, 12.0).rgb, L), 0.02) * w.x + dot(texture2D(mapB, dA).rgb, L) / max(dot(textureLod(mapB, dA, 12.0).rgb, L), 0.02) * w.y + dot(texture2D(mapC, dC).rgb, L) / max(dot(textureLod(mapC, dC, 12.0).rgb, L), 0.02) * w.z;
+            diffuseColor.rgb *= mix(1.0, clamp(dl, 0.55, 1.5), df); } }`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness; roughnessFactor *= texture2D(roughnessMap, uA).g * w.x + texture2D(rB, uB).g * w.y + texture2D(rC, uC).g * w.z; roughnessFactor = mix(mix(roughnessFactor, 0.45, wet), 0.06, pud);`)
       .replace('#include <normal_fragment_maps>', `
         vec3 mapN = (texture2D(normalMap, uA).xyz * w.x + texture2D(nB, uB).xyz * w.y + texture2D(nC, uC).xyz * w.z) * 2.0 - 1.0;
@@ -629,8 +646,10 @@ export function buildLevel(engine, T, q) {
     MATS[k].onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWY = (modelMatrix * vec4(position, 1.0)).y;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(0.58, 0.55, 0.5), vec3(1.0), smoothstep(-0.1, 1.1, vWY));');
+      detailMap(sh, 3.9, 0.45);
     };
   }
+  for (const [k, m] of Object.entries(MATS)) if (!m.onBeforeCompile.toString().includes('vWY') && m.map) { m.customProgramCacheKey = () => 'detail'; m.onBeforeCompile = (sh) => detailMap(sh); }
   const meshes = [];
   for (const [k, arr] of Object.entries(parts)) {
     const norm = arr.map(g => { let h = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(h.attributes)) if (!['position', 'normal', 'uv'].includes(a)) h.deleteAttribute(a); if (!h.attributes.uv) worldUV(h); return h; });
