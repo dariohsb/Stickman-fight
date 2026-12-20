@@ -150,6 +150,14 @@ export function makeTextures(Q = 1024) {
     r *= 1 - wet * 0.35; g *= 1 - wet * 0.35; b *= 1 - wet * 0.33;
     o[0] = r; o[1] = g; o[2] = b; o[3] = n * 0.6 + n2 * 0.25 + pb * 0.3; o[4] = 0.95 - wet * 0.45;
   }, { normal: 4 });
+  // nogal barnizado para las armas: veta longitudinal ondulada (u = a lo largo de la pieza)
+  T.gunWood = build(M, (u, v, o) => {
+    const w = fbm(u, v, 3, 4, 201), fig = fbm(u, v, 12, 3, 203);
+    const ring = Math.sin((v * 48 + w * 9 + fig * 1.5) * Math.PI) * 0.5 + 0.5, fine = vnoise(u * 8, v * 256, 256, 205);
+    const t = 0.8 + (w - 0.5) * 0.45 - Math.pow(ring, 3) * 0.45 - fine * 0.12;
+    o[0] = 0.3 * t; o[1] = 0.16 * t; o[2] = 0.08 * t;
+    o[3] = ring * 0.15 + fine * 0.05; o[4] = 0.55 + Math.pow(ring, 6) * 0.2 + fine * 0.1;
+  }, { normal: 1.2 });
   // adoquines
   T.cobble = build(S, (u, v, o) => {
     const N = 12; let best = 9, second = 9, bid = 0;

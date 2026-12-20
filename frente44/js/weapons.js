@@ -1,6 +1,7 @@
 // Armas: datos y modelos en primera persona (manos incluidas) con animaciones de puntería, retroceso y recarga
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export const WEAPONS = {
   garand: { name: 'Fusil M1 Garand', short: 'M1 Garand', mode: 'semi', dmg: 105, rpm: 330, mag: 8, reserve: 64, reload: 2.4, hip: 0.045, ads: 0.0018, rec: [0.034, 0.008], zoom: 1.45, falloff: 0.0008, sound: 'garand', slot: 0 },
@@ -14,11 +15,23 @@ export const WEAPONS = {
 // ---------- construcción de modelos en primera persona (metros; el cañón mira hacia -z) ----------
 function partsBuilder() {
   const L = { wood: [], metal: [], dark: [], brass: [], cloth: [], skin: [] };
-  const B = (k, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); if (rz) g.rotateZ(rz); g.translate(x, y, z); L[k].push(g); return g; };
+  // cajas con aristas redondeadas: los brillos recorren los bordes como en una pieza mecanizada
+  const B = (k, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => { const g = new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.28); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); if (rz) g.rotateZ(rz); g.translate(x, y, z); L[k].push(g); return g; };
   const C = (k, r0, r1, len, x, y, z, seg = 14, rx = Math.PI / 2) => { const g = new THREE.CylinderGeometry(r0, r1, len, seg); g.rotateX(rx); g.translate(x, y, z); L[k].push(g); return g; };
   return { L, B, C };
 }
+// coordenadas de textura de la madera: la veta corre a lo largo del arma (eje z)
+function gunUV(g) {
+  const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (az > ax && az > ay) { uv[i * 2] = x * 4; uv[i * 2 + 1] = y * 4; } else { uv[i * 2] = z * 1.3; uv[i * 2 + 1] = (ax > ay ? y : x) * 3 + (ax > ay ? 0 : 0.37); }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
+}
 function finish(L, mats) {
+  L.wood = L.wood.map(x => gunUV(x.index ? x.toNonIndexed() : x));
   const grp = new THREE.Group();
   for (const k in L) if (L[k].length) { const g = mergeGeometries(L[k].map(x => x.index ? x.toNonIndexed() : x)); const m = new THREE.Mesh(g, mats[k]); grp.add(m); }
   return grp;
@@ -52,11 +65,11 @@ function arms(P, lh, rh, short) {
 }
 
 export function buildViewmodels(T) {
-  const wood = new THREE.MeshStandardMaterial({ map: T.wood.map, normalMap: T.wood.normalMap, color: 0xb07a4a, roughness: 0.55, metalness: 0 });
-  wood.map = T.wood.map.clone(); wood.map.repeat.set(0.25, 2); wood.map.needsUpdate = true;
+  // nogal barnizado (capa de laca con su propio brillo), acero fosfatado y pavonado
+  const wood = new THREE.MeshStandardMaterial({ map: T.gunWood.map, normalMap: T.gunWood.normalMap, roughnessMap: T.gunWood.roughnessMap, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 1, metalness: 0, envMapIntensity: 0.3 });
   const mats = {
-    wood, metal: new THREE.MeshStandardMaterial({ map: T.metalGrey.map, normalMap: T.metalGrey.normalMap, color: 0x8a8d92, roughness: 0.42, metalness: 0.85 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x1e1f22, roughness: 0.6, metalness: 0.5 }),
+    wood, metal: new THREE.MeshStandardMaterial({ map: T.metalGrey.map, normalMap: T.metalGrey.normalMap, normalScale: new THREE.Vector2(0.4, 0.4), color: 0x74777c, roughness: 0.4, metalness: 0.88 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x26282c, roughness: 0.32, metalness: 0.9 }),
     brass: new THREE.MeshStandardMaterial({ color: 0xc8a050, roughness: 0.3, metalness: 1 }),
     cloth: new THREE.MeshStandardMaterial({ map: T.sack.map, color: 0x7d7a58, roughness: 0.95 }),
     skin: new THREE.MeshStandardMaterial({ color: 0xa87a62, roughness: 0.7 })
