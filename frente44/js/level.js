@@ -5,6 +5,7 @@ import { World } from './world.js';
 import { vnoise, rng, leafTex, grassTuftTex } from './tex.js';
 
 const B = { x0: -140, x1: 140, z0: -90, z1: 90 };
+const hash2 = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // carretera: recta en el pueblo, ondulada fuera
@@ -40,9 +41,9 @@ function detailMap(sh, k = 4.7, amt = 0.4) {
         diffuseColor.rgb *= mix(1.0, clamp(dl / max(da, 0.02), 0.55, 1.5), df); } }
     #endif`);
 }
-function mipAlpha(sh, size = 512) {
+function mipAlpha(sh, size = 512, k = 0.3) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-    { vec2 mdx = dFdx(vMapUv * ${size}.0), mdy = dFdy(vMapUv * ${size}.0); float ml = max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))); diffuseColor.a *= 1.0 + ml * 0.3; }`);
+    { vec2 mdx = dFdx(vMapUv * ${size}.0), mdy = dFdy(vMapUv * ${size}.0); float ml = max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))); diffuseColor.a *= 1.0 + ml * ${k}; }`);
 }
 // ---------- utilidades de geometría ----------
 // coordenadas de textura en metros del mundo, según hacia dónde mira cada cara
@@ -63,11 +64,15 @@ export function buildLevel(engine, T, q) {
   const R = rng(1944);
   const parts = {}; // material -> geometrías
   const add = (mat, g) => { (parts[mat] || (parts[mat] = [])).push(g.index ? g : g); };
-  const UVS = { stone: 0.5, plaster: 0.33, roof: 0.5, wood: 0.5, cobble: 0.33, sack: 1, metalOlive: 0.5, metalGrey: 0.5, metalBurnt: 0.5, bark: 0.5, dirt: 0.25, darkWood: 0.5, bank: 0.25 };
-  const MATKIND = { stone: 'stone', plaster: 'stone', roof: 'stone', wood: 'wood', darkWood: 'wood', cobble: 'stone', sack: 'sand', metalOlive: 'metal', metalGrey: 'metal', metalBurnt: 'metal', bark: 'wood', dirt: 'dirt', bank: 'dirt' };
+  const UVS = { stone: 0.5, plaster: 0.33, roof: 0.5, wood: 0.5, cobble: 0.33, sack: 1, metalOlive: 0.5, metalGrey: 0.5, metalBurnt: 0.5, bark: 0.5, dirt: 0.25, darkWood: 0.5, bank: 0.25, shutter: 0.5 };
+  const MATKIND = { stone: 'stone', plaster: 'stone', roof: 'stone', wood: 'wood', darkWood: 'wood', shutter: 'wood', cobble: 'stone', sack: 'sand', metalOlive: 'metal', metalGrey: 'metal', metalBurnt: 'metal', bark: 'wood', dirt: 'dirt', bank: 'dirt' };
   // caja visible + colisión
   const solid = (mat, x0, y0, z0, x1, y1, z1, o = {}) => {
-    if (o.visual !== false) add(mat, boxGeo(x0, y0, z0, x1, y1, z1, UVS[mat] ?? 0.5));
+    // cajas con los extremos al revés salían con las caras invertidas (negras) y con colisión vacía
+    if (x0 > x1) [x0, x1] = [x1, x0]; if (y0 > y1) [y0, y1] = [y1, y0]; if (z0 > z1) [z0, z1] = [z1, z0];
+    if (o.visual !== false) { const g = boxGeo(x0, y0, z0, x1, y1, z1, UVS[mat] ?? 0.5);
+      if (o.color) { const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set(o.color, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+      add(mat, g); }
     if (o.collide !== false) world.addBox({ x: x0, y: y0, z: z0 }, { x: x1, y: y1, z: z1 }, MATKIND[mat] || 'stone', o);
   };
   const deco = (mat, g) => add(mat, worldUV(g, UVS[mat] ?? 0.5));
@@ -106,6 +111,20 @@ export function buildLevel(engine, T, q) {
     mac[i * 3 + 2] = vnoise(x * 0.09 + 3, z * 0.09, 1e6, 24);
   }
   tg.setAttribute('mac', new THREE.BufferAttribute(mac, 3));
+  // parcelas: prados de distinto verde, heno segado y tierra arada fuera de la zona de juego; de lejos
+  // el paisaje deja de ser una alfombra verde uniforme y se lee la escala
+  const fld = new Float32Array(tp.count * 3), FT = [[1, 1, 1], [0.8, 0.95, 0.78], [1.32, 1.12, 0.68], [1.12, 1.08, 0.86], [0.9, 1.04, 0.9]];
+  for (let i = 0; i < tp.count; i++) {
+    const x = tp.getX(i), z = tp.getZ(i), ca = Math.cos(0.32), sa = Math.sin(0.32);
+    const u = (x * ca - z * sa) / 52, v = (x * sa + z * ca) / 38, row = Math.floor(v), col = Math.floor(u + hash2(row, 3) * 0.9);
+    const id = hash2(col * 7 + 11, row * 13 + 5);
+    let t = FT[Math.floor(id * FT.length)];
+    const out = Math.max(x - B.x1, B.x0 - x, z - B.z1, B.z0 - z);
+    if (id > 0.86 && out > 6 && splat[i * 3] > 0.5) { const k = ss(6, 14, out) * 0.9; splat[i * 3] *= 1 - k; splat[i * 3 + 1] = Math.min(1, splat[i * 3 + 1] + k); }
+    const amp = 0.55 + 0.45 * ss(-30, 10, out);
+    fld[i * 3] = 1 + (t[0] - 1) * amp; fld[i * 3 + 1] = 1 + (t[1] - 1) * amp; fld[i * 3 + 2] = 1 + (t[2] - 1) * amp;
+  }
+  tg.setAttribute('fld', new THREE.BufferAttribute(fld, 3));
   const tAO = new Float32Array(tp.count).fill(1); tg.setAttribute('tAO', new THREE.BufferAttribute(tAO, 1));
   // el suelo se ve en ángulo muy rasante: filtrado anisótropo al máximo para que no se emborrone ni parpadee a lo lejos
   { const mx = Math.min(16, engine.renderer.capabilities.getMaxAnisotropy()); for (const k of ['grass', 'dirt', 'cobble']) for (const t of [T[k].map, T[k].normalMap, T[k].roughnessMap]) if (t) { t.anisotropy = mx; t.needsUpdate = true; } }
@@ -114,9 +133,9 @@ export function buildLevel(engine, T, q) {
     sh.uniforms.mapB = { value: T.dirt.map }; sh.uniforms.mapC = { value: T.cobble.map };
     sh.uniforms.nB = { value: T.dirt.normalMap }; sh.uniforms.nC = { value: T.cobble.normalMap };
     sh.uniforms.rB = { value: T.dirt.roughnessMap }; sh.uniforms.rC = { value: T.cobble.roughnessMap };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 splat, mac; attribute float tAO; varying vec3 vSplat, vMac; varying vec2 vW; varying float vAO;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSplat = splat; vMac = mac; vAO = tAO; vW = (modelMatrix * vec4(position,1.0)).xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mapB, mapC, nB, nC, rB, rC; varying vec3 vSplat, vMac; varying vec2 vW; varying float vAO;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 splat, mac, fld; attribute float tAO; varying vec3 vSplat, vMac, vFld; varying vec2 vW; varying float vAO;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSplat = splat; vMac = mac; vFld = fld; vAO = tAO; vW = (modelMatrix * vec4(position,1.0)).xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mapB, mapC, nB, nC, rB, rC; varying vec3 vSplat, vMac, vFld; varying vec2 vW; varying float vAO;')
       .replace('#include <map_fragment>', `
         // cada fragmento solo lee las texturas de los materiales que realmente pesan en él (casi siempre uno):
         // los gradientes se calculan fuera de las ramas para que el filtrado y los mipmaps sigan siendo correctos
@@ -130,7 +149,7 @@ export function buildLevel(engine, T, q) {
           // variación de gran escala: claros de hierba seca y zonas húmedas más oscuras (se nota sobre todo de lejos)
           float big = texture2D(map, vW / 61.0).g;
           float dry = vMac.x, damp = vMac.y;
-          cA.rgb *= (0.82 + big * 0.4) * mix(vec3(1.0), vec3(1.28, 1.14, 0.72), dry * 0.75) * (1.0 - damp * 0.18);
+          cA.rgb *= vFld * (0.82 + big * 0.4) * mix(vec3(1.0), vec3(1.28, 1.14, 0.72), dry * 0.75) * (1.0 - damp * 0.18);
           cT += cA * w.x;
         }
         float wet = 0.0, pud = 0.0;
@@ -233,10 +252,13 @@ export function buildLevel(engine, T, q) {
     }
     return prof;
   }
+  // pintura de las contraventanas, una por casa (lineal): verde, azul, rojo almagre, gris y verde oliva desvaídos
+  const PAINTS = [[0.13, 0.21, 0.14], [0.12, 0.18, 0.27], [0.32, 0.1, 0.06], [0.23, 0.23, 0.2], [0.19, 0.2, 0.09]];
+  let housePaint = PAINTS[0];
   // ventana: marco de madera y contraventanas
   function windowDeco(axis, fixed, a, w, y0, y1, side, thick, seed, dmg = 0) {
     const r = rng(seed), fw = 0.07;
-    const P = (A0, Y0, A1, Y1, t0, t1, mat = 'darkWood') => { if (axis === 'x') solid(mat, A0, Y0, fixed + t0, A1, Y1, fixed + t1, { collide: false }); else solid(mat, fixed + t0, Y0, A0, fixed + t1, Y1, A1, { collide: false }); };
+    const P = (A0, Y0, A1, Y1, t0, t1, mat = 'darkWood') => { const o = { collide: false, color: mat === 'shutter' ? housePaint : null }; if (axis === 'x') solid(mat, A0, Y0, fixed + t0, A1, Y1, fixed + t1, o); else solid(mat, fixed + t0, Y0, A0, fixed + t1, Y1, A1, o); };
     const t = thick / 2;
     P(a, y0, a + w, y0 + fw, -t - 0.06, t + 0.06); P(a, y1 - fw, a + w, y1, -t, t);
     P(a, y0, a + fw, y1, -t, t); P(a + w - fw, y0, a + w, y1, -t, t);
@@ -256,14 +278,15 @@ export function buildLevel(engine, T, q) {
     // contraventanas abiertas o rotas
     if (r() < 0.75) {
       const o = side * (t + 0.05);
-      if (r() < 0.8) P(a - w / 2 - 0.02, y0 + 0.05, a - 0.02, y1 - 0.05, o, o + side * 0.04);
-      if (r() < 0.6) P(a + w + 0.02, y0 + 0.05, a + w + w / 2 + 0.02, y1 - 0.05, o, o + side * 0.04);
+      if (r() < 0.8) P(a - w / 2 - 0.02, y0 + 0.05, a - 0.02, y1 - 0.05, o, o + side * 0.04, 'shutter');
+      if (r() < 0.6) P(a + w + 0.02, y0 + 0.05, a + w + w / 2 + 0.02, y1 - 0.05, o, o + side * 0.04, 'shutter');
     }
   }
   function house(o) {
     const { x0, z0, w, d } = o, floors = o.floors || 1, H = floors * 3.2 + 0.4, th = 0.5, mat = o.mat || 'stone';
     const x1 = x0 + w, z1 = z0 + d, gy = 0, seed = Math.floor(x0 * 31 + z0 * 7);
     const r = rng(seed);
+    { const rp = rng(seed * 7919 + 1013); rp(); rp(); housePaint = PAINTS[Math.floor(rp() * PAINTS.length)]; }
     const mkOpen = (len, doorAt) => {
       const ops = [];
       const nW = Math.max(1, Math.floor((len - 1.2) / 2.8));
@@ -679,6 +702,7 @@ export function buildLevel(engine, T, q) {
     roof: new THREE.MeshStandardMaterial({ ...T.roof, roughness: 1, metalness: 0 }),
     wood: new THREE.MeshStandardMaterial({ ...T.wood, roughness: 1, metalness: 0 }),
     darkWood: new THREE.MeshStandardMaterial({ ...T.wood, color: 0x5a4a3c, roughness: 1, metalness: 0 }),
+    shutter: new THREE.MeshStandardMaterial({ ...T.wood, vertexColors: true, roughness: 1, metalness: 0 }),
     sack: new THREE.MeshStandardMaterial({ ...T.sack, roughness: 1, metalness: 0 }),
     dirt: new THREE.MeshStandardMaterial({ ...T.dirt, roughness: 1, metalness: 0 }),
     bank: new THREE.MeshStandardMaterial({ ...T.grass, color: 0xb4b08a, roughness: 1, metalness: 0 }),
@@ -697,10 +721,26 @@ export function buildLevel(engine, T, q) {
       detailMap(sh, 3.9, 0.45);
     };
   }
-  for (const [k, m] of Object.entries(MATS)) if (!m.onBeforeCompile.toString().includes('vWY') && m.map) { m.customProgramCacheKey = () => 'detail'; m.onBeforeCompile = (sh) => detailMap(sh); }
+  // fachadas: el tono de la cal cambia poco a poco por el pueblo (crema, ocre, gris); contraventanas pintadas
+  // en verdes, azules y rojos desvaídos, con la pintura gastada donde la madera tiene más relieve
+  const wpVS = (sh) => sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP3;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP3 = (modelMatrix * vec4(position, 1.0)).xyz;');
+  { const prev = MATS.plaster.onBeforeCompile; MATS.plaster.customProgramCacheKey = () => 'plasterTint';
+    MATS.plaster.onBeforeCompile = (sh) => { prev(sh); sh.vertexShader = wpVS(sh);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP3;').replace('#include <color_fragment>', `#include <color_fragment>
+        { float n1 = atmN(vWP3.xz * 0.045 + 2.3), n2 = atmN(vWP3.xz * 0.06 + 7.1), hV = atmN(vWP3.xz * 0.21 + vWP3.y * 0.13);
+          vec3 tint = mix(vec3(1.03, 0.98, 0.9), vec3(1.08, 0.94, 0.74), smoothstep(0.35, 0.75, n1));
+          tint = mix(tint, vec3(0.95, 0.96, 0.96), smoothstep(0.55, 0.85, n2) * 0.85);
+          diffuseColor.rgb *= tint * (0.94 + hV * 0.1); }`); }; }
+  MATS.shutter.customProgramCacheKey = () => 'shutter';
+  MATS.shutter.onBeforeCompile = (sh) => { sh.vertexShader = wpVS(sh);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP3;').replace('#include <color_fragment>', `
+      { float wl = dot(diffuseColor.rgb, vec3(0.33)); float worn = smoothstep(0.6, 0.8, atmN(vWP3.xy * 4.0 + vWP3.z * 3.0) * 0.6 + atmN(vWP3.zy * 11.0) * 0.25 + wl * 1.2);
+        diffuseColor.rgb = mix(vColor.rgb * (0.55 + wl * 3.0), diffuseColor.rgb * 0.75, worn * 0.7); }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor *= 0.85;'); };
+  for (const [k, m] of Object.entries(MATS)) if (!m.onBeforeCompile.toString().includes('vWY') && !m.onBeforeCompile.toString().includes('vWP3') && m.map) { m.customProgramCacheKey = () => 'detail'; m.onBeforeCompile = (sh) => detailMap(sh); }
   const meshes = [];
   for (const [k, arr] of Object.entries(parts)) {
-    const norm = arr.map(g => { let h = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(h.attributes)) if (!['position', 'normal', 'uv'].includes(a)) h.deleteAttribute(a); if (!h.attributes.uv) worldUV(h); return h; });
+    const norm = arr.map(g => { let h = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(h.attributes)) if (!['position', 'normal', 'uv'].includes(a) && !(a === 'color' && MATS[k].vertexColors)) h.deleteAttribute(a); if (!h.attributes.uv) worldUV(h); return h; });
     // trozos de ~90 m para que el recorte por frustum funcione
     const chunks = new Map();
     for (const g of norm) { g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); const key = Math.floor(c.x / 90) + ':' + Math.floor(c.z / 90); (chunks.get(key) || chunks.set(key, []).get(key)).push(g); }
@@ -717,7 +757,7 @@ export function buildLevel(engine, T, q) {
   if (trunkGeos.length) { const m = new THREE.Mesh(mergeGeometries(trunkGeos.map(g => g.index ? g.toNonIndexed() : g)), barkMat); m.castShadow = m.receiveShadow = true; scene.add(m); }
   // hojas con viento
   const windU = { value: 0 }; info.windU = windU; const grassFar = info.grassFar = { value: 105 };
-  leafMat.onBeforeCompile = (sh) => { mipAlpha(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(normalize(vNormal) * 0.9 + (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz * 0.25);'); sh.uniforms.uWind = windU; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 wp0 = modelMatrix * vec4(position,1.0); transformed.x += sin(uWind * 1.7 + wp0.x * 0.35 + wp0.y * 0.5) * 0.06 * position.y * 0.05 + sin(uWind*2.3 + wp0.z) * 0.04; transformed.z += cos(uWind * 1.3 + wp0.z * 0.4) * 0.05;'); };
+  leafMat.onBeforeCompile = (sh) => { mipAlpha(sh, 512, 0.65); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(normalize(vNormal) * 0.9 + (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz * 0.25);'); sh.uniforms.uWind = windU; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 wp0 = modelMatrix * vec4(position,1.0); transformed.x += sin(uWind * 1.7 + wp0.x * 0.35 + wp0.y * 0.5) * 0.06 * position.y * 0.05 + sin(uWind*2.3 + wp0.z) * 0.04; transformed.z += cos(uWind * 1.3 + wp0.z * 0.4) * 0.05;'); };
   if (cardGeos.length) {
     const chunks = new Map(); for (const g of cardGeos) { const p = g.attributes.position; const key = Math.floor(p.getX(0) / 70) + ':' + Math.floor(p.getZ(0) / 70); (chunks.get(key) || chunks.set(key, []).get(key)).push(g); }
     // sombras de las copas: la cascada cercana usa las tarjetas recortadas (luz moteada entre las hojas); la lejana,

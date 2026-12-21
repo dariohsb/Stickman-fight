@@ -88,21 +88,22 @@ export function makeTextures(Q = 1024) {
   // revoque desconchado con piedra debajo y manchas de humedad
   T.plaster = build(S, (u, v, o) => {
     const n = fbm(u, v, 4, 6, 41), n2 = fbm(u, v, 16, 4, 43), stain = fbm(u, v, 5, 5, 47), fine = fbm(u, v, 64, 2, 53);
-    const chip = fbm(u, v, 6, 5, 49) + (fbm(u, v, 24, 3, 55) - 0.5) * 0.12;
-    if (chip > 0.68) {
+    // desconchones pocos y grandes, de borde irregular (no manchas repartidas por todo el muro)
+    const chip = fbm(u, v, 3, 5, 49) * 0.75 + fbm(u, v, 9, 4, 50) * 0.25 + (fbm(u, v, 30, 3, 55) - 0.5) * 0.1;
+    if (chip > 0.7) {
       masonry(u, v, 10, 13, tmp2); const id = tmp2[0], e = tmp2[1];
       const t = 0.5 + id * 0.15 + (n2 - 0.5) * 0.2;
       const mo = e < 0.07;
       o[0] = mo ? 0.5 : t * 0.95; o[1] = mo ? 0.48 : t * 0.86; o[2] = mo ? 0.43 : t * 0.72;
       o[3] = mo ? 0.0 : 0.15 + Math.min(e, 0.2); o[4] = 0.9;
     } else {
-      const edge = clamp01((0.68 - chip) * 30);
+      const edge = clamp01((0.7 - chip) * 30);
       // revoque: tono que varía suavemente, grano fino de arena y chorreones verticales de suciedad
       let t = 0.8 + (n - 0.5) * 0.1 + (n2 - 0.5) * 0.05 + (fine - 0.5) * 0.06;
       let r = t * 1.0, g = t * 0.955, b = t * 0.86;
       const s = clamp01((stain - 0.48) * 2.2) * 0.2;
       const streak = Math.pow(vnoise(u * 48, 0.5, 48, 51), 3) * (0.4 + fbm(u, v, 3, 3, 57) * 0.8);
-      const dk = s + streak * 0.22 + (1 - edge) * 0.08;
+      const dk = s + streak * 0.11 + (1 - edge) * 0.08;
       r *= 1 - dk; g *= 1 - dk * 1.02; b *= 1 - dk * 0.95;
       o[0] = r; o[1] = g; o[2] = b; o[3] = 0.4 + edge * 0.15 + n2 * 0.04 + fine * 0.03; o[4] = 0.88 + n2 * 0.1;
     }
@@ -224,15 +225,26 @@ function bleedTex(c) {
 function ctex(c, srgb = true) { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; return t; }
 // racimo de hojas para copas y setos
 export function leafTex(seed = 1, hue = [70, 95]) {
+  // las hojas se agrupan en racimos iluminados desde arriba (claros arriba, en sombra abajo) y con poca variación
+  // entre hojas vecinas: de cerca se ven hojas sueltas y de lejos la copa se lee por volúmenes, sin ruido de píxeles
   const N = 512, c = cv(N, N), x = c.getContext('2d'), r = rng(seed);
-  for (let k = 0; k < 520; k++) {
-    const a = r() * Math.PI * 2, d = Math.pow(r(), 0.6) * N * 0.44;
-    const px = N / 2 + Math.cos(a) * d, py = N / 2 + Math.sin(a) * d, s = 9 + r() * 14, rot = r() * Math.PI * 2;
-    const h = hue[0] + r() * (hue[1] - hue[0]), l = 14 + r() * 22 - d / N * 12;
-    x.save(); x.translate(px, py); x.rotate(rot);
-    x.fillStyle = `hsl(${h},${38 + r() * 20}%,${l}%)`;
-    x.beginPath(); x.moveTo(0, -s); x.quadraticCurveTo(s * 0.7, 0, 0, s); x.quadraticCurveTo(-s * 0.7, 0, 0, -s); x.fill();
-    x.strokeStyle = `hsla(${h},40%,${l + 10}%,0.5)`; x.lineWidth = 1; x.beginPath(); x.moveTo(0, -s * 0.8); x.lineTo(0, s * 0.8); x.stroke();
+  const clumps = [];
+  for (let k = 0; k < 14; k++) { const a = k === 0 ? 0 : r() * Math.PI * 2, d = k === 0 ? 0 : (0.35 + 0.65 * Math.sqrt(r())) * N * 0.28; clumps.push({ x: N / 2 + Math.cos(a) * d, y: N / 2 + Math.sin(a) * d, R: N * (0.13 + r() * 0.06), h: hue[0] + r() * (hue[1] - hue[0]), l: 21 + r() * 7 }); }
+  const leaves = [];
+  for (let k = 0; k < 900; k++) {
+    const cl = clumps[(r() * clumps.length) | 0];
+    const a = r() * Math.PI * 2, d = Math.pow(r(), 0.6) * cl.R, dx = Math.cos(a) * d, dy = Math.sin(a) * d;
+    const up = -dy / cl.R, edge = d / cl.R;
+    const l = cl.l + up * 7.5 - edge * 3 + (r() - 0.5) * 6;
+    leaves.push({ px: cl.x + dx, py: cl.y + dy, s: 8 + r() * 12, rot: r() * Math.PI * 2, h: cl.h + (r() - 0.5) * 10, sat: 36 + r() * 16, l });
+  }
+  // de atrás (en sombra) hacia delante (iluminadas)
+  leaves.sort((p, q) => p.l - q.l);
+  for (const f of leaves) {
+    x.save(); x.translate(f.px, f.py); x.rotate(f.rot);
+    x.fillStyle = `hsl(${f.h},${f.sat}%,${f.l}%)`;
+    x.beginPath(); x.moveTo(0, -f.s); x.quadraticCurveTo(f.s * 0.7, 0, 0, f.s); x.quadraticCurveTo(-f.s * 0.7, 0, 0, -f.s); x.fill();
+    x.strokeStyle = `hsla(${f.h},40%,${f.l + 8}%,0.45)`; x.lineWidth = 1; x.beginPath(); x.moveTo(0, -f.s * 0.8); x.lineTo(0, f.s * 0.8); x.stroke();
     x.restore();
   }
   return bleedTex(c);

@@ -204,7 +204,9 @@ export class Engine {
   // cielo físico al atardecer, luz solar y entorno para reflejos
   setupSky(opts = {}) {
     const s = this.scene;
-    const sky = this.sky = new Sky(); sky.scale.setScalar(4000); sky.renderOrder = 2; // el último de los opacos: solo se calcula donde no hay nada delante
+    const sky = this.sky = new Sky(); sky.scale.setScalar(4000); sky.renderOrder = 2;
+    // el disco solar del cielo llega a valores enormes: sin tope, el resplandor (bloom) lavaba media pantalla al mirar hacia el sol
+    sky.material.fragmentShader = sky.material.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'gl_FragColor = vec4( min( texColor, vec3( 2.4 ) ), 1.0 );'); // por debajo del umbral del resplandor (2.6) // el último de los opacos: solo se calcula donde no hay nada delante
     const u = sky.material.uniforms;
     if (u.cloudCoverage) { u.cloudCoverage.value = 0.45; u.cloudDensity.value = 0.55; u.cloudElevation.value = 0.55; }
     u.turbidity.value = opts.turbidity ?? 4.5; u.rayleigh.value = opts.rayleigh ?? 2.0; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.86;
@@ -291,7 +293,9 @@ export class Engine {
       c.addPass(ao);
     } else this.ao = null;
     // resplandor solo en lo muy brillante (fuego, sol, fogonazos) y de radio corto: no vela la imagen
-    if (q.bloom) { this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.2, 0.22, 2.6); c.addPass(this.bloom); }
+    if (q.bloom) { this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.2, 0.22, 2.6); c.addPass(this.bloom);
+      // tope a lo que entra en el resplandor: un brillo de sol en un charco no puede convertirse en una mancha enorme
+      const hp = this.bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('gl_FragColor = mix( outputColor, texel, alpha );', 'gl_FragColor = min( mix( outputColor, texel, alpha ), vec4( 4.0 ) );'); hp.needsUpdate = true; }
     c.addPass(new OutputPass());
     // el suavizado va antes de la gradación: la nitidez y el grano se aplican sobre la imagen ya suavizada
     if (q.smaa) c.addPass(new SMAAPass());
