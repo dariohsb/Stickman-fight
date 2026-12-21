@@ -126,7 +126,7 @@ export class Player {
     if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) { const need = d.mag - wp.ammo, take = Math.min(need, wp.reserve); wp.ammo += take; wp.reserve -= take; } return; }
     if ((Input.hit('KeyR') || Input.hit('Reload')) && wp.ammo < d.mag && wp.reserve > 0) return this.startReload();
     // granada
-    if ((Input.hit('KeyG') || Input.hit('Grenade')) && this.grenades > 0 && g.vm.throwT < 0) { this.grenades--; g.vm.throwT = 0; this.fireT = 0.7; setTimeout(() => g.throwGrenade(this, 'player'), 260); return; }
+    if ((Input.hit('KeyG') || Input.hit('Grenade')) && this.grenades > 0 && g.vm.throwT < 0) { this.grenades--; g.vm.throwT = 0; this.fireT = 0.7; g.later(0.26, () => { if (!this.dead) g.throwGrenade(this, 'player'); }); return; }
     const trig = Input.mouse[0] || Input.down('Fire'), trigHit = Input.mhit[0] || Input.hit('Fire');
     const want = d.mode === 'auto' ? trig : trigHit;
     if (want && this.fireT <= 0 && !this.sprint && g.vm.throwT < 0) {
@@ -139,7 +139,7 @@ export class Player {
       this.spreadK = Math.min(1, this.spreadK + (d.mode === 'auto' ? 0.12 : 0.45));
       g.vm.fire(d);
       if (wp.ammo === 0 && wp.key === 'garand') g.audio.ping();
-      if (wp.ammo === 0 && wp.reserve > 0) setTimeout(() => { if (this.weapon === wp && wp.ammo === 0) this.startReload(); }, 350);
+      if (wp.ammo === 0 && wp.reserve > 0) g.later(0.35, () => { if (!this.dead && this.weapon === wp && wp.ammo === 0 && this.reloadT <= 0) this.startReload(); });
     }
     this.spreadK = Math.max(0, this.spreadK - dt * 2.2);
   }

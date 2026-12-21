@@ -99,6 +99,13 @@ export class FX {
     let best = this.lights[0]; for (const L of this.lights) if (L.t >= L.max) { best = L; break; } else if (L.max - L.t < best.max - best.t) best = L;
     best.l.position.set(x, y, z); best.l.color.set(color); best.l.distance = range; best.i0 = intensity; best.t = 0; best.max = dur; best.l.intensity = intensity;
   }
+  // limpia marcas, partículas, trazadoras y luces de la partida anterior
+  reset() {
+    for (const d of Object.values(this.decals)) { d.mesh.count = 0; d.i = 0; }
+    this.smoke.p.length = 0; this.glow.p.length = 0; this.smoke.update(0); this.glow.update(0);
+    for (const t of this.tracers) this.scene.remove(t.m); this.tracers.length = 0;
+    for (const L of this.lights) { L.t = L.max = 0; L.l.intensity = 0; L.l.position.set(0, -500, 0); }
+  }
   decal(point, normal, kind, size) { this.decals[kind].add(point, normal, size); }
   // impacto de bala según el material
   impact(p, n, mat) {

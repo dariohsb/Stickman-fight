@@ -28,7 +28,7 @@ export class Game {
     this.app = app; this.engine = app.engine; this.scene = app.engine.scene; this.level = app.level; this.world = app.level.world;
     this.fx = app.fx; this.audio = app.audio; this.settings = app.settings; this.hud = app.hud;
     this.diff = DIFFS[o.diff] || DIFFS.veterano; this.time = 0; this.lastShotT = -9;
-    this.bots = []; this.grenades = []; this.pickups = []; this.hurtFlash = 0; this.shake = 0; this.flash = 0;
+    this.bots = []; this.grenades = []; this.pickups = []; this.timers = []; this.hurtFlash = 0; this.shake = 0; this.flash = 0;
     this.vm = app.vm; this.vm.set(o.loadout[0]);
     const sx = -122, sz = this.level.roadZ(-122) + 3;
     this.p = new Player(this, sx, sz, o.loadout); this.p.yaw = 0;
@@ -220,8 +220,10 @@ export class Game {
     if (who === this.p) { o = this.p.eyePos(new THREE.Vector3()); const f = this.p.forward(new THREE.Vector3()); o.addScaledVector(f, 0.4); v = f.multiplyScalar(15).add(new THREE.Vector3(0, 3.5, 0)).add(this.p.vel.clone().multiplyScalar(0.5)); kind = 'mk2'; }
     else { o = who.eye(new THREE.Vector3()); const t = 1.1 + Math.random() * 0.4; const tx = target.x + (Math.random() - 0.5) * 3, tz = target.z + (Math.random() - 0.5) * 3, ty = this.world.heightAt(tx, tz); v = new THREE.Vector3((tx - o.x) / t, (ty - o.y + 0.5 * 14 * t * t) / t, (tz - o.z) / t); }
     let m;
-    if (kind === 'stick') { m = new THREE.Group(); const h = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.28, 8), new THREE.MeshStandardMaterial({ color: 0x6a4a2a, roughness: 0.8 })); h.position.y = -0.1; const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.1, 10), new THREE.MeshStandardMaterial({ color: 0x4a5040, roughness: 0.5, metalness: 0.5 })); hd.position.y = 0.08; m.add(h, hd); }
-    else { m = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8).scale(1, 1.3, 1), new THREE.MeshStandardMaterial({ color: 0x3a4030, roughness: 0.6, metalness: 0.3 })); }
+    // geometrías y materiales compartidos (antes se creaban en cada lanzamiento y nunca se liberaban)
+    const GR = _gren || (_gren = { hg: new THREE.CylinderGeometry(0.03, 0.03, 0.28, 8).translate(0, -0.1, 0), hm: new THREE.MeshStandardMaterial({ color: 0x6a4a2a, roughness: 0.8 }), dg: new THREE.CylinderGeometry(0.035, 0.035, 0.1, 10).translate(0, 0.08, 0), dm: new THREE.MeshStandardMaterial({ color: 0x4a5040, roughness: 0.5, metalness: 0.5 }), sg: new THREE.SphereGeometry(0.04, 10, 8).scale(1, 1.3, 1), sm: new THREE.MeshStandardMaterial({ color: 0x3a4030, roughness: 0.6, metalness: 0.3 }) });
+    if (kind === 'stick') { m = new THREE.Group(); const h = new THREE.Mesh(GR.hg, GR.hm), hd = new THREE.Mesh(GR.dg, GR.dm); h.castShadow = hd.castShadow = true; m.add(h, hd); }
+    else m = new THREE.Mesh(GR.sg, GR.sm);
     m.castShadow = true; m.position.copy(o); this.scene.add(m);
     this.grenades.push({ pos: o, vel: v, fuse: kind === 'stick' ? 4.2 : 3.6, m, team: who === this.p ? 'ally' : who.team, owner: who === this.p ? this.player : who, spin: new THREE.Vector3(Math.random() * 10, Math.random() * 10, 0) });
   }
@@ -239,7 +241,7 @@ export class Game {
       const gy = this.world.heightAt(g.pos.x, g.pos.z); if (g.pos.y < gy + 0.04) { g.pos.y = gy + 0.04; g.vel.y = Math.abs(g.vel.y) * 0.3; g.vel.x *= 0.6; g.vel.z *= 0.6; }
       g.m.position.copy(g.pos); g.m.rotation.x += g.spin.x * dt * Math.min(1, g.vel.length() / 3); g.m.rotation.z += g.spin.y * dt * Math.min(1, g.vel.length() / 3);
       // la IA huye de las granadas
-      for (const b of this.bots) if (b.alive && !b.static && b.pos.distanceTo(g.pos) < 6 && !b.fleeing) { b.fleeing = true; const a = Math.atan2(b.pos.z - g.pos.z, b.pos.x - g.pos.x); b.goTo(b.pos.x + Math.cos(a) * 8, b.pos.z + Math.sin(a) * 8); setTimeout(() => b.fleeing = false, 3000); }
+      for (const b of this.bots) if (b.alive && !b.static && b.pos.distanceTo(g.pos) < 6 && !b.fleeing) { b.fleeing = true; const a = Math.atan2(b.pos.z - g.pos.z, b.pos.x - g.pos.x); b.goTo(b.pos.x + Math.cos(a) * 8, b.pos.z + Math.sin(a) * 8); this.later(3, () => b.fleeing = false); }
     }
   }
   explode(p, big = 1, owner) {
@@ -259,9 +261,12 @@ export class Game {
     for (const b of this.bots) if (b.alive) { b.hear(p, 70, owner && owner.pos); if (b.pos.distanceTo(p) < 12) b.suppress = 1.5; }
   }
   // ---------------- bucle ----------------
+  // acciones diferidas en tiempo de juego: se congelan en pausa y desaparecen con la partida (no como setTimeout)
+  later(t, fn) { this.timers.push({ t, fn }); }
   update(dt) {
     if (this.ended) { this.updateVisuals(dt); return; }
     this.time += dt;
+    if (this.timers.length) { const due = []; this.timers = this.timers.filter(x => (x.t -= dt) > 0 || (due.push(x), false)); for (const x of due) x.fn(); }
     this.p.update(dt);
     for (const b of this.bots) b.update(dt);
     // retirar cadáveres antiguos lejanos
@@ -328,15 +333,17 @@ export class Game {
     this.flash = Math.max(0, this.flash - dt * 1.2);
     this.hud.update(this, dt);
   }
-  playerDied() { this.radio(null, 'Has caído.', true); setTimeout(() => this.finish(false), 2200); this.vm.root.visible = false; }
+  playerDied() { this.radio(null, 'Has caído.', true); this.later(2.2, () => this.finish(false)); this.vm.root.visible = false; }
   finish(win) {
-    if (this.ended) return; this.ended = true;
+    if (this.ended || this.disposed) return; this.ended = true;
     const s = this.p.stats;
     this.app.endMission({ win, time: this.time, kills: s.kills, heads: s.heads, acc: s.shots ? Math.round(s.hits / s.shots * 100) : 0, allies: this.bots.filter(b => b.team === 'ally' && b.alive).length, diff: this.diff.name });
   }
   dispose() {
+    this.disposed = true; this.timers.length = 0;
     for (const b of this.bots) b.dispose(); for (const g of this.grenades) this.scene.remove(g.m); for (const p of this.pickups) this.scene.remove(p.m);
     if (this.docsMesh) this.scene.remove(this.docsMesh);
     this.vm.root.visible = true;
   }
 }
+let _gren = null;

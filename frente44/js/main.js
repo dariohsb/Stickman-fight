@@ -73,6 +73,7 @@ function setPanel(id) { for (const p of document.querySelectorAll('.panel')) p.h
 function startMission() {
   app.audio.init();
   if (app.game) { app.game.dispose(); app.game = null; }
+  app.fx.reset();
   const lo = app.settings.loadout === 'asalto' ? ['thompson', 'colt'] : ['garand', 'colt'];
   app.game = new Game(app, { diff: app.settings.diff, loadout: lo });
   $('#menu').hidden = true; $('#pause').hidden = true; $('#end').hidden = true; app.hud.show(true);
@@ -83,8 +84,10 @@ function startMission() {
 function pause() { if (app.state !== 'playing') return; app.state = 'paused'; document.body.classList.remove('playing'); $('#pause').hidden = false; $('#touch').hidden = true; Input.resetTouch(); }
 function resume() { $('#pause').hidden = true; app.state = 'playing'; document.body.classList.add('playing'); Input.resetTouch(); if (app.audio.c && app.audio.c.state === 'suspended') app.audio.c.resume().catch(() => { }); if (isTouch) $('#touch').hidden = false; else Input.lock($('#c')); }
 app.endMission = (r) => {
+  const gm = app.game;
   setTimeout(() => {
-    app.state = 'end'; document.body.classList.remove('playing'); if (document.pointerLockElement) document.exitPointerLock();
+    if (app.game !== gm || app.state === 'menu') return; // se reinició o salió mientras tanto
+    app.state = 'end'; $('#pause').hidden = true; document.body.classList.remove('playing'); if (document.pointerLockElement) document.exitPointerLock();
     $('#end').hidden = false; $('#touch').hidden = true; app.hud.show(false);
     $('#endTitle').textContent = r.win ? 'Misión cumplida' : 'Caído en combate';
     $('#endText').textContent = r.win ? 'Los planos de defensa llegan al mando aliado. Le Mesnil-Sauveur es libre.' : 'La operación tendrá que esperar. Inténtalo de nuevo.';
@@ -121,7 +124,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'back') setPanel('main');
   else if (a === 'resume') resume();
   else if (a === 'restart') { $('#pause').hidden = true; startMission(); }
-  else if (a === 'quit') { if (app.game) { app.game.dispose(); app.game = null; } showMenu(); }
+  else if (a === 'quit') { if (app.game) { app.game.dispose(); app.game = null; } app.fx.reset(); showMenu(); }
   else if (a === 'pset') { fillSettings(); $('#pause').hidden = true; $('#menu').hidden = false; setPanel('settings'); app.settingsFrom = 'paused'; }
   else if (a === 'sback') { readSettings(); if (app.settingsFrom === 'paused') { $('#menu').hidden = true; $('#pause').hidden = false; } else setPanel('main'); }
   else if (a === 'reload') location.reload();

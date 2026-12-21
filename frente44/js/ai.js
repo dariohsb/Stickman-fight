@@ -228,7 +228,7 @@ export class Bot {
   throwAt(p) {
     const g = this.g; this.model.throwT = 0;
     if (this.team === 'axis') g.radio(null, '¡Granada!', true); else g.radio(this.name, '¡Granada fuera!');
-    setTimeout(() => { if (this.alive) g.throwGrenade(this, this.team === 'axis' ? 'stick' : 'mk2', p); }, 550);
+    g.later(0.55, () => { if (this.alive) g.throwGrenade(this, this.team === 'axis' ? 'stick' : 'mk2', p); });
   }
   damage(n, from, dirx, dirz) {
     if (!this.alive) return false;
