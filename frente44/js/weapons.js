@@ -68,8 +68,9 @@ export function buildViewmodels(T) {
   // nogal barnizado (capa de laca con su propio brillo), acero fosfatado y pavonado
   const wood = new THREE.MeshStandardMaterial({ map: T.gunWood.map, normalMap: T.gunWood.normalMap, roughnessMap: T.gunWood.roughnessMap, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 1, metalness: 0, envMapIntensity: 0.3 });
   const mats = {
-    wood, metal: new THREE.MeshStandardMaterial({ map: T.metalGrey.map, normalMap: T.metalGrey.normalMap, normalScale: new THREE.Vector2(0.4, 0.4), color: 0x74777c, roughness: 0.4, metalness: 0.88 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x26282c, roughness: 0.32, metalness: 0.9 }),
+    // acero fosfatado (gris mate, se ve su forma con cualquier luz) y pavonado (más oscuro y con algo de brillo)
+    wood, metal: new THREE.MeshStandardMaterial({ map: T.metalGrey.map, normalMap: T.metalGrey.normalMap, normalScale: new THREE.Vector2(0.4, 0.4), color: 0x70747a, roughness: 0.55, metalness: 0.45 }),
+    dark: new THREE.MeshStandardMaterial({ map: T.metalGrey.map, color: 0x3c3f45, roughness: 0.45, metalness: 0.55 }),
     brass: new THREE.MeshStandardMaterial({ color: 0xc8a050, roughness: 0.3, metalness: 1 }),
     cloth: new THREE.MeshStandardMaterial({ map: T.sack.map, color: 0x7d7a58, roughness: 0.95 }),
     skin: new THREE.MeshStandardMaterial({ color: 0xa87a62, roughness: 0.7 })
@@ -87,7 +88,17 @@ export function buildViewmodels(T) {
     B('brass', 0.022, 0.006, 0.05, 0, 0.036, -0.06); // peine
     B('metal', 0.01, 0.01, 0.06, 0.02, 0.03, -0.03); // palanca de cerrojo
     B('dark', 0.006, 0.01, 0.5, -0.026, -0.03, -0.2); // correa
-    C('metal', 0.012, 0.012, 0.012, 0, -0.035, -0.02, 8, 0); // guardamonte
+    // guardamonte y gatillo
+    { const g = new THREE.TorusGeometry(0.022, 0.0035, 6, 16, Math.PI); g.rotateY(Math.PI / 2); g.rotateX(Math.PI); g.translate(0, -0.03, 0.0); L.metal.push(g); }
+    B('dark', 0.006, 0.02, 0.006, 0, -0.035, 0.0, -0.3);
+    // guardamanos superior trasero, abrazaderas, varilla de gases (operating rod) y tetón de bayoneta
+    B('wood', 0.032, 0.022, 0.15, 0, 0.026, -0.245);
+    B('metal', 0.044, 0.052, 0.014, 0, 0.004, -0.33); B('metal', 0.04, 0.046, 0.014, 0, 0.008, -0.605);
+    B('metal', 0.009, 0.011, 0.38, 0.021, 0.012, -0.3); B('metal', 0.012, 0.014, 0.05, 0.021, 0.02, -0.11);
+    B('dark', 0.012, 0.022, 0.03, 0, -0.012, -0.64);
+    // receptor redondeado por arriba, con las orejas que protegen el alza; cantonera metálica
+    C('metal', 0.016, 0.016, 0.15, 0, 0.022, -0.085, 16); B('metal', 0.006, 0.02, 0.03, -0.017, 0.05, 0.022); B('metal', 0.006, 0.02, 0.03, 0.017, 0.05, 0.022);
+    B('metal', 0.048, 0.15, 0.012, 0, -0.04, 0.343, 0.08);
     arms(P, [0, -0.05, -0.33], [0.005, -0.06, 0.035]);
     out.garand = { model: finish(L, mats), hip: new THREE.Vector3(0.13, -0.15, -0.34), ads: new THREE.Vector3(0, -0.064, -0.33), muzzle: new THREE.Vector3(0, 0.028, -0.78) };
   }

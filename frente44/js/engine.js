@@ -15,7 +15,7 @@ import { SunLightShadow } from 'three/addons/lights/SunLightShadow.js';
 export const QUALITY = {
   baja: { name: 'Baja', shadowEvery: 3, pr: 1, outPr: 1.5, tex: 1024, cascades: [18, 80], minScale: 0.6, shadow: 1024, shadowSoft: false, msaa: 0, ao: false, bloom: false, smaa: true, grass: 0, trees: 0.5, particles: 0.5, aniso: 4 },
   media: { name: 'Media', rays: 0.8, dust: 0.6, shadowEvery: 2, pr: 1.5, outPr: 2, tex: 1024, cascades: [22, 100], minScale: 0.6, shadow: 1536, shadowSoft: true, msaa: 4, ao: false, bloom: false, smaa: false, grass: 9000, trees: 0.8, particles: 0.8, aniso: 16 },
-  alta: { name: 'Alta', rays: 1, dust: 1, shadowEvery: 2, pr: 1.5, outPr: 2, tex: 1024, cascades: [24, 120], minScale: 0.7, shadow: 2048, shadowSoft: true, msaa: 4, ao: true, bloom: true, smaa: false, grass: 22000, trees: 1, particles: 1, aniso: 16 },
+  alta: { name: 'Alta', rays: 1, dust: 1, shadowEvery: 2, pr: 1.75, outPr: 2, tex: 1024, cascades: [24, 120], minScale: 0.7, shadow: 2048, shadowSoft: true, msaa: 4, ao: true, bloom: true, smaa: false, grass: 22000, trees: 1, particles: 1, aniso: 16 },
   ultra: { name: 'Ultra', rays: 1, dust: 1, shadowEvery: 1, aoFull: true, pr: 2, outPr: 2, tex: 2048, cascades: [26, 150], minScale: 0.75, shadow: 3072, shadowSoft: true, msaa: 4, ao: true, bloom: true, smaa: false, grass: 42000, trees: 1, particles: 1, aniso: 16 }
 };
 
@@ -221,7 +221,7 @@ export class Engine {
     for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) sky2.material.uniforms[k].value = u[k].value;
     envScene.add(sky2);
     // suelo oscuro en el entorno para que los reflejos de abajo no sean cielo
-    const gr = new THREE.Mesh(new THREE.CircleGeometry(900, 16), new THREE.MeshBasicMaterial({ color: 0x3a3428 })); gr.rotation.x = -Math.PI / 2; gr.position.y = -5; envScene.add(gr);
+    const gr = new THREE.Mesh(new THREE.CircleGeometry(900, 16), new THREE.MeshBasicMaterial({ color: 0x75664c })); gr.rotation.x = -Math.PI / 2; gr.position.y = -5; envScene.add(gr);
     this.envRT = pm.fromScene(envScene, 0.02);
     s.environment = this.envRT.texture; s.environmentIntensity = 0.4;
     pm.dispose();
@@ -231,7 +231,7 @@ export class Engine {
     sun.castShadow = true; sun.shadow.bias = -0.00012; sun.shadow.normalBias = 0.03;
     sun.position.copy(this.sunDir).multiplyScalar(100);
     s.add(sun);
-    this.hemi = new THREE.HemisphereLight(0xa9b8cc, 0x3e3426, 0.38); s.add(this.hemi);
+    this.hemi = new THREE.HemisphereLight(0xa9b8cc, 0x5c4c36, 0.4); // suelo soleado: rebote cálido hacia techos, aleros y bajos de las copas s.add(this.hemi);
     s.fog = new THREE.FogExp2(0xa8aca2, 0.0038);
     // motas de polvo en el aire alrededor de la cámara: brillan al mirar hacia el sol
     {
