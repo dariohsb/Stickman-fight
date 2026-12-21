@@ -2,6 +2,9 @@
 import * as THREE from 'three';
 import { WEAPONS } from './weapons.js';
 const $ = (s) => document.querySelector(s);
+// escribe en el DOM solo si el valor cambia (cada escritura invalida estilo/maquetación del navegador)
+const T = (el, v) => { if (el._t !== v) { el._t = v; el.textContent = v; } };
+const S = (el, k, v) => { const c = el._s || (el._s = {}); if (c[k] !== v) { c[k] = v; if (k[0] === '-') el.style.setProperty(k, v); else el.style[k] = v; } };
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export class HUD {
@@ -27,23 +30,23 @@ export class HUD {
   hit(head, killed) { this.vibe(killed ? 25 : 8); this.hitT = 0.22; this.hitm.className = killed ? 'kill' : head ? 'head' : ''; }
   kill() { }
   prompt(p) {
-    if (!p) { this.prm.hidden = true; if (!this.useBtn.hidden) this.useBtn.hidden = true; return; }
-    if (this.useBtn.hidden) this.useBtn.hidden = false; if (this.useT.textContent !== p.label) this.useT.textContent = p.label; this.useB.style.width = Math.round(Math.min(1, p.k) * 100) + '%';
-    this.prm.hidden = false; this.prmT.textContent = p.label; this.prmB.style.width = Math.round(Math.min(1, p.k) * 100) + '%';
+    if (!p) { if (!this.prm.hidden) this.prm.hidden = true; if (!this.useBtn.hidden) this.useBtn.hidden = true; return; }
+    if (this.useBtn.hidden) this.useBtn.hidden = false; if (this.useT.textContent !== p.label) this.useT.textContent = p.label; S(this.useB, 'width', Math.round(Math.min(1, p.k) * 100) + '%');
+    if (this.prm.hidden) this.prm.hidden = false; T(this.prmT, p.label); S(this.prmB, 'width', Math.round(Math.min(1, p.k) * 100) + '%');
   }
   damageDir(from) { this.vibe(40); this.dirs.push({ x: from.x, z: from.z, t: 1.4 }); }
   update(g, dt) {
     const p = g.p, cam = g.engine.camera;
     // munición
     const w = p.weapon, d = WEAPONS[w.key];
-    this.wName.textContent = d.short; this.ammo.textContent = p.reloadT > 0 ? '—' : w.ammo; this.res.textContent = w.reserve; this.gren.textContent = p.grenades; if (this.tGren.textContent != p.grenades) this.tGren.textContent = p.grenades; this.bCrouch.classList.toggle('act', p.crouch);
+    T(this.wName, d.short); T(this.ammo, p.reloadT > 0 ? '—' : String(w.ammo)); T(this.res, String(w.reserve)); T(this.gren, String(p.grenades)); if (this.tGren.textContent != p.grenades) this.tGren.textContent = p.grenades; this.bCrouch.classList.toggle('act', p.crouch);
     this.ammo.classList.toggle('low', w.ammo <= Math.ceil(d.mag * 0.25));
-    this.hpBar.style.width = p.hp + '%'; this.hpBar.parentElement.classList.toggle('low', p.hp < 35);
+    S(this.hpBar, 'width', Math.ceil(p.hp) + '%'); this.hpBar.parentElement.classList.toggle('low', p.hp < 35);
     // mira: separación según la dispersión
     const sp = p.spread(), px = sp / (cam.fov * Math.PI / 180) * innerHeight;
-    this.cross.style.setProperty('--gap', Math.max(4, px) + 'px');
-    this.cross.style.opacity = p.ads || p.sprint || p.reloadT > 0 ? 0 : 0.9;
-    this.hitT -= dt; this.hitm.style.opacity = Math.max(0, this.hitT / 0.22);
+    S(this.cross, '--gap', Math.max(4, px).toFixed(1) + 'px');
+    S(this.cross, 'opacity', p.ads || p.sprint || p.reloadT > 0 ? '0' : '0.9');
+    this.hitT -= dt; S(this.hitm, 'opacity', Math.max(0, this.hitT / 0.22).toFixed(2));
     // brújula
     this.compass(g);
     // marcador del objetivo
@@ -53,10 +56,10 @@ export class HUD {
       const behind = v.z > 1; let sx = (v.x * 0.5 + 0.5) * innerWidth, sy = (-v.y * 0.5 + 0.5) * innerHeight;
       if (behind) { sx = innerWidth - sx; sy = innerHeight - 40; }
       sx = Math.max(30, Math.min(innerWidth - 30, sx)); sy = Math.max(60, Math.min(innerHeight - 90, sy));
-      this.mark.style.transform = `translate(${sx}px,${sy}px)`; this.mark.hidden = false;
-      this.markD.textContent = Math.round(Math.hypot(o.x - p.pos.x, o.z - p.pos.z)) + ' m';
-      this.mark.style.opacity = p.ads ? 0.25 : 1;
-    } else this.mark.hidden = true;
+      S(this.mark, 'transform', `translate(${sx | 0}px,${sy | 0}px)`); if (this.mark.hidden) this.mark.hidden = false;
+      T(this.markD, Math.round(Math.hypot(o.x - p.pos.x, o.z - p.pos.z)) + ' m');
+      S(this.mark, 'opacity', p.ads ? '0.25' : '1');
+    } else if (!this.mark.hidden) this.mark.hidden = true;
     // indicadores de daño (arcos hacia la fuente)
     let html = '';
     this.dirs = this.dirs.filter(d => (d.t -= dt) > 0);
@@ -71,6 +74,9 @@ export class HUD {
   }
   compass(g) {
     const c = this.cx, W = this.cmp.width, H = this.cmp.height, yaw = g.p.yaw, fov = 1.9;
+    // solo se redibuja si cambia la orientación, la posición (marca del objetivo) o el objetivo
+    const ob = g.objective && g.objective.target, key = (yaw * 600 | 0) + ',' + (ob ? (Math.atan2(ob.z - g.p.pos.z, ob.x - g.p.pos.x) * 600 | 0) : 'x');
+    if (key === this._ck) return; this._ck = key;
     c.clearRect(0, 0, W, H);
     const pts = [['E', 0], ['SE', Math.PI / 4], ['S', Math.PI / 2], ['SO', Math.PI * 0.75], ['O', Math.PI], ['NO', -Math.PI * 0.75], ['N', -Math.PI / 2], ['NE', -Math.PI / 4]];
     c.textAlign = 'center'; c.font = '600 13px Oswald, sans-serif';

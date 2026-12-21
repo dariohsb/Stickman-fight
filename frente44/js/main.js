@@ -76,6 +76,7 @@ function startMission() {
   app.fx.reset();
   const lo = app.settings.loadout === 'asalto' ? ['thompson', 'colt'] : ['garand', 'colt'];
   app.game = new Game(app, { diff: app.settings.diff, loadout: lo });
+  app.game.warmShaders();
   $('#menu').hidden = true; $('#pause').hidden = true; $('#end').hidden = true; app.hud.show(true);
   app.state = 'playing'; document.body.classList.add('playing'); Input.resetTouch();
   if (isTouch) { $('#touch').hidden = false; try { const fs = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (fs && fs.then) fs.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch (e) { } }

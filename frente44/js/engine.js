@@ -25,20 +25,22 @@ export const QUALITY = {
 // para que las sombras no tiemblen al moverse.
 const _lom = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _v = new THREE.Vector3(), _ld = new THREE.Vector3(), _c = new THREE.Vector3();
 class FitSunShadow extends SunLightShadow {
-  constructor() { super(); this.ranges = [24, 140]; this.tops = [14, 30]; this.focus = new THREE.Vector3(); this.fwd = new THREE.Vector3(1, 0, 0); this.nearOnly = false; this._skipFar = false; }
-  // la cascada lejana (casi estática) se redibuja la mitad de veces: en esas pasadas solo se borra y dibuja
-  // la mitad del atlas que ocupa la cercana
+  constructor() { super(); this.ranges = [24, 140]; this.tops = [14, 30]; this.focus = new THREE.Vector3(); this.fwd = new THREE.Vector3(1, 0, 0); this.nearOnly = false; this.farOnly = false; this._skipFar = false; this._skipNear = false; }
+  // cada cascada puede redibujarse sola (y en fotogramas distintos): solo se borra y dibuja su mitad del atlas
   getViewportCount() { return this._skipFar ? 1 : 2; }
+  // con la cercana saltada, su frustum vacío descarta todo antes de procesar vértices
+  getFrustum(i = 0) { return i === 0 && this._skipNear ? _noFrustum : this._frustums[i]; }
   updateMatrices(light) {
-    this._skipFar = false;
-    const near = this.nearOnly; this.nearOnly = false;
-    if (this.map) { this.map.scissorTest = near; this.map.scissor.set(0, 0, this.mapSize.x, this.mapSize.y); }
+    this._skipFar = false; this._skipNear = false;
+    const near = this.nearOnly, farO = this.farOnly && !near && !!this.map; this.nearOnly = this.farOnly = false;
+    if (this.map) { this.map.scissorTest = near || farO; this.map.scissor.set(farO ? this.mapSize.x : 0, 0, this.mapSize.x, this.mapSize.y); }
     const inset = Math.min(0.25, (Math.ceil(this.radius) + 1) / this.mapSize.x);
     for (let i = 0; i < 2; i++) this._viewports[i].set(i + inset, inset, 1 - 2 * inset, 1 - 2 * inset);
     const res = this.mapSize.x * (1 - 2 * inset);
     _ld.setFromMatrixPosition(light.matrixWorld).negate().normalize();
     _lom.lookAt(_c.set(0, 0, 0), _ld, _v.set(0, 1, 0)); _inv.copy(_lom).transpose();
-    for (let i = 0; i < (near ? 1 : 2); i++) {
+    this._skipNear = farO;
+    for (let i = farO ? 1 : 0; i < (near ? 1 : 2); i++) {
       const R = this.ranges[i], top = this.tops[i];
       // el centro se adelanta un poco hacia donde se mira: más sombra útil delante que detrás
       const cx = this.focus.x + this.fwd.x * R * 0.35, cz = this.focus.z + this.fwd.z * R * 0.35, cy = this.focus.y;
@@ -352,11 +354,16 @@ export class Engine {
     // la sombra del sol se redibuja cada N fotogramas y una sola vez por fotograma (el pase de oclusión no la repite)
     if (this.sun) {
       const sh = this.sun.shadow; sh.autoUpdate = false;
-      if (this.frame % ((this.q.shadowEvery || 1) + (this.detailCut || 0)) === 0) {
-        sh.needsUpdate = true; this.shadowN = (this.shadowN || 0) + 1;
-        // la lejana se redibuja una de cada dos veces (y siempre si el foco ha saltado lejos)
-        const far = this.shadowN % 2 === 0 || !sh.map || sh.focus.distanceToSquared(sh._farAt || _farAt0) > 100;
-        sh.nearOnly = sh._skipFar = !far; if (far) (sh._farAt = sh._farAt || new THREE.Vector3()).copy(sh.focus);
+      // la cercana cada N fotogramas; la lejana cada 2N, pero en un fotograma distinto de la cercana (si N > 1):
+      // así ningún fotograma carga con las dos y el ritmo es regular (sin tirones alternos)
+      const per = (this.q.shadowEvery || 1) + (this.detailCut || 0), f = this.frame;
+      const jump = !sh.map || sh.focus.distanceToSquared(sh._farAt || _farAt0) > 100;
+      let near = f % per === 0, far = per > 1 ? f % (2 * per) === 1 : f % 2 === 0;
+      if (jump) near = far = true;
+      if (near || far) {
+        sh.needsUpdate = true;
+        sh.nearOnly = sh._skipFar = near && !far; sh.farOnly = far && !near;
+        if (far) (sh._farAt = sh._farAt || new THREE.Vector3()).copy(sh.focus);
       }
     }
     const g = this.grade;
@@ -379,3 +386,4 @@ export class Engine {
   }
 }
 const _sp = new THREE.Vector3(), _farAt0 = new THREE.Vector3(1e9, 0, 0);
+const _noFrustum = new THREE.Frustum(); for (const pl of _noFrustum.planes) pl.set(new THREE.Vector3(0, 0, 1), -1e9); // nada lo cruza

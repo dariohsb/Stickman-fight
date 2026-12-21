@@ -40,14 +40,22 @@ function build(N, f, opts = {}) {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const l = hgt[y * N + ((x - 1 + N) % N)], r = hgt[y * N + ((x + 1) % N)], u = hgt[((y - 1 + N) % N) * N + x], d = hgt[((y + 1) % N) * N + x];
     let nx = (l - r) * st, ny = (u - d) * st, nz = 1; const k = 1 / Math.hypot(nx, ny, nz);
-    const o = (y * N + x) * 4; nrm[o] = (nx * k * 0.5 + 0.5) * 255; nrm[o + 1] = (ny * k * 0.5 + 0.5) * 255; nrm[o + 2] = (nz * k * 0.5 + 0.5) * 255; nrm[o + 3] = 255;
+    const o = (y * N + x) * 4; nrm[o] = (nx * k * 0.5 + 0.5) * 255; nrm[o + 1] = (ny * k * 0.5 + 0.5) * 255; nrm[o + 2] = (nz * k * 0.5 + 0.5) * 255; nrm[o + 3] = rough[o + 1]; // rugosidad en el alfa del mapa de normales: una lectura de textura menos por píxel
   }
   const mk = (arr, srgb) => {
     const t = new THREE.DataTexture(arr, N, N, THREE.RGBAFormat);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
     t.generateMipmaps = true; t.anisotropy = ANISO; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.needsUpdate = true; return t;
   };
-  return { map: mk(col, true), normalMap: mk(nrm), roughnessMap: mk(rough), metalnessMap: opts.metal ? null : null };
+  // color medio en lineal (lo que daría el último nivel de mipmap): evita leerlo en el sombreador por píxel
+  const avg = new THREE.Vector3(), lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const LUT = new Float32Array(256); for (let i = 0; i < 256; i++) LUT[i] = lin(i);
+  for (let o = 0; o < col.length; o += 4) { avg.x += LUT[col[o]]; avg.y += LUT[col[o + 1]]; avg.z += LUT[col[o + 2]]; }
+  avg.multiplyScalar(4 / col.length);
+  const map = mk(col, true); map.userData.avgL = Math.max(avg.x * 0.3 + avg.y * 0.55 + avg.z * 0.15, 0.02);
+  const res = { map, normalMap: mk(nrm), roughnessMap: mk(rough), metalnessMap: null };
+  Object.defineProperty(res, 'avg', { value: avg, enumerable: false }); // no se copia al hacer {...T.x} en los materiales
+  return res;
 }
 
 // ---------- patrones ----------

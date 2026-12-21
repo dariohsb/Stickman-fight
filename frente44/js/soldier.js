@@ -404,7 +404,7 @@ const _z = new THREE.Vector3(0, 0, 1);
 const _pR = new THREE.Vector3(0, -0.6, 1), _pL = new THREE.Vector3(0, -1, -0.7);
 const _lowP = new THREE.Vector3(6, 6, 3), _aimP = new THREE.Vector3(4, 15.5, 7.5);
 let _fm = null;
-function _flashMat() {
+export function _flashMat() {
   if (_fm) return _fm;
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,240,200,1)'); g.addColorStop(0.3, 'rgba(255,180,80,0.7)'); g.addColorStop(1, 'rgba(255,120,30,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(c);

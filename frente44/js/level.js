@@ -32,14 +32,21 @@ export function heightAt(x, z) {
 // alfa recortado que no desaparece a lo lejos: compensa la pérdida de cobertura de los mipmaps
 // detalle de cerca: la propia textura repetida a escala fina modula el color (normalizada por su media,
 // que da el último nivel de mipmap), y se desvanece con la distancia; da definición sin más memoria
-function detailMap(sh, k = 4.7, amt = 0.4) {
-  sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+function detailMap(sh, k = 4.7, amt = 0.4, tex = null) {
+  // la media de la textura viene precalculada (uniforme por material); si no la hay, se lee del último mipmap
+  const t = tex; sh.uniforms.dAvgInv = { value: t && t.userData.avgL ? 1 / t.userData.avgL : 0 };
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float dAvgInv;').replace('#include <map_fragment>', `#include <map_fragment>
     #ifdef USE_MAP
     { float dz = length(vViewPosition); float df = (1.0 - smoothstep(3.0, 16.0, dz)) * ${amt.toFixed(2)};
       if (df > 0.003) { vec2 du = vMapUv * ${k.toFixed(2)} + vec2(0.37, 0.61);
-        float dl = dot(texture2D(map, du).rgb, vec3(0.3, 0.55, 0.15)), da = dot(textureLod(map, du, 12.0).rgb, vec3(0.3, 0.55, 0.15));
-        diffuseColor.rgb *= mix(1.0, clamp(dl / max(da, 0.02), 0.55, 1.5), df); } }
+        float dl = dot(texture2D(map, du).rgb, vec3(0.3, 0.55, 0.15));
+        float ia = dAvgInv > 0.0 ? dAvgInv : 1.0 / max(dot(textureLod(map, du, 12.0).rgb, vec3(0.3, 0.55, 0.15)), 0.02);
+        diffuseColor.rgb *= mix(1.0, clamp(dl * ia, 0.55, 1.5), df); } }
     #endif`);
+}
+function packRough(sh) {
+  sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness; vec4 nrmS = texture2D( normalMap, vNormalMapUv ); roughnessFactor *= nrmS.a;')
+    .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN = nrmS.xyz * 2.0 - 1.0;'));
 }
 function mipAlpha(sh, size = 512, k = 0.3) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
@@ -127,15 +134,17 @@ export function buildLevel(engine, T, q) {
   tg.setAttribute('fld', new THREE.BufferAttribute(fld, 3));
   const tAO = new Float32Array(tp.count).fill(1); tg.setAttribute('tAO', new THREE.BufferAttribute(tAO, 1));
   // el suelo se ve en ángulo muy rasante: filtrado anisótropo al máximo para que no se emborrone ni parpadee a lo lejos
-  { const mx = Math.min(16, engine.renderer.capabilities.getMaxAnisotropy()); for (const k of ['grass', 'dirt', 'cobble']) for (const t of [T[k].map, T[k].normalMap, T[k].roughnessMap]) if (t) { t.anisotropy = mx; t.needsUpdate = true; } }
-  const tm = new THREE.MeshStandardMaterial({ map: T.grass.map, normalMap: T.grass.normalMap, roughnessMap: T.grass.roughnessMap, roughness: 1, metalness: 0 });
+  { const mx = Math.min(16, engine.renderer.capabilities.getMaxAnisotropy()); for (const k of ['grass', 'dirt', 'cobble']) for (const t of [T[k].map, T[k].normalMap]) if (t) { t.anisotropy = mx; t.needsUpdate = true; } }
+  const tm = new THREE.MeshStandardMaterial({ map: T.grass.map, normalMap: T.grass.normalMap, roughness: 1, metalness: 0 });
   tm.onBeforeCompile = (sh) => {
     sh.uniforms.mapB = { value: T.dirt.map }; sh.uniforms.mapC = { value: T.cobble.map };
     sh.uniforms.nB = { value: T.dirt.normalMap }; sh.uniforms.nC = { value: T.cobble.normalMap };
-    sh.uniforms.rB = { value: T.dirt.roughnessMap }; sh.uniforms.rC = { value: T.cobble.roughnessMap };
+    // luminancia media de cada textura (antes un textureLod al último mipmap por píxel y material)
+    const Lw = new THREE.Vector3(0.3, 0.55, 0.15), lum = (t) => Math.max(t.avg ? t.avg.dot(Lw) : 0.3, 0.02);
+    sh.uniforms.avgL = { value: new THREE.Vector3(1 / lum(T.grass), 1 / lum(T.dirt), 1 / lum(T.cobble)) };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 splat, mac, fld; attribute float tAO; varying vec3 vSplat, vMac, vFld; varying vec2 vW; varying float vAO;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSplat = splat; vMac = mac; vFld = fld; vAO = tAO; vW = (modelMatrix * vec4(position,1.0)).xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mapB, mapC, nB, nC, rB, rC; varying vec3 vSplat, vMac, vFld; varying vec2 vW; varying float vAO;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mapB, mapC, nB, nC; uniform vec3 avgL; varying vec3 vSplat, vMac, vFld; varying vec2 vW; varying float vAO;')
       .replace('#include <map_fragment>', `
         // cada fragmento solo lee las texturas de los materiales que realmente pesan en él (casi siempre uno):
         // los gradientes se calculan fuera de las ramas para que el filtrado y los mipmaps sigan siendo correctos
@@ -167,21 +176,18 @@ export function buildLevel(engine, T, q) {
         { float dz = length(vViewPosition); float df = (1.0 - smoothstep(2.5, 14.0, dz)) * 0.45 * (1.0 - pud);
           if (df > 0.003) { vec2 dA = vW * 1.37 + 0.31, dC = vW * 1.13 + 0.77, gxD = gx * 1.37, gyD = gy * 1.37;
             vec3 L = vec3(0.3, 0.55, 0.15); float dl = 0.0;
-            if (hA) dl += dot(texture2D(map, dA).rgb, L) / max(dot(textureLod(map, vec2(0.5), 12.0).rgb, L), 0.02) * w.x;
-            if (hB) dl += dot(texture2D(mapB, dA).rgb, L) / max(dot(textureLod(mapB, vec2(0.5), 12.0).rgb, L), 0.02) * w.y;
-            if (hC) dl += dot(texture2D(mapC, dC).rgb, L) / max(dot(textureLod(mapC, vec2(0.5), 12.0).rgb, L), 0.02) * w.z;
+            if (hA) dl += dot(texture2D(map, dA).rgb, L) * avgL.x * w.x;
+            if (hB) dl += dot(texture2D(mapB, dA).rgb, L) * avgL.y * w.y;
+            if (hC) dl += dot(texture2D(mapC, dC).rgb, L) * avgL.z * w.z;
             diffuseColor.rgb *= mix(1.0, clamp(dl, 0.55, 1.5), df); } }`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = 0.0;
-        if (hA) roughnessFactor += texture2D(roughnessMap, uA).g * w.x;
-        if (hB) roughnessFactor += texture2D(rB, uA).g * w.y;
-        if (hC) roughnessFactor += texture2D(rC, uC).g * w.z;
-        roughnessFactor = mix(mix(roughness * roughnessFactor, 0.45, wet), 0.06, pud);`)
+      // normal y rugosidad salen de la misma lectura (la rugosidad va en el alfa del mapa de normales)
+      .replace('#include <roughnessmap_fragment>', `vec4 nT = vec4(0.0);
+        if (hA) nT += texture2D(normalMap, uA) * w.x;
+        if (hB) nT += texture2D(nB, uA) * w.y;
+        if (hC) nT += texture2D(nC, uC) * w.z;
+        float roughnessFactor = mix(mix(roughness * nT.a, 0.45, wet), 0.06, pud);`)
       .replace('#include <normal_fragment_maps>', `
-        vec3 mapN = vec3(0.0);
-        if (hA) mapN += texture2D(normalMap, uA).xyz * w.x;
-        if (hB) mapN += texture2D(nB, uA).xyz * w.y;
-        if (hC) mapN += texture2D(nC, uC).xyz * w.z;
-        mapN = mapN * 2.0 - 1.0;
+        vec3 mapN = nT.xyz * 2.0 - 1.0;
         mapN.xy *= normalScale * (1.0 - pud * 0.92);
         normal = normalize( tbn * mapN );`);
   };
@@ -711,14 +717,14 @@ export function buildLevel(engine, T, q) {
     metalBurnt: new THREE.MeshStandardMaterial({ ...T.metalBurnt, roughness: 1, metalness: 0.4 }),
     cobble: new THREE.MeshStandardMaterial({ ...T.cobble, roughness: 1, metalness: 0 })
   };
-  for (const m of Object.values(MATS)) { delete m.metalnessMap; m.normalScale = new THREE.Vector2(1, 1); }
+  for (const m of Object.values(MATS)) { delete m.metalnessMap; m.normalScale = new THREE.Vector2(1, 1); if (m.normalMap && m.roughnessMap) { m.roughnessMap = null; m.userData.packedRough = true; } }
   // suciedad y humedad que suben desde el suelo por la base de los muros
   for (const k of ['plaster', 'stone']) {
     MATS[k].customProgramCacheKey = () => 'wallbase';
     MATS[k].onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWY = (modelMatrix * vec4(position, 1.0)).y;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(0.58, 0.55, 0.5), vec3(1.0), smoothstep(-0.1, 1.1, vWY));');
-      detailMap(sh, 3.9, 0.45);
+      detailMap(sh, 3.9, 0.45, MATS[k].map);
     };
   }
   // fachadas: el tono de la cal cambia poco a poco por el pueblo (crema, ocre, gris); contraventanas pintadas
@@ -737,7 +743,12 @@ export function buildLevel(engine, T, q) {
       { float wl = dot(diffuseColor.rgb, vec3(0.33)); float worn = smoothstep(0.6, 0.8, atmN(vWP3.xy * 4.0 + vWP3.z * 3.0) * 0.6 + atmN(vWP3.zy * 11.0) * 0.25 + wl * 1.2);
         diffuseColor.rgb = mix(vColor.rgb * (0.55 + wl * 3.0), diffuseColor.rgb * 0.75, worn * 0.7); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor *= 0.85;'); };
-  for (const [k, m] of Object.entries(MATS)) if (!m.onBeforeCompile.toString().includes('vWY') && !m.onBeforeCompile.toString().includes('vWP3') && m.map) { m.customProgramCacheKey = () => 'detail'; m.onBeforeCompile = (sh) => detailMap(sh); }
+  for (const [k, m] of Object.entries(MATS)) if (!m.onBeforeCompile.toString().includes('vWY') && !m.onBeforeCompile.toString().includes('vWP3') && m.map) { m.customProgramCacheKey = () => 'detail'; m.onBeforeCompile = (sh) => detailMap(sh, undefined, undefined, m.map); }
+  // rugosidad leída del alfa del mapa de normales (misma lectura que la normal): una textura filtrada menos por píxel
+  for (const m of Object.values(MATS)) if (m.userData.packedRough) {
+    const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
+    m.onBeforeCompile = (sh, r) => { prev(sh, r); packRough(sh); }; m.customProgramCacheKey = () => key + '+pr';
+  }
   const meshes = [];
   for (const [k, arr] of Object.entries(parts)) {
     const norm = arr.map(g => { let h = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(h.attributes)) if (!['position', 'normal', 'uv'].includes(a) && !(a === 'color' && MATS[k].vertexColors)) h.deleteAttribute(a); if (!h.attributes.uv) worldUV(h); return h; });

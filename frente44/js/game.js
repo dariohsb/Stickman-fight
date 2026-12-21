@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Player } from './player.js';
 import { Bot } from './ai.js';
 import { WEAPONS, ViewModel } from './weapons.js';
-import { gunModel, SOLDIER_SCALE } from './soldier.js';
+import { gunModel, SOLDIER_SCALE, _flashMat } from './soldier.js';
 import { Input } from './input.js';
 
 export const DIFFS = {
@@ -207,8 +207,20 @@ export class Game {
     if (key) this.dropWeapon(key, b.pos.x + Math.cos(b.yaw) * 0.6, b.pos.z + Math.sin(b.yaw) * 0.6, Math.floor(WEAPONS[key].mag * (1 + Math.random() * 1.5)));
     this.hud.kill(by.isPlayer, zone === 'head', b.team);
   }
+  dropMatGet() { return this.dropMat || (this.dropMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 })); }
+  // compila de antemano los sombreadores de lo que aparece a mitad de partida (fogonazos, trazadoras, granadas,
+  // armas caídas): sin esto, la primera vez que salen se compilan en ese fotograma y el juego da un tirón
+  warmShaders() {
+    const r = this.app.engine.renderer, cam = this.app.engine.camera, grp = new THREE.Group(), fx = this.app.fx, G = grenRes(), box = new THREE.BoxGeometry(0.01, 0.01, 0.01);
+    const geoC = new THREE.BufferGeometry().copy(box); geoC.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(box.attributes.position.count * 3).fill(1), 3));
+    grp.add(new THREE.Sprite(_flashMat()), new THREE.Mesh(fx.trGeo, fx.trMat), new THREE.Mesh(geoC, this.dropMatGet()));
+    for (const k of Object.keys(G)) if (G[k] && G[k].isMaterial) grp.add(new THREE.Mesh(box, G[k]));
+    grp.traverse(o => { o.frustumCulled = false; o.castShadow = o.isMesh; });
+    try { r.compile(grp, cam, this.scene); } catch (e) { }
+    box.dispose(); geoC.dispose();
+  }
   dropWeapon(key, x, z, ammo) {
-    const gm = gunModel(key); const m = new THREE.Mesh(gm.geo, this.dropMat || (this.dropMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 })));
+    const gm = gunModel(key); const m = new THREE.Mesh(gm.geo, this.dropMatGet());
     m.scale.setScalar(SOLDIER_SCALE); const y = this.world.groundAt(x, z, 50);
     m.position.set(x, y + 0.05, z); m.rotation.set(0, Math.random() * 6, 0); m.rotateX(Math.PI / 2); m.castShadow = true;
     this.scene.add(m); this.pickups.push({ key, x, z, y, ammo, m });
@@ -221,7 +233,7 @@ export class Game {
     else { o = who.eye(new THREE.Vector3()); const t = 1.1 + Math.random() * 0.4; const tx = target.x + (Math.random() - 0.5) * 3, tz = target.z + (Math.random() - 0.5) * 3, ty = this.world.heightAt(tx, tz); v = new THREE.Vector3((tx - o.x) / t, (ty - o.y + 0.5 * 14 * t * t) / t, (tz - o.z) / t); }
     let m;
     // geometrías y materiales compartidos (antes se creaban en cada lanzamiento y nunca se liberaban)
-    const GR = _gren || (_gren = { hg: new THREE.CylinderGeometry(0.03, 0.03, 0.28, 8).translate(0, -0.1, 0), hm: new THREE.MeshStandardMaterial({ color: 0x6a4a2a, roughness: 0.8 }), dg: new THREE.CylinderGeometry(0.035, 0.035, 0.1, 10).translate(0, 0.08, 0), dm: new THREE.MeshStandardMaterial({ color: 0x4a5040, roughness: 0.5, metalness: 0.5 }), sg: new THREE.SphereGeometry(0.04, 10, 8).scale(1, 1.3, 1), sm: new THREE.MeshStandardMaterial({ color: 0x3a4030, roughness: 0.6, metalness: 0.3 }) });
+    const GR = grenRes();
     if (kind === 'stick') { m = new THREE.Group(); const h = new THREE.Mesh(GR.hg, GR.hm), hd = new THREE.Mesh(GR.dg, GR.dm); h.castShadow = hd.castShadow = true; m.add(h, hd); }
     else m = new THREE.Mesh(GR.sg, GR.sm);
     m.castShadow = true; m.position.copy(o); this.scene.add(m);
@@ -347,3 +359,4 @@ export class Game {
   }
 }
 let _gren = null;
+const grenRes = () => _gren || (_gren = { hg: new THREE.CylinderGeometry(0.03, 0.03, 0.28, 8).translate(0, -0.1, 0), hm: new THREE.MeshStandardMaterial({ color: 0x6a4a2a, roughness: 0.8 }), dg: new THREE.CylinderGeometry(0.035, 0.035, 0.1, 10).translate(0, 0.08, 0), dm: new THREE.MeshStandardMaterial({ color: 0x4a5040, roughness: 0.5, metalness: 0.5 }), sg: new THREE.SphereGeometry(0.04, 10, 8).scale(1, 1.3, 1), sm: new THREE.MeshStandardMaterial({ color: 0x3a4030, roughness: 0.6, metalness: 0.3 }) });
