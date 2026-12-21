@@ -53,6 +53,23 @@ class Particles {
   }
 }
 
+// marcas en un búfer circular instanciado: una sola llamada de dibujo por tipo, haya las que haya
+const _o = new THREE.Object3D();
+class DecalPool {
+  constructor(scene, geo, mat, max) {
+    this.max = max; this.i = 0;
+    const m = this.mesh = new THREE.InstancedMesh(geo, mat, max); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 1;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m);
+  }
+  add(point, normal, size, spin = Math.random() * 6.28) {
+    _o.position.copy(point).addScaledVector(normal, 0.01); _o.scale.setScalar(size);
+    _o.lookAt(point.x + normal.x, point.y + normal.y, point.z + normal.z); _o.rotateZ(spin); _o.updateMatrix();
+    const m = this.mesh; m.setMatrixAt(this.i, _o.matrix);
+    m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(this.i * 16, 16); m.instanceMatrix.needsUpdate = true;
+    this.i = (this.i + 1) % this.max; m.count = Math.min(this.max, m.count + 1);
+  }
+}
+
 export class FX {
   constructor(engine, quality) {
     const s = this.scene = engine.scene; this.engine = engine; this.qp = quality.particles;
@@ -66,10 +83,12 @@ export class FX {
     const tm = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.6, 1.2), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
     this.trGeo = new THREE.CylinderGeometry(0.012, 0.012, 1, 4, 1, true); this.trGeo.rotateX(Math.PI / 2); this.trGeo.translate(0, 0, 0.5); this.trMat = tm;
     // marcas
-    this.decals = []; this.maxDecals = 140;
+    this.decals = {};
     const dm = (t, o = {}) => new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.9, ...o });
     this.holeMat = dm(holeTex()); this.scorchMat = dm(scorchTex()); this.bloodMat = dm(bloodTex(), { roughness: 0.4 });
     this.decalGeo = new THREE.PlaneGeometry(1, 1);
+    this.dirtMat = dm(scorchTex(), { color: 0x6a5a48, opacity: 0.85 });
+    for (const [k, m, n] of [['hole', this.holeMat, 160], ['scorch', this.scorchMat, 12], ['blood', this.bloodMat, 40], ['dirt', this.dirtMat, 60]]) this.decals[k] = new DecalPool(s, this.decalGeo, m, n);
     this.fires = []; this.smokers = [];
     // dos luces fijas que se asignan a los fuegos más cercanos (número de luces constante: sin recompilar)
     this.fireLights = [0, 1].map(() => { const l = new THREE.PointLight(0xff8a3a, 0, 12, 2); l.position.set(0, -500, 0); s.add(l); return l; });
@@ -80,12 +99,7 @@ export class FX {
     let best = this.lights[0]; for (const L of this.lights) if (L.t >= L.max) { best = L; break; } else if (L.max - L.t < best.max - best.t) best = L;
     best.l.position.set(x, y, z); best.l.color.set(color); best.l.distance = range; best.i0 = intensity; best.t = 0; best.max = dur; best.l.intensity = intensity;
   }
-  decal(point, normal, mat, size) {
-    const m = new THREE.Mesh(this.decalGeo, mat); m.position.copy(point).addScaledVector(normal, 0.01);
-    m.lookAt(point.x + normal.x, point.y + normal.y, point.z + normal.z); m.rotateZ(Math.random() * 6.28); m.scale.setScalar(size);
-    m.receiveShadow = true; this.scene.add(m); this.decals.push(m);
-    if (this.decals.length > this.maxDecals) { const o = this.decals.shift(); this.scene.remove(o); }
-  }
+  decal(point, normal, kind, size) { this.decals[kind].add(point, normal, size); }
   // impacto de bala según el material
   impact(p, n, mat) {
     const S = this.smoke, G = this.glow, r = Math.random;
@@ -100,7 +114,12 @@ export class FX {
     // esquirlas
     for (let k = 0; k < (dusty ? 5 : 2); k++) S.emit({ x: p.x, y: p.y, z: p.z, vx: n.x * 4 + (r() - 0.5) * 5, vy: n.y * 4 + r() * 4, vz: n.z * 4 + (r() - 0.5) * 5, life: 0, max: 0.6, s0: 0.03, s1: 0.03, rot: 0, r: col[0] * 0.6, g: col[1] * 0.6, b: col[2] * 0.6, a: 1, grav: 12, fade: 4, floor: p.y - 2 });
     if (mat === 'metal' || (mat === 'stone' && r() < 0.35)) for (let k = 0; k < 8; k++) G.emit({ x: p.x, y: p.y, z: p.z, vx: n.x * 5 + (r() - 0.5) * 7, vy: n.y * 5 + r() * 5, vz: n.z * 5 + (r() - 0.5) * 7, life: 0, max: 0.15 + r() * 0.25, s0: 0.05, s1: 0.02, rot: 0, r: 3, g: 1.8, b: 0.7, a: 1, grav: 9, fade: 2 });
-    if (mat !== 'foliage') this.decal(p, n, this.holeMat, 0.09 + r() * 0.05);
+    // detalles según el material: astillas de madera, polvo blanco del yeso, terrones de tierra
+    if (mat === 'wood') for (let k = 0; k < 6; k++) S.emit({ x: p.x, y: p.y, z: p.z, vx: n.x * 3 + (r() - 0.5) * 4, vy: n.y * 3 + r() * 3, vz: n.z * 3 + (r() - 0.5) * 4, life: 0, max: 0.9, s0: 0.05, s1: 0.04, rot: r() * 6, vr: (r() - 0.5) * 30, r: 0.62, g: 0.46, b: 0.28, a: 1, grav: 11, fade: 5, floor: p.y - 2 });
+    if (mat === 'stone' || mat === 'plaster') S.emit({ x: p.x + n.x * 0.1, y: p.y, z: p.z + n.z * 0.1, vx: n.x * 0.6, vy: 0.1, vz: n.z * 0.6, life: 0, max: 2.2 + r(), s0: 0.25, s1: 1.4, rot: r() * 6, vr: (r() - 0.5) * 0.4, r: 0.78, g: 0.75, b: 0.68, a: 0.35, drag: 1.5, grav: -0.05, fin: 0.05 });
+    if (mat === 'ground' || mat === 'dirt' || mat === 'sand') for (let k = 0; k < 5; k++) S.emit({ x: p.x, y: p.y + 0.05, z: p.z, vx: n.x * 1.5 + (r() - 0.5) * 2.5, vy: 3 + r() * 3.5, vz: n.z * 1.5 + (r() - 0.5) * 2.5, life: 0, max: 0.8, s0: 0.06, s1: 0.05, rot: 0, r: col[0] * 0.5, g: col[1] * 0.5, b: col[2] * 0.5, a: 1, grav: 12, fade: 5, floor: p.y });
+    if (mat === 'ground' || mat === 'dirt' || mat === 'sand') this.decal(p, n, 'dirt', 0.22 + r() * 0.12);
+    else if (mat !== 'foliage') this.decal(p, n, 'hole', 0.09 + r() * 0.05);
   }
   muzzle(p, dir, big) {
     const G = this.glow, S = this.smoke, r = Math.random;
@@ -119,9 +138,9 @@ export class FX {
     for (let k = 0; k < 30 * big; k++) S.emit({ x: p.x + (r() - 0.5), y: p.y + 0.4, z: p.z + (r() - 0.5), vx: (r() - 0.5) * 9 * big, vy: 2 + r() * 7 * big, vz: (r() - 0.5) * 9 * big, life: 0, max: 2.5 + r() * 3.5, s0: 0.8 * big, s1: 4.5 * big, rot: r() * 6, vr: (r() - 0.5) * 0.6, r: 0.2 + r() * 0.1, g: 0.18 + r() * 0.08, b: 0.15, a: 0.75, drag: 2.2, grav: -0.35 });
     for (let k = 0; k < 24 * big; k++) S.emit({ x: p.x, y: p.y + 0.3, z: p.z, vx: (r() - 0.5) * 16, vy: 4 + r() * 10, vz: (r() - 0.5) * 16, life: 0, max: 1.6, s0: 0.08, s1: 0.06, rot: r(), r: 0.2, g: 0.16, b: 0.12, a: 1, grav: 14, fade: 6, floor: p.y });
     this.light(p.x, p.y + 1.5, p.z, 0xff9a40, 260 * big, 0.35, 30);
-    this.decal(new THREE.Vector3(p.x, p.y + 0.02, p.z), new THREE.Vector3(0, 1, 0), this.scorchMat, 4.5 * big);
+    this.decal(_v.set(p.x, p.y + 0.02, p.z), _up, 'scorch', 4.5 * big);
   }
-  blood(p) { this.decal(p, new THREE.Vector3(0, 1, 0), this.bloodMat, 0.6 + Math.random() * 0.6); }
+  blood(p) { this.decal(p, _up, 'blood', 0.6 + Math.random() * 0.6); }
   // fuegos y columnas de humo permanentes del escenario
   addFire(x, y, z, s) { this.fires.push({ x, y, z, s, acc: 0 }); }
   addSmoke(x, y, z, s) { this.smokers.push({ x, y, z, s, acc: Math.random() }); }
@@ -151,4 +170,4 @@ export class FX {
   }
   syncFog(scene) { for (const P of [this.smoke]) { P.mat.uniforms.fogColor.value.copy(scene.fog.color); P.mat.uniforms.fogDensity.value = scene.fog.density; } }
 }
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);

@@ -25,14 +25,20 @@ export const QUALITY = {
 // para que las sombras no tiemblen al moverse.
 const _lom = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _v = new THREE.Vector3(), _ld = new THREE.Vector3(), _c = new THREE.Vector3();
 class FitSunShadow extends SunLightShadow {
-  constructor() { super(); this.ranges = [24, 140]; this.tops = [14, 30]; this.focus = new THREE.Vector3(); this.fwd = new THREE.Vector3(1, 0, 0); }
+  constructor() { super(); this.ranges = [24, 140]; this.tops = [14, 30]; this.focus = new THREE.Vector3(); this.fwd = new THREE.Vector3(1, 0, 0); this.nearOnly = false; this._skipFar = false; }
+  // la cascada lejana (casi estática) se redibuja la mitad de veces: en esas pasadas solo se borra y dibuja
+  // la mitad del atlas que ocupa la cercana
+  getViewportCount() { return this._skipFar ? 1 : 2; }
   updateMatrices(light) {
+    this._skipFar = false;
+    const near = this.nearOnly; this.nearOnly = false;
+    if (this.map) { this.map.scissorTest = near; this.map.scissor.set(0, 0, this.mapSize.x, this.mapSize.y); }
     const inset = Math.min(0.25, (Math.ceil(this.radius) + 1) / this.mapSize.x);
     for (let i = 0; i < 2; i++) this._viewports[i].set(i + inset, inset, 1 - 2 * inset, 1 - 2 * inset);
     const res = this.mapSize.x * (1 - 2 * inset);
     _ld.setFromMatrixPosition(light.matrixWorld).negate().normalize();
     _lom.lookAt(_c.set(0, 0, 0), _ld, _v.set(0, 1, 0)); _inv.copy(_lom).transpose();
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < (near ? 1 : 2); i++) {
       const R = this.ranges[i], top = this.tops[i];
       // el centro se adelanta un poco hacia donde se mira: más sombra útil delante que detrás
       const cx = this.focus.x + this.fwd.x * R * 0.35, cz = this.focus.z + this.fwd.z * R * 0.35, cy = this.focus.y;
@@ -72,7 +78,7 @@ function installAtmosphere(sunDir) {
     #else
       uniform float fogNear; uniform float fogFar;
     #endif
-    float atmH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float atmH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
     float atmN(vec2 p) { vec2 i = floor(p), q = fract(p); q = q * q * (3.0 - 2.0 * q);
       return mix(mix(atmH(i), atmH(i + vec2(1, 0)), q.x), mix(atmH(i + vec2(0, 1)), atmH(i + vec2(1, 1)), q.x), q.y); }
     float cloudShade(vec3 wp) { vec2 p = wp.xz * 0.011 + vec2(3.1, 7.7); float n = atmN(p) * 0.65 + atmN(p * 2.3) * 0.35; return mix(0.42, 1.0, smoothstep(0.38, 0.62, n)); }
@@ -340,7 +346,15 @@ export class Engine {
   render(dt, fx) {
     this.frame++;
     // la sombra del sol se redibuja cada N fotogramas y una sola vez por fotograma (el pase de oclusión no la repite)
-    if (this.sun) { this.sun.shadow.autoUpdate = false; if (this.frame % ((this.q.shadowEvery || 1) + (this.detailCut || 0)) === 0) this.sun.shadow.needsUpdate = true; }
+    if (this.sun) {
+      const sh = this.sun.shadow; sh.autoUpdate = false;
+      if (this.frame % ((this.q.shadowEvery || 1) + (this.detailCut || 0)) === 0) {
+        sh.needsUpdate = true; this.shadowN = (this.shadowN || 0) + 1;
+        // la lejana se redibuja una de cada dos veces (y siempre si el foco ha saltado lejos)
+        const far = this.shadowN % 2 === 0 || !sh.map || sh.focus.distanceToSquared(sh._farAt || _farAt0) > 100;
+        sh.nearOnly = sh._skipFar = !far; if (far) (sh._farAt = sh._farAt || new THREE.Vector3()).copy(sh.focus);
+      }
+    }
     const g = this.grade;
     if (g && this.sunDir) {
       // posición del sol en pantalla para el resplandor
@@ -360,4 +374,4 @@ export class Engine {
     }
   }
 }
-const _sp = new THREE.Vector3();
+const _sp = new THREE.Vector3(), _farAt0 = new THREE.Vector3(1e9, 0, 0);

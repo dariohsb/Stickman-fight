@@ -71,6 +71,7 @@ export function buildLevel(engine, T, q) {
     if (o.collide !== false) world.addBox({ x: x0, y: y0, z: z0 }, { x: x1, y: y1, z: z1 }, MATKIND[mat] || 'stone', o);
   };
   const deco = (mat, g) => add(mat, worldUV(g, UVS[mat] ?? 0.5));
+  const glassGeos = [];
   const info = { spawns: {}, fires: [], smokes: [], doors: [], items: [], zones: {}, mgNests: [], windows: [] };
 
   // ================= terreno =================
@@ -107,29 +108,51 @@ export function buildLevel(engine, T, q) {
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSplat = splat; vAO = tAO; vW = (modelMatrix * vec4(position,1.0)).xz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mapB, mapC, nB, nC, rB, rC; varying vec3 vSplat; varying vec2 vW; varying float vAO;')
       .replace('#include <map_fragment>', `
-        vec2 uA = vW / 4.0, uB = vW / 4.0, uC = vW / 3.0;
-        // variación a gran escala para que no se note la repetición
-        float big = texture2D(map, vW / 61.0).g;
-        vec3 w = vSplat; w = max(w + vec3(0.0, 0.0, 0.0), 0.0);
-        vec4 cA = texture2D(map, uA) * (0.82 + big * 0.4), cB = texture2D(mapB, uB), cC = texture2D(mapC, uC);
-        // variación de gran escala: claros de hierba seca y zonas húmedas más oscuras (se nota sobre todo de lejos)
-        float dry = smoothstep(0.5, 0.78, atmN(vW * 0.03 + 1.7) * 0.7 + atmN(vW * 0.11) * 0.3), damp = smoothstep(0.55, 0.8, atmN(vW * 0.07 + 9.1));
-        cA.rgb *= mix(vec3(1.0), vec3(1.28, 1.14, 0.72), dry * 0.75) * (1.0 - damp * 0.18);
-        cB.rgb *= 1.0 + (atmN(vW * 0.09 + 3.0) - 0.5) * 0.3;
-        diffuseColor *= cA * w.x + cB * w.y + cC * w.z;
-        // charcos en el barro: más oscuros, lisos y reflejan el cielo
-        float pn = atmN(vW * 0.21) * 0.65 + atmN(vW * 0.63 + 5.3) * 0.35, dW = smoothstep(0.55, 0.9, w.y);
-        float wet = smoothstep(0.5, 0.62, pn) * dW, pud = smoothstep(0.61, 0.69, pn) * dW;
+        // cada fragmento solo lee las texturas de los materiales que realmente pesan en él (casi siempre uno):
+        // los gradientes se calculan fuera de las ramas para que el filtrado y los mipmaps sigan siendo correctos
+        vec2 uA = vW / 4.0, uC = vW / 3.0;
+        vec2 gx = dFdx(vW), gy = dFdy(vW), gxA = gx / 4.0, gyA = gy / 4.0, gxC = gx / 3.0, gyC = gy / 3.0;
+        vec3 w = max(vSplat, 0.0); w /= max(w.x + w.y + w.z, 1e-3);
+        bool hA = w.x > 0.01, hB = w.y > 0.01, hC = w.z > 0.01;
+        vec4 cT = vec4(0.0);
+        if (hA) {
+          vec4 cA = texture2D(map, uA);
+          // variación de gran escala: claros de hierba seca y zonas húmedas más oscuras (se nota sobre todo de lejos)
+          float big = texture2D(map, vW / 61.0).g;
+          float dry = smoothstep(0.5, 0.78, atmN(vW * 0.03 + 1.7) * 0.7 + atmN(vW * 0.11) * 0.3), damp = smoothstep(0.55, 0.8, atmN(vW * 0.07 + 9.1));
+          cA.rgb *= (0.82 + big * 0.4) * mix(vec3(1.0), vec3(1.28, 1.14, 0.72), dry * 0.75) * (1.0 - damp * 0.18);
+          cT += cA * w.x;
+        }
+        float wet = 0.0, pud = 0.0;
+        if (hB) {
+          vec4 cB = texture2D(mapB, uA); cB.rgb *= 1.0 + (atmN(vW * 0.09 + 3.0) - 0.5) * 0.3;
+          cT += cB * w.y;
+          // charcos en el barro: más oscuros, lisos y reflejan el cielo
+          float pn = atmN(vW * 0.21) * 0.65 + atmN(vW * 0.63 + 5.3) * 0.35, dW = smoothstep(0.55, 0.9, w.y);
+          wet = smoothstep(0.5, 0.62, pn) * dW; pud = smoothstep(0.61, 0.69, pn) * dW;
+        }
+        if (hC) cT += texture2D(mapC, uC) * w.z;
+        diffuseColor *= cT;
         diffuseColor.rgb *= (1.0 - wet * 0.3 - pud * 0.3) * vAO;
         // detalle fino de cerca (granos de tierra, briznas, juntas de los adoquines)
         { float dz = length(vViewPosition); float df = (1.0 - smoothstep(2.5, 14.0, dz)) * 0.45 * (1.0 - pud);
-          if (df > 0.003) { vec2 dA = vW * 1.37 + 0.31, dC = vW * 1.13 + 0.77;
-            vec3 L = vec3(0.3, 0.55, 0.15);
-            float dl = dot(texture2D(map, dA).rgb, L) / max(dot(textureLod(map, dA, 12.0).rgb, L), 0.02) * w.x + dot(texture2D(mapB, dA).rgb, L) / max(dot(textureLod(mapB, dA, 12.0).rgb, L), 0.02) * w.y + dot(texture2D(mapC, dC).rgb, L) / max(dot(textureLod(mapC, dC, 12.0).rgb, L), 0.02) * w.z;
+          if (df > 0.003) { vec2 dA = vW * 1.37 + 0.31, dC = vW * 1.13 + 0.77, gxD = gx * 1.37, gyD = gy * 1.37;
+            vec3 L = vec3(0.3, 0.55, 0.15); float dl = 0.0;
+            if (hA) dl += dot(texture2D(map, dA).rgb, L) / max(dot(textureLod(map, vec2(0.5), 12.0).rgb, L), 0.02) * w.x;
+            if (hB) dl += dot(texture2D(mapB, dA).rgb, L) / max(dot(textureLod(mapB, vec2(0.5), 12.0).rgb, L), 0.02) * w.y;
+            if (hC) dl += dot(texture2D(mapC, dC).rgb, L) / max(dot(textureLod(mapC, vec2(0.5), 12.0).rgb, L), 0.02) * w.z;
             diffuseColor.rgb *= mix(1.0, clamp(dl, 0.55, 1.5), df); } }`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness; roughnessFactor *= texture2D(roughnessMap, uA).g * w.x + texture2D(rB, uB).g * w.y + texture2D(rC, uC).g * w.z; roughnessFactor = mix(mix(roughnessFactor, 0.45, wet), 0.06, pud);`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = 0.0;
+        if (hA) roughnessFactor += texture2D(roughnessMap, uA).g * w.x;
+        if (hB) roughnessFactor += texture2D(rB, uA).g * w.y;
+        if (hC) roughnessFactor += texture2D(rC, uC).g * w.z;
+        roughnessFactor = mix(mix(roughness * roughnessFactor, 0.45, wet), 0.06, pud);`)
       .replace('#include <normal_fragment_maps>', `
-        vec3 mapN = (texture2D(normalMap, uA).xyz * w.x + texture2D(nB, uB).xyz * w.y + texture2D(nC, uC).xyz * w.z) * 2.0 - 1.0;
+        vec3 mapN = vec3(0.0);
+        if (hA) mapN += texture2D(normalMap, uA).xyz * w.x;
+        if (hB) mapN += texture2D(nB, uA).xyz * w.y;
+        if (hC) mapN += texture2D(nC, uC).xyz * w.z;
+        mapN = mapN * 2.0 - 1.0;
         mapN.xy *= normalScale * (1.0 - pud * 0.92);
         normal = normalize( tbn * mapN );`);
   };
@@ -199,12 +222,25 @@ export function buildLevel(engine, T, q) {
     return prof;
   }
   // ventana: marco de madera y contraventanas
-  function windowDeco(axis, fixed, a, w, y0, y1, side, thick, seed) {
+  function windowDeco(axis, fixed, a, w, y0, y1, side, thick, seed, dmg = 0) {
     const r = rng(seed), fw = 0.07;
     const P = (A0, Y0, A1, Y1, t0, t1, mat = 'darkWood') => { if (axis === 'x') solid(mat, A0, Y0, fixed + t0, A1, Y1, fixed + t1, { collide: false }); else solid(mat, fixed + t0, Y0, A0, fixed + t1, Y1, A1, { collide: false }); };
     const t = thick / 2;
     P(a, y0, a + w, y0 + fw, -t - 0.06, t + 0.06); P(a, y1 - fw, a + w, y1, -t, t);
     P(a, y0, a + fw, y1, -t, t); P(a + w - fw, y0, a + w, y1, -t, t);
+    // cristales en las ventanas altas (las bajas quedan abiertas para disparar y saltar): enteros,
+    // medio rotos o ya sin cristal; con el parteluz y el travesaño de madera
+    if (y0 > 2) {
+      const g = r() + dmg * 0.9;
+      if (g < 0.8) {
+        const am = a + w / 2, ym = (y0 + y1) / 2, bw = 0.045;
+        P(am - bw / 2, y0, am + bw / 2, y1, -0.03, 0.03); P(a, ym - bw / 2, a + w, ym + bw / 2, -0.03, 0.03);
+        const top = g < 0.55 ? y1 : ym + (r() - 0.3) * 0.3;
+        const q = new THREE.PlaneGeometry(w - 2 * fw, top - y0 - fw); q.translate(0, (top + y0 + fw) / 2 - fw / 2, 0);
+        if (axis === 'x') q.translate(am, 0, fixed); else { q.rotateY(Math.PI / 2); q.translate(fixed, 0, am); }
+        glassGeos.push(q);
+      }
+    }
     // contraventanas abiertas o rotas
     if (r() < 0.75) {
       const o = side * (t + 0.05);
@@ -243,7 +279,7 @@ export function buildLevel(engine, T, q) {
       const sd = dmg * (0.5 + r() * 0.8) * (si === (seed >> 2 & 3) ? 1.3 : 0.7);
       profs.push(wall(mat, s.axis, s.fixed, s.a0, s.a1, gy, H, th, ops, Math.min(0.95, sd), seed + si * 101));
       for (const p of ops) if (p.win) {
-        windowDeco(s.axis, s.fixed, p.a, p.w, p.y0, p.y1, s.out, th, seed + p.a * 13);
+        windowDeco(s.axis, s.fixed, p.a, p.w, p.y0, p.y1, s.out, th, seed + p.a * 13, dmg);
         if (p.y0 < 2) info.windows.push({ x: s.axis === 'x' ? p.a + p.w / 2 : s.fixed - s.out * 0.7, z: s.axis === 'x' ? s.fixed - s.out * 0.7 : p.a + p.w / 2, nx: s.axis === 'z' ? s.out : 0, nz: s.axis === 'x' ? s.out : 0, house: o });
       }
       if (s.door != null) info.doors.push({ x: s.axis === 'x' ? s.a0 + s.door : s.fixed, z: s.axis === 'x' ? s.fixed : s.a0 + s.door + th, house: o });
@@ -660,6 +696,11 @@ export function buildLevel(engine, T, q) {
       const g = mergeGeometries(list, false); if (!g) continue;
       const m = new THREE.Mesh(g, MATS[k]); m.castShadow = true; m.receiveShadow = true; scene.add(m); meshes.push(m);
     }
+  }
+  if (glassGeos.length) {
+    // vidrio: refleja el cielo del entorno y deja ver algo del interior
+    const gm = new THREE.MeshStandardMaterial({ color: 0x1c2428, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.62, envMapIntensity: 2.4, side: THREE.DoubleSide, depthWrite: false });
+    const m = new THREE.Mesh(mergeGeometries(glassGeos.map(g => g.index ? g.toNonIndexed() : g)), gm); m.receiveShadow = true; m.renderOrder = 1; m.userData.noAO = true; scene.add(m);
   }
   if (trunkGeos.length) { const m = new THREE.Mesh(mergeGeometries(trunkGeos.map(g => g.index ? g.toNonIndexed() : g)), barkMat); m.castShadow = m.receiveShadow = true; scene.add(m); }
   // hojas con viento
