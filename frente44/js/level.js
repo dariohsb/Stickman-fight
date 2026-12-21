@@ -96,6 +96,16 @@ export function buildLevel(engine, T, q) {
     splat[i * 3] = Math.max(0, 1 - dirt - cob); splat[i * 3 + 1] = dirt; splat[i * 3 + 2] = cob;
   }
   tg.setAttribute('splat', new THREE.BufferAttribute(splat, 3)); tg.computeVertexNormals();
+  // variación de color a gran escala (hierba seca, zonas húmedas, tono del barro): longitudes de onda de 9 m o más,
+  // así que se calcula una vez por vértice en vez de en cada píxel
+  const mac = new Float32Array(tp.count * 3);
+  for (let i = 0; i < tp.count; i++) {
+    const x = tp.getX(i), z = tp.getZ(i);
+    mac[i * 3] = ss(0.5, 0.78, vnoise(x * 0.03 + 1.7, z * 0.03, 1e6, 21) * 0.7 + vnoise(x * 0.11, z * 0.11, 1e6, 22) * 0.3);
+    mac[i * 3 + 1] = ss(0.55, 0.8, vnoise(x * 0.07 + 9.1, z * 0.07, 1e6, 23));
+    mac[i * 3 + 2] = vnoise(x * 0.09 + 3, z * 0.09, 1e6, 24);
+  }
+  tg.setAttribute('mac', new THREE.BufferAttribute(mac, 3));
   const tAO = new Float32Array(tp.count).fill(1); tg.setAttribute('tAO', new THREE.BufferAttribute(tAO, 1));
   // el suelo se ve en ángulo muy rasante: filtrado anisótropo al máximo para que no se emborrone ni parpadee a lo lejos
   { const mx = Math.min(16, engine.renderer.capabilities.getMaxAnisotropy()); for (const k of ['grass', 'dirt', 'cobble']) for (const t of [T[k].map, T[k].normalMap, T[k].roughnessMap]) if (t) { t.anisotropy = mx; t.needsUpdate = true; } }
@@ -104,9 +114,9 @@ export function buildLevel(engine, T, q) {
     sh.uniforms.mapB = { value: T.dirt.map }; sh.uniforms.mapC = { value: T.cobble.map };
     sh.uniforms.nB = { value: T.dirt.normalMap }; sh.uniforms.nC = { value: T.cobble.normalMap };
     sh.uniforms.rB = { value: T.dirt.roughnessMap }; sh.uniforms.rC = { value: T.cobble.roughnessMap };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 splat; attribute float tAO; varying vec3 vSplat; varying vec2 vW; varying float vAO;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSplat = splat; vAO = tAO; vW = (modelMatrix * vec4(position,1.0)).xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mapB, mapC, nB, nC, rB, rC; varying vec3 vSplat; varying vec2 vW; varying float vAO;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 splat, mac; attribute float tAO; varying vec3 vSplat, vMac; varying vec2 vW; varying float vAO;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSplat = splat; vMac = mac; vAO = tAO; vW = (modelMatrix * vec4(position,1.0)).xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mapB, mapC, nB, nC, rB, rC; varying vec3 vSplat, vMac; varying vec2 vW; varying float vAO;')
       .replace('#include <map_fragment>', `
         // cada fragmento solo lee las texturas de los materiales que realmente pesan en él (casi siempre uno):
         // los gradientes se calculan fuera de las ramas para que el filtrado y los mipmaps sigan siendo correctos
@@ -119,13 +129,13 @@ export function buildLevel(engine, T, q) {
           vec4 cA = texture2D(map, uA);
           // variación de gran escala: claros de hierba seca y zonas húmedas más oscuras (se nota sobre todo de lejos)
           float big = texture2D(map, vW / 61.0).g;
-          float dry = smoothstep(0.5, 0.78, atmN(vW * 0.03 + 1.7) * 0.7 + atmN(vW * 0.11) * 0.3), damp = smoothstep(0.55, 0.8, atmN(vW * 0.07 + 9.1));
+          float dry = vMac.x, damp = vMac.y;
           cA.rgb *= (0.82 + big * 0.4) * mix(vec3(1.0), vec3(1.28, 1.14, 0.72), dry * 0.75) * (1.0 - damp * 0.18);
           cT += cA * w.x;
         }
         float wet = 0.0, pud = 0.0;
         if (hB) {
-          vec4 cB = texture2D(mapB, uA); cB.rgb *= 1.0 + (atmN(vW * 0.09 + 3.0) - 0.5) * 0.3;
+          vec4 cB = texture2D(mapB, uA); cB.rgb *= 1.0 + (vMac.z - 0.5) * 0.3;
           cT += cB * w.y;
           // charcos en el barro: más oscuros, lisos y reflejan el cielo
           float pn = atmN(vW * 0.21) * 0.65 + atmN(vW * 0.63 + 5.3) * 0.35, dW = smoothstep(0.55, 0.9, w.y);
@@ -176,7 +186,9 @@ export function buildLevel(engine, T, q) {
       const bb = new THREE.Box3(), v = new THREE.Vector3();
       for (const i of list) bb.expandByPoint(v.fromBufferAttribute(tp, i));
       g.boundingBox = bb; g.boundingSphere = bb.getBoundingSphere(new THREE.Sphere());
-      const m = new THREE.Mesh(g, tm); m.receiveShadow = true; scene.add(m); info.terrain.push(m);
+      // se dibuja después de edificios, vegetación y soldados: la prueba de profundidad descarta de antemano
+      // todo el suelo tapado, que es el sombreador más caro de la escena
+      const m = new THREE.Mesh(g, tm); m.receiveShadow = true; m.renderOrder = 1; scene.add(m); info.terrain.push(m);
     }
   }
 
@@ -704,11 +716,29 @@ export function buildLevel(engine, T, q) {
   }
   if (trunkGeos.length) { const m = new THREE.Mesh(mergeGeometries(trunkGeos.map(g => g.index ? g.toNonIndexed() : g)), barkMat); m.castShadow = m.receiveShadow = true; scene.add(m); }
   // hojas con viento
-  const windU = { value: 0 }; info.windU = windU;
+  const windU = { value: 0 }; info.windU = windU; const grassFar = info.grassFar = { value: 105 };
   leafMat.onBeforeCompile = (sh) => { mipAlpha(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(normalize(vNormal) * 0.9 + (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz * 0.25);'); sh.uniforms.uWind = windU; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 wp0 = modelMatrix * vec4(position,1.0); transformed.x += sin(uWind * 1.7 + wp0.x * 0.35 + wp0.y * 0.5) * 0.06 * position.y * 0.05 + sin(uWind*2.3 + wp0.z) * 0.04; transformed.z += cos(uWind * 1.3 + wp0.z * 0.4) * 0.05;'); };
   if (cardGeos.length) {
     const chunks = new Map(); for (const g of cardGeos) { const p = g.attributes.position; const key = Math.floor(p.getX(0) / 70) + ':' + Math.floor(p.getZ(0) / 70); (chunks.get(key) || chunks.set(key, []).get(key)).push(g); }
-    for (const l of chunks.values()) { const m = new THREE.Mesh(mergeGeometries(l), leafMat); m.castShadow = true; m.receiveShadow = true; m.customDepthMaterial = leafDepth; scene.add(m); }
+    // sombras de las copas: la cascada cercana usa las tarjetas recortadas (luz moteada entre las hojas); la lejana,
+    // que abarca cientos de árboles, usa un núcleo opaco y más pequeño de cada tarjeta: sin recorte alfa la GPU
+    // descarta por profundidad casi todo y esa pasada pasa a costar una fracción
+    const farFr = () => engine.sun && engine.sun.shadow._frustums && engine.sun.shadow._frustums[1];
+    const proxyMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    for (const l of chunks.values()) {
+      const m = new THREE.Mesh(mergeGeometries(l), leafMat); m.castShadow = true; m.receiveShadow = true; m.customDepthMaterial = leafDepth;
+      m.intersectsFrustum = function (f) { return f !== farFr() && THREE.Mesh.prototype.intersectsFrustum.call(this, f); };
+      scene.add(m);
+      const pg = m.geometry.clone(); for (const n of Object.keys(pg.attributes)) if (n !== 'position') pg.deleteAttribute(n);
+      const pp = pg.attributes.position;
+      for (let i = 0; i < pp.count; i += 4) {
+        let cx = 0, cy = 0, cz = 0; for (let j = 0; j < 4; j++) { cx += pp.getX(i + j) / 4; cy += pp.getY(i + j) / 4; cz += pp.getZ(i + j) / 4; }
+        for (let j = 0; j < 4; j++) pp.setXYZ(i + j, cx + (pp.getX(i + j) - cx) * 0.62, cy + (pp.getY(i + j) - cy) * 0.62, cz + (pp.getZ(i + j) - cz) * 0.62);
+      }
+      const px = new THREE.Mesh(pg, proxyMat); px.castShadow = true; px.receiveShadow = false;
+      px.intersectsFrustum = function (f) { return f === farFr() && THREE.Mesh.prototype.intersectsFrustum.call(this, f); };
+      scene.add(px);
+    }
   }
   if (wireGeos.length) { const m = new THREE.Mesh(mergeGeometries(wireGeos), wireMat); scene.add(m); }
   if (poleWires.length) { const m = new THREE.Mesh(mergeGeometries(poleWires), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 })); scene.add(m); }
@@ -717,7 +747,9 @@ export function buildLevel(engine, T, q) {
   if (q.grass > 0) {
     const tuft = grassTuftTex();
     const gm = new THREE.MeshStandardMaterial({ map: tuft, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 1, metalness: 0 });
-    gm.onBeforeCompile = (sh) => { mipAlpha(sh, 256); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);'); sh.uniforms.uWind = windU; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 wpg = instanceMatrix * vec4(0.0,0.0,0.0,1.0); float sw = sin(uWind * 2.0 + wpg.x * 0.25 + wpg.z * 0.18) * 0.12 + sin(uWind * 3.7 + wpg.x) * 0.04; transformed.x += sw * position.y; transformed.z += sw * 0.6 * position.y;'); };
+    gm.onBeforeCompile = (sh) => { mipAlpha(sh, 256); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);'); sh.uniforms.uWind = windU; sh.uniforms.uGrassFar = grassFar; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind, uGrassFar;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 wpg = instanceMatrix * vec4(0.0,0.0,0.0,1.0); float sw = sin(uWind * 2.0 + wpg.x * 0.25 + wpg.z * 0.18) * 0.12 + sin(uWind * 3.7 + wpg.x) * 0.04; transformed.x += sw * position.y; transformed.z += sw * 0.6 * position.y;' +
+      // a lo lejos las matas se hunden en el suelo poco a poco: sin saltos al recortar zonas, sin parpadeo de briznas de 1 px y sin coste
+      '\nfloat gfd = 1.0 - smoothstep(uGrassFar * 0.5, uGrassFar * 0.9, distance(wpg.xz, cameraPosition.xz)); transformed.y *= gfd; transformed.xz *= 0.5 + 0.5 * gfd;'); };
     // normales hacia arriba para iluminar la hierba como el suelo
     const tg2 = new THREE.PlaneGeometry(0.9, 0.55); tg2.translate(0, 0.27, 0); const tg3 = tg2.clone().rotateY(Math.PI / 3), tg4 = tg2.clone().rotateY(-Math.PI / 3);
     const tuftG = mergeGeometries([tg2, tg3, tg4]); { const n = tuftG.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); }

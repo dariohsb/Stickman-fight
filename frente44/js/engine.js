@@ -204,7 +204,7 @@ export class Engine {
   // cielo físico al atardecer, luz solar y entorno para reflejos
   setupSky(opts = {}) {
     const s = this.scene;
-    const sky = this.sky = new Sky(); sky.scale.setScalar(4000);
+    const sky = this.sky = new Sky(); sky.scale.setScalar(4000); sky.renderOrder = 2; // el último de los opacos: solo se calcula donde no hay nada delante
     const u = sky.material.uniforms;
     if (u.cloudCoverage) { u.cloudCoverage.value = 0.45; u.cloudDensity.value = 0.55; u.cloudElevation.value = 0.55; }
     u.turbidity.value = opts.turbidity ?? 4.5; u.rayleigh.value = opts.rayleigh ?? 2.0; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.86;

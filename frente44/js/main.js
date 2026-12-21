@@ -148,7 +148,7 @@ function loop(now) {
   const L = app.level; L.windU.value += dt;
   let fx = { hurt: 0, flash: 0, viewmodel: false };
   if (app.state === 'playing' && Input.hit('Pause')) pause();
-  const cp = e.camera.position, gd = e.grassDist; if (L.grass) for (const g of L.grass) g.mesh.visible = Math.abs(g.x - cp.x) < gd && Math.abs(g.z - cp.z) < gd;
+  const cp = e.camera.position, gd = e.grassDist; if (L.grassFar) L.grassFar.value = gd; if (L.grass) for (const g of L.grass) g.mesh.visible = Math.abs(g.x - cp.x) < gd && Math.abs(g.z - cp.z) < gd;
   if (app.state === 'playing' || app.state === 'menu') e.adapt(dt);
   if (app.state === 'playing' && app.game) {
     app.game.update(dt);
