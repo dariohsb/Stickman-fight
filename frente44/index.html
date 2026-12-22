@@ -83,7 +83,7 @@
       <div><kbd>Espacio</kbd>Saltar o saltar cobertura</div><div><kbd>Q</kbd> <kbd>E</kbd>Asomarse</div>
       <div><kbd>R</kbd>Recargar</div><div><kbd>G</kbd>Lanzar granada</div>
       <div><kbd>1</kbd> <kbd>2</kbd> <kbd>Rueda</kbd>Cambiar arma</div><div><kbd>F</kbd>Usar o recoger arma</div>
-      <div><kbd>Esc</kbd>Pausa</div>
+      <div><kbd>Esc</kbd>Pausa</div><div><kbd>Tab</kbd>Clasificación (campo de batalla)</div>
     </div>
     <div class="touchHelp">
       <p><b>Moverse:</b> toca y arrastra en la mitad izquierda; empuja el joystick hasta el borde para correr.</p>
@@ -98,7 +98,9 @@
 
 <div id="hud" hidden>
   <div id="cq" hidden><b id="tkA" class="tA"></b><div id="cqPts"></div><b id="tkX" class="tX"></b><div id="cqCap" hidden><span></span><i><u></u></i></div></div>
-  <div id="respawn" hidden><b>Reaparición</b><span></span></div>
+  <div id="feed"></div>
+  <div id="pops"></div>
+  <div id="board" hidden></div>
   <div id="cmpWrap"><canvas id="compass" width="420" height="34"></canvas></div>
   <div id="obj"><b id="objTitle"></b><span id="objText"></span></div>
   <div id="radio"></div>
@@ -116,6 +118,7 @@
 <div id="touch" hidden>
   <div class="stick"><i></i><span>Correr</span></div>
   <button id="pauseBtn" data-k="Pause" aria-label="Pausa">❚❚</button>
+  <button class="tbtn b-board" data-k="Board" aria-label="Clasificación">☰</button>
   <button class="tbtn b-swap" data-k="Swap" aria-label="Cambiar de arma">Arma</button>
   <button class="tbtn b-fireL" data-k="Fire" data-look="1" aria-label="Disparar">Fuego</button>
   <button class="tbtn b-fire" data-k="Fire" data-look="1" aria-label="Disparar (arrastra para apuntar)"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M20 3v9M20 28v9M3 20h9M28 20h9" stroke="currentColor" stroke-width="2.5"/></svg></button>
@@ -125,6 +128,21 @@
   <button class="tbtn b-reload" data-k="Reload" aria-label="Recargar">Recarg.</button>
   <button class="tbtn b-gren" data-k="Grenade" aria-label="Lanzar granada">Gran.<b id="tGren">4</b></button>
   <button class="tbtn b-use" id="useBtn" data-k="Use" hidden><span></span><i></i></button>
+</div>
+
+<div id="spawn" hidden>
+  <div class="panel wide">
+    <h2>Reaparición</h2>
+    <p id="spInfo"></p>
+    <div class="spcols">
+      <canvas id="spMap" width="560" height="360" aria-label="Mapa: toca un punto para reaparecer allí"></canvas>
+      <div class="spside">
+        <div id="spList"></div>
+        <div class="spcls"><button data-cls="fusilero"><b>Fusilero</b><small>Fusil semiautomático</small></button><button data-cls="asalto"><b>Asalto</b><small>Subfusil</small></button></div>
+        <nav class="row"><button id="spMenu">Menú</button><button id="spGo" class="big" disabled>Reaparecer</button></nav>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div id="rotate"><div><b>Gira el dispositivo</b><span>Frente 44 se juega en horizontal.</span></div></div>

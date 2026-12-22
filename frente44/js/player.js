@@ -147,7 +147,7 @@ export class Player {
   // dispersión actual (radianes)
   spread() { const d = this.def; let s = this.ads ? d.ads : d.hip; const mv = Math.hypot(this.vel.x, this.vel.z); s *= 1 + mv * (this.ads ? 0.25 : 0.12) + (this.onGround ? 0 : 2); if (this.crouch) s *= 0.75; return s + this.spreadK * (this.ads ? d.ads * 2 + 0.004 : 0.02); }
   damage(n, from) {
-    if (this.dead || this.g.god) return;
+    if (this.dead || this.g.god || this.protT > 0) return; // (protT: protección breve al reaparecer en el campo de batalla)
     this.hp -= n * (this.g.diff.dmgTaken || 1); this.regenT = 5; this.g.audio.hurt(); this.g.hurtFlash = Math.min(1, this.g.hurtFlash + n / 60);
     if (from) this.g.hud.damageDir(from);
     if (this.hp <= 0) { this.hp = 0; this.dead = true; this.g.playerDied(); }

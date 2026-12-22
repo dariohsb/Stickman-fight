@@ -184,6 +184,7 @@ export class Game {
       if (best.isPlayer) {
         // la IA hace un daño fijo por arma (más jugable)
         const base = shooter.role === 'sniper' ? 70 : d.mode === 'auto' ? (shooter.role === 'mg' ? 17 : 13) : 34;
+        this.p.lastHit = shooter; this.p.lastZone = zone; this.p.lastHow = 'gun';
         this.p.damage(base * (zone === 'head' ? 1.4 : 1), shooter.pos);
         return;
       }
@@ -204,10 +205,10 @@ export class Game {
     for (const b of this.bots) if (b.alive && b.team !== shooter.team) b.hear(o, (shooter.isPlayer ? 90 : 60) * (this.cq ? 0.45 : 1), shooter.pos);
     if (!shooter.isPlayer) { this.fx.muzzle(o, dir, d.sound === 'mg42'); this.audio.shot(d.sound, o.x, o.y, o.z, false); }
   }
-  onKill(b, by, zone) {
+  onKill(b, by, zone, how) {
     if (by.isPlayer) { this.p.stats.kills++; if (zone === 'head') this.p.stats.heads++; }
     if (b.team === 'ally' && b.name) this.radio(null, b.name + ' ha caído.', true);
-    if (this.cq) this.cq.onKill(b);
+    if (this.cq) this.cq.onKill(b, by, zone, how);
     // deja su arma en el suelo
     const key = b.weapon === 'mg42' ? null : b.weapon;
     if (key) this.dropWeapon(key, b.pos.x + Math.cos(b.yaw) * 0.6, b.pos.z + Math.sin(b.yaw) * 0.6, Math.floor(WEAPONS[key].mag * (1 + Math.random() * 1.5)));
@@ -270,8 +271,8 @@ export class Game {
       if (!a.alive) continue; const ap = a.aimPoint(_v2); const d = ap.distanceTo(c); if (d > R) continue;
       if (!this.world.los(c, ap)) continue;
       const dmg = 200 * big * Math.pow(1 - d / R, 1.4);
-      if (a.isPlayer) { this.p.damage(dmg * 0.7, p); }
-      else { const dir = ap.clone().sub(c).normalize(); if (a.damage(dmg, owner || null, dir.x, dir.z)) this.onKill(a, owner || {}, 'body'); }
+      if (a.isPlayer) { this.p.lastHit = owner && owner.isPlayer ? null : owner; this.p.lastZone = 'body'; this.p.lastHow = 'grenade'; this.p.damage(dmg * 0.7, p); }
+      else { const dir = ap.clone().sub(c).normalize(); if (a.damage(dmg, owner || null, dir.x, dir.z)) this.onKill(a, owner || {}, 'body', 'grenade'); }
     }
     const dp = this.p.pos.distanceTo(p);
     this.shake = Math.min(1.5, this.shake + Math.max(0, 1.3 - dp / 25) * big);

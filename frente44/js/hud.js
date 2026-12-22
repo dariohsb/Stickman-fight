@@ -16,7 +16,6 @@ export class HUD {
     this.radioBox = $('#radio'); this.dmg = $('#dmg'); this.gw = $('#gwarn'); this.fps = $('#fps');
     this.useBtn = $('#useBtn'); this.useT = this.useBtn.querySelector('span'); this.useB = this.useBtn.querySelector('i'); this.tGren = $('#tGren'); this.bCrouch = $('.b-crouch');
     this.cq = $('#cq'); this.tkA = $('#tkA'); this.tkX = $('#tkX'); this.cqPts = $('#cqPts'); this.cqCap = $('#cqCap'); this.cqCapT = $('#cqCap span'); this.cqCapB = $('#cqCap u');
-    this.resp = $('#respawn'); this.respT = $('#respawn span');
     this.hitT = 0; this.dirs = []; this.frames = 0; this.fpsT = 0;
     this._v = new THREE.Vector3();
   }
@@ -75,9 +74,9 @@ export class HUD {
     // fps
     if (g.settings.fps) { this.frames++; this.fpsT += dt; if (this.fpsT > 0.5) { this.fps.textContent = Math.round(this.frames / this.fpsT) + ' fps'; this.frames = 0; this.fpsT = 0; } this.fps.hidden = false; } else this.fps.hidden = true;
   }
-  // campo de batalla: refuerzos, puntos (dueño y si se está disputando), barra de captura y cuenta atrás al caer
+  // campo de batalla: refuerzos, puntos (dueño y si se está disputando) y barra de captura
   conquest(g) {
-    const cq = g.cq; if (!cq) { if (!this.cq.hidden) { this.cq.hidden = true; this.resp.hidden = true; } return; }
+    const cq = g.cq; if (!cq) { if (!this.cq.hidden) this.cq.hidden = true; return; }
     if (this.cq.hidden) { this.cq.hidden = false; this.cqPts.innerHTML = cq.points.map(p => `<i>${p.id}</i>`).join(''); this.ptEls = [...this.cqPts.children]; }
     T(this.tkA, String(cq.tickets.ally)); T(this.tkX, String(cq.tickets.axis));
     let inside = null; const P = g.p.pos;
@@ -91,9 +90,7 @@ export class HUD {
       if (this.cqCap.hidden) this.cqCap.hidden = false; T(this.cqCapT, txt);
       S(this.cqCapB, 'width', Math.round(Math.abs(k) * 100) + '%'); S(this.cqCapB, 'background', k >= 0 ? '#6aa0ea' : '#d8644f');
     } else if (!this.cqCap.hidden) this.cqCap.hidden = true;
-    const dead = g.p.dead && cq.playerRespawn != null;
-    if (this.resp.hidden === dead) this.resp.hidden = !dead;
-    if (dead) T(this.respT, cq.tickets.ally > 0 ? String(Math.max(1, Math.ceil(cq.playerRespawn))) : '—');
+    this.tkA.classList.toggle('low', cq.tickets.ally <= 30); this.tkX.classList.toggle('low', cq.tickets.axis <= 30);
   }
   compass(g) {
     const c = this.cx, W = this.cmp.width, H = this.cmp.height, yaw = g.p.yaw, fov = 1.9;

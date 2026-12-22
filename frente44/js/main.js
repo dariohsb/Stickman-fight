@@ -77,7 +77,8 @@ async function boot() {
   // si el sistema le quita la GPU a la página (pasa en móvil con poca memoria), se recarga limpia al recuperarla
   canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); pause(); $('#ctxLost').hidden = false; });
   canvas.addEventListener('webglcontextrestored', () => location.reload());
-  Input.init(canvas, (locked) => { if (!locked && app.state === 'playing' && !isTouch) pause(); });
+  // (con la pantalla de reaparición abierta se suelta el ratón a propósito: no es una pausa)
+  Input.init(canvas, (locked) => { if (!locked && app.state === 'playing' && !isTouch && !app.spawnOpen) pause(); });
   // mirar en táctil con una ligera aceleración: precisión en gestos lentos, giros rápidos con gestos amplios
   if (isTouch) Input.initTouch($('#touch'), (dx, dy) => { const v = Math.hypot(dx, dy), a = 1 + Math.min(1.2, Math.max(0, v - 6) * 0.04); Input.mdx += dx * a; Input.mdy += dy * a; });
   applyPrio(engine, app.settings); engine.setFilm(app.settings.film);
@@ -115,12 +116,14 @@ function goFull() {
 }
 const portrait = () => isTouch && matchMedia('(orientation: portrait)').matches;
 const wakeAudio = () => { const c = app.audio && app.audio.c; if (c && c.state !== 'running') c.resume().catch(() => { }); }; // iOS deja el audio «interrumpido» tras una llamada o al cambiar de app
+app.pauseGame = () => pause();
 function pause() { if (app.state !== 'playing') return; app.state = 'paused'; app.pausedFrames = 0; document.body.classList.remove('playing'); document.body.classList.add('paused'); $('#pause').hidden = false; $('#touch').hidden = true; Input.resetTouch(); }
 function resume() {
   if (app.state !== 'paused') return;
   // en vertical no se reanuda: se pide girar el móvil (antes la partida seguía detrás del aviso)
   if (portrait()) { document.body.classList.add('needRotate'); return; }
   $('#pause').hidden = true; app.state = 'playing'; app.portraitT = 0; document.body.classList.remove('paused', 'needRotate'); document.body.classList.add('playing'); Input.resetTouch(); wakeAudio();
+  if (app.spawnOpen) { if (isTouch) goFull(); return; } // se vuelve a la pantalla de reaparición
   if (isTouch) { $('#touch').hidden = false; goFull(); } else Input.lock($('#c'));
 }
 app.endMission = (r) => {
@@ -139,10 +142,11 @@ app.endMission = (r) => {
 };
 // resultados del campo de batalla
 function endBattle(r) {
-  const c = r.cq, m = Math.floor(r.time / 60), s = Math.floor(r.time % 60);
+  const c = r.cq, m = Math.floor(r.time / 60), s = Math.floor(r.time % 60); app.spawnOpen = false;
   $('#endTitle').textContent = r.win ? 'Victoria' : 'Derrota';
   $('#endText').textContent = r.win ? 'El enemigo se ha quedado sin refuerzos. Le Mesnil-Sauveur es nuestro.' : 'Nos hemos quedado sin refuerzos. El enemigo controla el pueblo.';
-  $('#endStats').innerHTML = [['Refuerzos', `${c.tickets.ally} – ${c.tickets.axis}`], ['Duración', `${m}:${String(s).padStart(2, '0')}`], ['Bajas', r.kills], ['Muertes', c.deaths], ['Puntos capturados', c.captured], ['Precisión', r.acc + ' %'], ['Disparos a la cabeza', r.heads], ['Dificultad', r.diff]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
+  const best = c.best.isMe ? 'Tú' : `${c.best.name} (${c.best.team === 'ally' ? 'aliado' : 'alemán'})`;
+  $('#endStats').innerHTML = [['Puntuación', c.pts], ['Puesto en tu bando', `${c.rank}.º de ${c.of}`], ['Bajas / muertes', `${c.kills} / ${c.deaths}`], ['Refuerzos', `${c.tickets.ally} – ${c.tickets.axis}`], ['Mejor soldado', `${best} · ${c.best.pts}`], ['Puntos capturados', c.captured], ['Precisión', r.acc + ' %'], ['Duración', `${m}:${String(s).padStart(2, '0')}`]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   $('#end').classList.toggle('win', r.win);
 }
 // el mismo panel de preparación sirve para los dos modos
