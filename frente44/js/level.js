@@ -750,15 +750,30 @@ export function buildLevel(engine, T, q) {
     const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
     m.onBeforeCompile = (sh, r) => { prev(sh, r); packRough(sh); }; m.customProgramCacheKey = () => key + '+pr';
   }
-  const meshes = [];
+  const meshes = [], shadowParts = new Map();
   for (const [k, arr] of Object.entries(parts)) {
     const norm = arr.map(g => { let h = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(h.attributes)) if (!['position', 'normal', 'uv'].includes(a) && !(a === 'color' && MATS[k].vertexColors)) h.deleteAttribute(a); if (!h.attributes.uv) worldUV(h); return h; });
     // trozos de ~90 m para que el recorte por frustum funcione
     const chunks = new Map();
     for (const g of norm) { g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); const key = Math.floor(c.x / 90) + ':' + Math.floor(c.z / 90); (chunks.get(key) || chunks.set(key, []).get(key)).push(g); }
-    for (const list of chunks.values()) {
+    for (const [ck, list] of chunks) {
       const g = mergeGeometries(list, false); if (!g) continue;
       const m = new THREE.Mesh(g, MATS[k]); m.castShadow = true; m.receiveShadow = true; scene.add(m); meshes.push(m);
+      // para la sombra todos los materiales opacos son iguales: se agrupan por zona en un solo objeto de sombra
+      if (k !== 'sack') { m.castShadow = false; (shadowParts.get(ck) || shadowParts.set(ck, []).get(ck)).push(g); }
+      // sacos terreros: muchos triángulos y una sombra de un texel en la cascada lejana; solo proyectan en la cercana
+      if (k === 'sack') { const ff = () => engine.sun && engine.sun.shadow._frustums && engine.sun.shadow._frustums[1]; m.intersectsFrustum = function (f) { return f !== ff() && THREE.Mesh.prototype.intersectsFrustum.call(this, f); }; }
+    }
+  }
+  // objetos solo de sombra (posiciones de todo el escenario opaco de cada zona): ~100 llamadas de dibujo menos
+  // en cada actualización de sombras; la cámara no los dibuja nunca
+  {
+    const sm = new THREE.MeshBasicMaterial(), sun = () => engine.sun && engine.sun.shadow._frustums;
+    for (const list of shadowParts.values()) {
+      const g = mergeGeometries(list.map(x => { const p = new THREE.BufferGeometry(); p.setAttribute('position', x.attributes.position); if (x.index) p.setIndex(x.index); return p; }), false); if (!g) continue;
+      const m = new THREE.Mesh(g, sm); m.castShadow = true; m.receiveShadow = false; m.userData.noAO = true;
+      m.intersectsFrustum = function (f) { const F = sun(); return !!F && (f === F[0] || f === F[1]) && THREE.Mesh.prototype.intersectsFrustum.call(this, f); };
+      scene.add(m);
     }
   }
   if (glassGeos.length) {
