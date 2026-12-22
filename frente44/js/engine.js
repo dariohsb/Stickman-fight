@@ -14,10 +14,10 @@ import { SunLightShadow } from 'three/addons/lights/SunLightShadow.js';
 
 // calidad: sombras, oclusión ambiental, hierba, resolución
 export const QUALITY = {
-  baja: { name: 'Baja', shadowEvery: 3, pr: 1, outPr: 1.5, tex: 1024, cascades: [18, 80], minScale: 0.6, shadow: 1024, shadowSoft: false, msaa: 0, ao: false, bloom: false, smaa: true, grass: 0, trees: 0.5, particles: 0.5, aniso: 4 },
-  media: { name: 'Media', rays: 0.8, dust: 0.6, shadowEvery: 2, pr: 1.5, outPr: 2, tex: 1024, cascades: [22, 100], minScale: 0.6, shadow: 1536, shadowSoft: true, msaa: 4, ao: false, bloom: false, smaa: false, grass: 9000, trees: 0.8, particles: 0.8, aniso: 16 },
-  alta: { name: 'Alta', rays: 1, dust: 1, shadowEvery: 2, pr: 1.75, outPr: 2, tex: 1024, cascades: [24, 120], minScale: 0.7, shadow: 2048, shadowSoft: true, msaa: 4, ao: true, bloom: true, smaa: false, grass: 22000, trees: 1, particles: 1, aniso: 16 },
-  ultra: { name: 'Ultra', rays: 1, dust: 1, shadowEvery: 1, aoFull: true, pr: 2, outPr: 2, tex: 2048, cascades: [26, 150], minScale: 0.75, shadow: 3072, shadowSoft: true, msaa: 4, ao: true, bloom: true, smaa: false, grass: 42000, trees: 1, particles: 1, aniso: 16 }
+  baja: { name: 'Baja', shadowEvery: 3, pr: 1, outPr: 1.5, tex: 1024, cascades: [18, 80], minScale: 0.6, shadow: 1024, msaa: 0, ao: false, bloom: false, smaa: true, grass: 0, trees: 0.5, particles: 0.5, aniso: 4 },
+  media: { name: 'Media', rays: 0.8, dust: 0.6, shadowEvery: 2, pr: 1.5, outPr: 2, tex: 1024, cascades: [22, 100], minScale: 0.6, shadow: 1536, msaa: 4, ao: false, bloom: false, smaa: false, grass: 9000, trees: 0.8, particles: 0.8, aniso: 16 },
+  alta: { name: 'Alta', rays: 1, dust: 1, shadowEvery: 2, pr: 1.75, outPr: 2, tex: 1024, cascades: [24, 120], minScale: 0.7, shadow: 2048, msaa: 4, ao: true, bloom: true, smaa: false, grass: 22000, trees: 1, particles: 1, aniso: 16 },
+  ultra: { name: 'Ultra', rays: 1, dust: 1, shadowEvery: 1, pr: 2, outPr: 2, tex: 2048, cascades: [26, 150], minScale: 0.75, shadow: 3072, msaa: 4, ao: true, bloom: true, smaa: false, grass: 42000, trees: 1, particles: 1, aniso: 16 }
 };
 
 // sombras del sol en dos cascadas: una muy nítida alrededor del jugador y otra amplia para lo lejano.
@@ -286,7 +286,8 @@ export class Engine {
   setQuality(key) {
     const q = this.q = QUALITY[key] || QUALITY.alta; this.qKey = key; const r = this.renderer;
     r.shadowMap.type = THREE.PCFShadowMap; // (PCFSoft ya no existe: la suavidad la da el radio)
-    if (this.sun) this.sun.shadow.radius = q.shadowSoft ? 2 : 1;
+    // sombra suave en todas las calidades: el filtrado usa siempre 5 lecturas, el radio no cuesta nada
+    if (this.sun) this.sun.shadow.radius = 2;
     if (this.sun) {
       // el atlas de las dos cascadas mide el doble de ancho: se limita al tamaño máximo de textura del equipo
       const mx = this.renderer.capabilities.maxTextureSize || 4096, ms = Math.min(q.shadow, Math.floor(mx / 2));
@@ -296,7 +297,8 @@ export class Engine {
     this.buildComposer(); this.resize();
   }
   buildComposer() {
-    if (this.composer) this.composer.dispose();
+    // al cambiar de calidad se liberan también los búferes de cada efecto (antes solo los del compositor: fuga de memoria de GPU)
+    if (this.composer) { for (const p of this.composer.passes) if (p.dispose) p.dispose(); this.composer.dispose(); }
     const q = this.q, r = this.renderer;
     // multimuestreo (MSAA) en la escena: bordes limpios y, con alfa a cobertura, hojas e hierba sin dientes de sierra
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: q.msaa || 0 });
@@ -315,7 +317,8 @@ export class Engine {
           if (o.isPoints || o.isLine || o.isSprite || (m && !Array.isArray(m) && (m.transparent || m.alphaTest > 0)) || o.userData.noAO) { o.visible = false; cache.push(o); }
         });
       };
-      if (!q.aoFull) { const ss = ao.setSize.bind(ao); ao.setSize = (w, h) => ss(Math.max(1, w >> 1), Math.max(1, h >> 1)); } // a media resolución
+      // siempre a media resolución: a resolución completa costaba un 20 % del fotograma en ultra sin diferencia visible
+      { const ss = ao.setSize.bind(ao); ao.setSize = (w, h) => ss(Math.max(1, w >> 1), Math.max(1, h >> 1)); }
       c.addPass(ao);
     } else this.ao = null;
     // resplandor solo en lo muy brillante (fuego, sol, fogonazos) y de radio corto: no vela la imagen
