@@ -22,7 +22,7 @@ export class Bot {
     this.alertLevel = o.alert ? 1 : 0; this.speedMul = 1; this.hitT = 0; this.deadT = 0; this.grenT = 6 + Math.random() * 6;
     this.say = o.say; this.spotted = false; this.follow = o.follow;
     // marca sobre la cabeza de los compañeros: en plena batalla se distingue enseguida quién es de los tuyos
-    if (this.team === 'ally') { this.tag = new THREE.Sprite(tagMat().clone()); this.tag.scale.set(0.03, 0.03, 1); this.tag.renderOrder = 5; game.scene.add(this.tag); }
+    if (this.team === 'ally') { this.tag = { position: new THREE.Vector3(), visible: false, opacity: 0.85 }; tagLayer(game.scene).list.add(this.tag); }
   }
   get pos3() { return this.pos; }
   eye(out) { return out.set(this.pos.x, this.pos.y + (this.crouchK() > 0.5 ? 1.05 : 1.6), this.pos.z); }
@@ -97,7 +97,7 @@ export class Bot {
   // ---------- actualización ----------
   update(dt) {
     const g = this.g, m = this.model;
-    if (this.tag) { const td = Math.hypot(this.pos.x - g.p.pos.x, this.pos.z - g.p.pos.z); this.tag.visible = this.alive && td > 5 && td < 150; if (this.tag.visible) { this.tag.position.set(this.pos.x, this.pos.y + (this.crouchK() > 0.5 ? 1.45 : 2.0) + td * 0.004, this.pos.z); this.tag.material.opacity = Math.min(0.85, (td - 5) / 8); } }
+    if (this.tag) { const td = Math.hypot(this.pos.x - g.p.pos.x, this.pos.z - g.p.pos.z); this.tag.visible = this.alive && td > 5 && td < 150; if (this.tag.visible) { this.tag.position.set(this.pos.x, this.pos.y + (this.crouchK() > 0.5 ? 1.45 : 2.0) + td * 0.004, this.pos.z); this.tag.opacity = Math.min(0.85, (td - 5) / 8); } }
     if (!this.alive) { this.deadT += dt; m.update(dt, { x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, dead: true, hitDir: this.hitDir, t: g.time }); return; }
     if (this.follow != null && this.hitT < -8 && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + dt * 6);
     this.hitT -= dt; this.suppress = Math.max(0, this.suppress - dt * 0.4); this.grenT -= dt;
@@ -280,10 +280,40 @@ export class Bot {
     }
     return false;
   }
-  dispose() { if (this.tag) { this.g.scene.remove(this.tag); this.tag.material.dispose(); } this.model.dispose(this.g.scene); if (this.cover) this.cover.taken = null; }
+  dispose() { if (this.tag) { tagLayer(this.g.scene).list.delete(this.tag); this.tag = null; } this.model.dispose(this.g.scene); if (this.cover) this.cover.taken = null; }
 }
 const _e = new THREE.Vector3(), _t = new THREE.Vector3(), _t2 = new THREE.Vector3(), _c = new THREE.Vector3();
 // marca de compañero: rombo azul con borde oscuro, siempre del mismo tamaño en pantalla y visible tras las paredes
+// marcas de aliados: todas en una sola llamada de dibujo (antes un sprite y un material por soldado).
+// Reproduce el sprite sin atenuación: tamaño fijo en pantalla, sin profundidad, de lejos a cerca
+const TAGS = new WeakMap(), TAG_MAX = 48, _tv = new THREE.Vector3();
+function tagLayer(scene) {
+  let L = TAGS.get(scene); if (L) return L;
+  const g = new THREE.InstancedBufferGeometry(); const q = new THREE.PlaneGeometry(1, 1);
+  g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
+  const ip = new THREE.InstancedBufferAttribute(new Float32Array(TAG_MAX * 3), 3), ia = new THREE.InstancedBufferAttribute(new Float32Array(TAG_MAX), 1);
+  ip.setUsage(THREE.DynamicDrawUsage); ia.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iPos', ip); g.setAttribute('iA', ia); g.instanceCount = 0;
+  const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: tagMat().map }, size: { value: 0.03 } },
+    vertexShader: `attribute vec3 iPos; attribute float iA; uniform float size; varying vec2 vUv; varying float vA;
+      void main() { vUv = uv; vA = iA; vec4 mv = viewMatrix * vec4(iPos, 1.0); mv.xy += position.xy * size * -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying float vA;
+      void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb, c.a * vA); }`,
+    transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false });
+  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 5;
+  L = { list: new Set(), mesh }; TAGS.set(scene, L); scene.add(mesh);
+  // se rellena justo antes de cada dibujo de la escena (ya con la cámara colocada)
+  const sorted = [];
+  const prev = scene.onBeforeRender;
+  scene.onBeforeRender = function (r, sc, cam, ...rest) {
+    prev.call(this, r, sc, cam, ...rest);
+    sorted.length = 0; for (const t of L.list) if (t.visible && sorted.length < TAG_MAX) { t._d = _tv.copy(t.position).sub(cam.position).lengthSq(); sorted.push(t); }
+    sorted.sort((a, b) => b._d - a._d);
+    sorted.forEach((t, i) => { ip.setXYZ(i, t.position.x, t.position.y, t.position.z); ia.setX(i, t.opacity); });
+    g.instanceCount = sorted.length; mesh.visible = sorted.length > 0;
+    if (sorted.length) { ip.needsUpdate = true; ia.needsUpdate = true; }
+  };
+  return L;
+}
 let _tag = null;
 function tagMat() {
   if (_tag) return _tag;

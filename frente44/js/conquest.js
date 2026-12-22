@@ -3,6 +3,7 @@
 // cada «plaza» de la plantilla la ocupa hoy un bot o el jugador; para jugar en línea bastaría con que otras plazas
 // las ocupen personas.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WEAPONS } from './weapons.js';
 import { BattleUI } from './cqui.js';
 
@@ -53,15 +54,32 @@ export class Conquest {
     const s = this.g.scene; this.flagGroup = new THREE.Group(); s.add(this.flagGroup);
     const poleG = new THREE.CylinderGeometry(0.05, 0.06, 7, 8).translate(0, 3.5, 0), poleM = new THREE.MeshStandardMaterial({ color: 0x5a5148, roughness: 0.6, metalness: 0.4 });
     const flagG = new THREE.PlaneGeometry(1.5, 0.95, 6, 1).translate(0.77, 0, 0);
-    // anillo en el suelo que marca la zona (se ve de cerca, sin ocupar pantalla)
-    for (const p of this.points) {
-      const pole = new THREE.Mesh(poleG, poleM); pole.position.set(p.x, p.y, p.z); pole.castShadow = true;
-      const fm = new THREE.MeshStandardMaterial({ color: C3.none.clone(), roughness: 0.9, side: THREE.DoubleSide });
-      const flag = new THREE.Mesh(flagG, fm); flag.castShadow = true; pole.add(flag);
-      const ring = new THREE.Mesh(new THREE.RingGeometry(p.r - 0.25, p.r, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: C3.none.clone(), transparent: true, opacity: 0.35, depthWrite: false }));
-      ring.position.set(p.x, p.y + 0.06, p.z); ring.renderOrder = 3;
-      this.flagGroup.add(pole, ring); p.flag = flag; p.fm = fm; p.ring = ring;
-    }
+    // las 5 banderas se dibujan juntas: mástiles en una sola malla, telas como instancias (color por bandera)
+    // y anillos en una malla con color por vértice: 3 llamadas de dibujo en vez de 15 (y 2 de sombra en vez de 10)
+    const pts = this.points, rings = [];
+    const poles = new THREE.Mesh(mergeGeometries(pts.map(p => poleG.clone().translate(p.x, p.y, p.z))), poleM); poles.castShadow = true; poleG.dispose();
+    const flags = this.flags = new THREE.InstancedMesh(flagG, new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide }), pts.length);
+    flags.castShadow = true; flags.frustumCulled = false;
+    pts.forEach((p, i) => {
+      p.col = C3.none.clone(); p.fi = i; flags.setColorAt(i, p.col);
+      // anillo en el suelo que marca la zona (se ve de cerca, sin ocupar pantalla)
+      rings.push(new THREE.RingGeometry(p.r - 0.25, p.r, 48).rotateX(-Math.PI / 2).translate(p.x, p.y + 0.06, p.z));
+    });
+    const rg = mergeGeometries(rings); rings.forEach(r => r.dispose());
+    rg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(rg.attributes.position.count * 3), 3));
+    let o = 0; for (const p of pts) { p.rv = [o, rings[p.fi].attributes.position.count]; o += p.rv[1]; }
+    const ring = this.rings = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false })); ring.renderOrder = 3;
+    this.flagGroup.add(poles, flags, ring);
+    this._fo = new THREE.Object3D();
+    for (const p of pts) this.setFlag(p, 0, 0);
+  }
+  // altura (0-1), giro y color de la bandera de un punto
+  setFlag(p, k, rot) {
+    const o = this._fo; o.position.set(p.x, p.y + 1.6 + k * 4.9, p.z); o.rotation.set(0, rot, 0); o.updateMatrix();
+    this.flags.setMatrixAt(p.fi, o.matrix); this.flags.instanceMatrix.needsUpdate = true;
+    this.flags.setColorAt(p.fi, p.col); this.flags.instanceColor.needsUpdate = true;
+    const ca = this.rings.geometry.attributes.color, [a, n] = p.rv;
+    if (ca.getX(a) !== p.col.r || ca.getY(a) !== p.col.g || ca.getZ(a) !== p.col.b) { for (let i = a; i < a + n; i++) ca.setXYZ(i, p.col.r, p.col.g, p.col.b); ca.needsUpdate = true; }
   }
   // ---------- refuerzos ----------
   // puntos donde puede reaparecer un bando: los suyos sin enemigos dentro
@@ -125,8 +143,7 @@ export class Conquest {
       if (p.owner !== before) this.onFlip(p, before);
       // bandera: sube con el avance y toma el color de quien la tiene
       const k = Math.abs(p.prog), side = p.prog > 0 ? 'ally' : 'axis';
-      p.fm.color.copy(C3.none).lerp(C3[side], k); p.flag.position.y = 1.6 + k * 4.9;
-      p.flag.rotation.y = Math.sin(g.time * 1.3 + p.x) * 0.25; p.ring.material.color.copy(p.fm.color);
+      p.col.copy(C3.none).lerp(C3[side], k); this.setFlag(p, k, Math.sin(g.time * 1.3 + p.x) * 0.25);
     }
     // sangría de refuerzos: quien tiene más puntos desgasta al otro
     const own = { ally: 0, axis: 0 }; for (const p of this.points) if (p.owner) own[p.owner]++;

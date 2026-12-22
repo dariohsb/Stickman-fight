@@ -70,7 +70,7 @@ const _o = new THREE.Object3D();
 class DecalPool {
   constructor(scene, geo, mat, max) {
     this.max = max; this.i = 0;
-    const m = this.mesh = new THREE.InstancedMesh(geo, mat, max); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 1;
+    const m = this.mesh = new THREE.InstancedMesh(geo, mat, max); m.count = 0; m.visible = false; m.frustumCulled = false; // vacío no se dibuja m.receiveShadow = true; m.renderOrder = 1;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m);
   }
   add(point, normal, size, spin = Math.random() * 6.28) {
@@ -78,7 +78,7 @@ class DecalPool {
     _o.lookAt(point.x + normal.x, point.y + normal.y, point.z + normal.z); _o.rotateZ(spin); _o.updateMatrix();
     const m = this.mesh; m.setMatrixAt(this.i, _o.matrix);
     m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(this.i * 16, 16); m.instanceMatrix.needsUpdate = true;
-    this.i = (this.i + 1) % this.max; m.count = Math.min(this.max, m.count + 1);
+    this.i = (this.i + 1) % this.max; m.count = Math.min(this.max, m.count + 1); m.visible = true;
   }
 }
 
@@ -113,7 +113,7 @@ export class FX {
   }
   // limpia marcas, partículas, trazadoras y luces de la partida anterior
   reset() {
-    for (const d of Object.values(this.decals)) { d.mesh.count = 0; d.i = 0; }
+    for (const d of Object.values(this.decals)) { d.mesh.count = 0; d.i = 0; d.mesh.visible = false; }
     this.smoke.p.length = 0; this.glow.p.length = 0; this.smoke.update(0); this.glow.update(0);
     for (const t of this.tracers) this.scene.remove(t.m); this.tracers.length = 0;
     for (const L of this.lights) { L.t = L.max = 0; L.l.intensity = 0; L.l.position.set(0, -500, 0); }
