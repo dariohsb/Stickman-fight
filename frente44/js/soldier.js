@@ -11,6 +11,7 @@ export function mergeParts(parts) {
   const pos = [], nor = [], col = [], c = new THREE.Color();
   for (const p of parts) {
     const g0 = p.g;
+    if (LOW && p.fine) { g0.dispose(); continue; } // detalles que de lejos no se ven (ojos, cejas, labios)
     if (p.s) g0.scale(p.s[0], p.s[1], p.s[2]);
     if (p.r) { if (p.r[0]) g0.rotateX(p.r[0]); if (p.r[1]) g0.rotateY(p.r[1]); if (p.r[2]) g0.rotateZ(p.r[2]); }
     if (p.t) g0.translate(p.t[0], p.t[1], p.t[2]);
@@ -29,15 +30,18 @@ export function mergeParts(parts) {
   return out;
 }
 const Box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const Sph = (r, a = 12, b = 9) => new THREE.SphereGeometry(r, a, b);
-const Cap = (r, l, a = 4, b = 10) => new THREE.CapsuleGeometry(r, l, a, b);
-const Cyl = (t, b, h, s = 12) => new THREE.CylinderGeometry(t, b, h, s);
+// LOW: versión de pocos polígonos para soldados lejanos (mismas piezas y huesos, la mitad de segmentos)
+let LOW = false;
+const lo = (n, min) => LOW ? Math.max(min, Math.round(n * 0.5)) : n;
+const Sph = (r, a = 12, b = 9) => new THREE.SphereGeometry(r, lo(a, 5), lo(b, 4));
+const Cap = (r, l, a = 4, b = 10) => new THREE.CapsuleGeometry(r, l, lo(a, 1), lo(b, 5));
+const Cyl = (t, b, h, s = 12) => new THREE.CylinderGeometry(t, b, h, lo(s, 5));
 const RX = Math.PI / 2;
 // perfil de revolución [radio, altura] de abajo arriba: formas orgánicas sin aristas
-const Lathe = (prof, seg = 14) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+const Lathe = (prof, seg = 14) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), lo(seg, 6));
 // cabeza: esfera deformada (mandíbula más estrecha, mentón adelantado, sienes planas)
 function headGeo() {
-  const g = new THREE.SphereGeometry(6.5, 22, 16), p = g.attributes.position;
+  const g = new THREE.SphereGeometry(6.5, lo(22, 6), lo(16, 5)), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const t = y / 6.5;
     z *= 0.9 * (t < 0 ? 0.8 + 0.2 * (1 + t) : 1);
@@ -60,7 +64,7 @@ function helmetGeo(kind) {
     for (let i = 1; i <= 9; i++) { const a = i / 9 * Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * 7.9, 0.4 + Math.sin(a) * 7.4)); }
   }
   pts.push(new THREE.Vector2(0.01, pts[pts.length - 1].y));
-  const g = new THREE.LatheGeometry(pts, 20);
+  const g = new THREE.LatheGeometry(pts, lo(20, 6));
   if (kind !== 'm1') { // el faldón baja más por detrás y por los lados
     const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < 0) { const x = p.getX(i); p.setY(i, y * (1 + Math.max(0, -x) * 0.06) - (x > 3 ? (x - 3) * 0.18 : 0) * -1); } }
     g.computeVertexNormals();
@@ -73,8 +77,13 @@ const UNIF = {
   axis: { tunic: '#62655c', tunic2: '#575b52', pants: '#54574f', web: '#1c1a18', boots: '#141312', legg: null, helmet: '#4d514c', skin: ['#c99e80', '#bb8f70', '#ad8262'], hair: ['#5a4630', '#2a2018', '#a07850', '#3a2a1c'] }
 };
 const cache = new Map();
-function bodyParts(team, v) {
-  const key = team + v; let P = cache.get(key); if (P) return P;
+function bodyParts(team, v, low) {
+  const key = team + v + (low ? 'L' : ''); let P = cache.get(key); if (P) return P;
+  LOW = !!low; try { P = buildBody(team, v, key); } finally { LOW = false; }
+  cache.set(key, P); return P;
+}
+function buildBody(team, v, key) {
+  let P;
   const u = UNIF[team], h = hashS(key);
   const skin = u.skin[h % u.skin.length], hair = u.hair[(h >> 3) % u.hair.length];
   const cloth = (h >> 6) & 1 ? u.tunic : u.tunic2, pants = u.pants, web = u.web, boots = u.boots;
@@ -115,15 +124,15 @@ function bodyParts(team, v) {
     { g: Cyl(0.55, 1.05, 2.9, 6), r: [0, 0, -0.32], t: [6.35, 5.3, 0], c: skin },
     { g: Sph(0.75, 8, 6), t: [6.85, 4.1, 0], c: skin },
     { g: Cap(0.85, 4.4, 3, 8), r: [RX, 0, 0], t: [5.45, 8.0, 0], c: shade(skin, 0.96) },
-    { g: Box(0.4, 0.42, 2.3), t: [5.95, 2.9, 0], c: lip }
+    { g: Box(0.4, 0.42, 2.3), t: [5.95, 2.9, 0], c: lip, fine: 1 }
   ];
   for (const s of [-1, 1]) head.push({ g: Sph(1.7, 10, 8), s: [0.8, 0.7, 1], t: [4.7, 5.5, s * 3.0], c: skin });
   for (const s of [-1, 1]) {
     head.push({ g: Sph(1.5, 7, 6), s: [0.55, 1, 1], t: [-0.4, 6, s * 6.1], c: skin });
     head.push({ g: Box(0.6, 1.5, 2.6), t: [5.5, 7.25, s * 2.35], c: shade(skin, 0.62) }); // cuenca del ojo
-    head.push({ g: Sph(0.7, 8, 6), s: [0.4, 0.6, 1], t: [5.8, 7.15, s * 2.35], c: '#b9b1a3' });
-    head.push({ g: Sph(0.42, 8, 6), s: [0.5, 1, 1], t: [6.0, 7.15, s * 2.3], c: '#1d140e' });
-    head.push({ g: Box(0.8, 0.55, 2.4), r: [s * 0.12, 0, 0], t: [6.05, 8.75, s * 2.45], c: hair });
+    head.push({ g: Sph(0.7, 8, 6), s: [0.4, 0.6, 1], t: [5.8, 7.15, s * 2.35], c: '#b9b1a3', fine: 1 });
+    head.push({ g: Sph(0.42, 8, 6), s: [0.5, 1, 1], t: [6.0, 7.15, s * 2.3], c: '#1d140e', fine: 1 });
+    head.push({ g: Box(0.8, 0.55, 2.4), r: [s * 0.12, 0, 0], t: [6.05, 8.75, s * 2.45], c: hair, fine: 1 });
   }
   head.push({ g: Box(4, 3.4, 13), t: [-3.6, 7.4, 0], c: hair });
   // casco con barboquejo
@@ -147,7 +156,7 @@ function bodyParts(team, v) {
   ];
   const hg = mergeParts(head); hg.scale(0.78, 0.78, 0.78); hg.translate(0, 0.2, 0);
   P = { pelvis: mergeParts(pelvis), torso: mergeParts(torso), head: hg, thigh: mergeParts(thigh), shin: mergeParts(shin), upper: mergeParts(upper), fore: mergeParts(fore) };
-  cache.set(key, P); return P;
+  return P;
 }
 
 // armas en tercera persona (espacio del arma: cañón hacia +x, empuñadura en el origen)
@@ -219,18 +228,21 @@ function ik(sh, el, target, pole) {
 
 // detalle de tela: variación de tono y trama fina sobre el color por vértice (programa compartido)
 function clothDetail(mat) {
-  mat.customProgramCacheKey = () => 'cloth1';
+  mat.customProgramCacheKey = () => 'cloth2';
   mat.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCP = position;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float gunK; varying vec3 vCP; varying float vGun;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCP = position; vGun = gunK;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vCP;
+      varying vec3 vCP; varying float vGun;
       float cH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
       float cN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(mix(cH(i), cH(i + vec3(1,0,0)), f.x), mix(cH(i + vec3(0,1,0)), cH(i + vec3(1,1,0)), f.x), f.y),
                    mix(mix(cH(i + vec3(0,0,1)), cH(i + vec3(1,0,1)), f.x), mix(cH(i + vec3(0,1,1)), cH(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       { float n = cN(vCP * 0.35) * 0.6 + cN(vCP * 1.3) * 0.4; float weave = sin(vCP.x * 9.0 + vCP.y * 9.0) * sin(vCP.y * 9.0 - vCP.z * 9.0);
-        diffuseColor.rgb *= 0.84 + n * 0.26 + weave * 0.025; }`)
+        diffuseColor.rgb *= mix(0.84 + n * 0.26 + weave * 0.025, 1.0, vGun); }`)
+      // el arma: más lisa y algo metálica (antes era otra malla con su propio material)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.5, vGun);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, 0.35, vGun);')
       .replace('#include <common>', '#include <common>\nuniform float uRim, uFogK;')
       // luz de contorno: separa la silueta del fondo (más fuerte cuanto más lejos)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -253,41 +265,44 @@ export class Soldier {
     const piv = (parent, x, y, z) => { const p = new THREE.Bone(); p.position.set(x, y, z); parent.add(p); return p; };
     // el cuerpo es una sola malla con piel rígida (cada vértice sigue a un hueso): 1 llamada de dibujo en vez de 11
     const bodyB = new THREE.Bone(); body.add(bodyB);
-    const parts = [[P.pelvis, bodyB]];
-    this.spine = piv(body, 0, 31, 0); parts.push([P.torso, this.spine]);
-    this.head = piv(this.spine, 0, 24, 0); parts.push([P.head, this.head]);
+    const parts = [['pelvis', bodyB]];
+    this.spine = piv(body, 0, 31, 0); parts.push(['torso', this.spine]);
+    this.head = piv(this.spine, 0, 24, 0); parts.push(['head', this.head]);
     this.hipL = piv(body, 0, 28, -4.4); this.hipR = piv(body, 0, 28, 4.4);
     this.kneeL = piv(this.hipL, 0, -13.5, 0); this.kneeR = piv(this.hipR, 0, -13.5, 0);
-    for (const [a, b] of [[this.hipL, this.kneeL], [this.hipR, this.kneeR]]) parts.push([P.thigh, a], [P.shin, b]);
+    for (const [a, b] of [[this.hipL, this.kneeL], [this.hipR, this.kneeR]]) parts.push(['thigh', a], ['shin', b]);
     this.shL = piv(this.spine, 0, 19.4, -10.4); this.shR = piv(this.spine, 0, 19.4, 10.4);
     this.elL = piv(this.shL, 0, -UA, 0); this.elR = piv(this.shR, 0, -UA, 0);
-    for (const [a, b] of [[this.shL, this.elL], [this.shR, this.elR]]) parts.push([P.upper, a], [P.fore, b]);
-    const bones = [bodyB, this.spine, this.head, this.hipL, this.hipR, this.kneeL, this.kneeR, this.shL, this.shR, this.elL, this.elR];
+    for (const [a, b] of [[this.shL, this.elL], [this.shR, this.elR]]) parts.push(['upper', a], ['fore', b]);
+    // el arma es un hueso más (colgado del torso): cuerpo y arma se dibujan juntos, en 1 llamada en vez de 2
+    const gm = gunModel(this.weapon); this.gunInfo = gm;
+    this.gun = new THREE.Bone(); this.spine.add(this.gun); parts.push(['gun', this.gun]);
+    const bones = [bodyB, this.spine, this.head, this.hipL, this.hipR, this.kneeL, this.kneeR, this.shL, this.shR, this.elL, this.elR, this.gun];
     g.updateMatrixWorld(true);
-    if (!P.skinGeo) {
+    // geometría con piel (una por variante y nivel de detalle, compartida por todos los soldados iguales)
+    const skinGeo = (P) => {
+      const ck = 'skin_' + this.weapon; if (P[ck]) return P[ck];
       const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), m = new THREE.Matrix4(), geos = [];
-      for (const [geo, bone] of parts) {
+      for (const [key, bone] of parts) { const geo = key === 'gun' ? gm.geo : P[key];
         const gg = geo.index ? geo.toNonIndexed() : geo.clone(); gg.applyMatrix4(m.multiplyMatrices(inv, bone.matrixWorld));
         const n = gg.attributes.position.count, bi = bones.indexOf(bone), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
         for (let i = 0; i < n; i++) { si[i * 4] = bi; sw[i * 4] = 1; }
         gg.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); gg.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-        for (const a of Object.keys(gg.attributes)) if (!['position', 'normal', 'color', 'skinIndex', 'skinWeight'].includes(a)) gg.deleteAttribute(a);
+        gg.setAttribute('gunK', new THREE.Float32BufferAttribute(new Float32Array(n).fill(key === 'gun' ? 1 : 0), 1)); // material del arma (metal y madera)
+        for (const a of Object.keys(gg.attributes)) if (!['position', 'normal', 'color', 'skinIndex', 'skinWeight', 'gunK'].includes(a)) gg.deleteAttribute(a);
         geos.push(gg);
       }
-      P.skinGeo = mergeGeometries(geos, false);
-      // oclusión por altura: piernas y botas más en sombra que el pecho (da volumen a la figura)
-      { const pa = P.skinGeo.attributes.position, ca = P.skinGeo.attributes.color; for (let i = 0; i < pa.count; i++) { const y = pa.getY(i), k = 0.7 + 0.3 * Math.min(1, Math.max(0, y / 42)); ca.setXYZ(i, ca.getX(i) * k, ca.getY(i) * k, ca.getZ(i) * k); } }
-    }
-    const sm = this.skin = new THREE.SkinnedMesh(P.skinGeo, mat); sm.castShadow = true; sm.receiveShadow = true;
+      const sg = P[ck] = mergeGeometries(geos, false);
+      // oclusión por altura: piernas y botas más en sombra que el pecho (da volumen a la figura; el arma no)
+      { const pa = sg.attributes.position, ca = sg.attributes.color, gk = sg.attributes.gunK; for (let i = 0; i < pa.count; i++) { if (gk.getX(i) > 0.5) continue; const y = pa.getY(i), k = 0.7 + 0.3 * Math.min(1, Math.max(0, y / 42)); ca.setXYZ(i, ca.getX(i) * k, ca.getY(i) * k, ca.getZ(i) * k); } }
+      return sg;
+    };
+    this.geoHi = skinGeo(P); this.geoLo = skinGeo(bodyParts(o.team, (o.seed || 0) % 6, true)); this.lowOn = false;
+    const sm = this.skin = new THREE.SkinnedMesh(this.geoHi, mat); sm.castShadow = true; sm.receiveShadow = true;
     root.add(sm); sm.updateMatrixWorld(true); sm.bind(new THREE.Skeleton(bones));
     sm.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 30, 0), 80); // holgada: cubre también el cuerpo caído
     this.meshes.push(sm);
-    // arma
-    const gm = gunModel(this.weapon);
-    this.gunMat = _gunMat || (_gunMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 }));
-    this.gun = new THREE.Group(); const gmesh = new THREE.Mesh(gm.geo, this.gunMat); gmesh.castShadow = true; this.meshes.push(gmesh); this.gun.add(gmesh); this.spine.add(this.gun);
-    this.gunInfo = gm;
-    this.flash = null;
+    this.flash = null; this.gunShown = true;
     this.J = { spine: this.spine, head: this.head, hipL: this.hipL, hipR: this.hipR, kneeL: this.kneeL, kneeR: this.kneeR };
     this.T = {}; for (const k in this.J) this.T[k] = [0, 0, 0];
     this.yaw = 0; this.walk = 0; this.spd = 0; this.aimK = 0; this.crouchK = 0; this.fall = 0; this.seed = (o.seed || 0) * 1.37;
@@ -343,10 +358,10 @@ export class Soldier {
     for (const key in this.T) { const r = this.J[key].rotation, a = this.T[key]; r.x += (a[0] - r.x) * kk; r.y += (a[1] - r.y) * kk; r.z += (a[2] - r.z) * kk; }
     // ---- arma y brazos (IK) ----
     const gun = this.gun, gi = this.gunInfo;
-    if (downed) { gun.visible = false; this.limpArms(dt); }
-    else if (this.throwT >= 0) { this.throwT += dt; this.throwPose(); gun.visible = true; this.placeGun(0, pitch); this.ikArm(this.shL, this.elL, gi.grips.l, new THREE.Vector3(0, -1, -1)); if (this.throwT > 1.0) this.throwT = -1; }
+    if (downed) { this.showGun(false); this.limpArms(dt); }
+    else if (this.throwT >= 0) { this.throwT += dt; this.throwPose(); this.showGun(true); this.placeGun(0, pitch); this.ikArm(this.shL, this.elL, gi.grips.l, new THREE.Vector3(0, -1, -1)); if (this.throwT > 1.0) this.throwT = -1; }
     else {
-      gun.visible = true;
+      this.showGun(true);
       this.placeGun(this.aimK, pitch);
       this.ikArm(this.shR, this.elR, gi.grips.r, _pR);
       if (this.reloadK > 0.05) { const t = s.t * 5; const tgt = new THREE.Vector3(gi.grips.l[0] - 4 * this.reloadK, gi.grips.l[1] - 6 * this.reloadK + Math.sin(t) * 1.2 * this.reloadK, gi.grips.l[2]); this.ikArm(this.shL, this.elL, tgt.toArray(), _pL); }
@@ -355,6 +370,8 @@ export class Soldier {
     if (this.flash) { this.flash.visible = this.flashT > 0; this.flashT -= dt; if (this.flash.visible) this.flash.material.rotation = Math.random() * 6; }
   }
   // posición del arma en el espacio de la columna: apuntando (al hombro) o baja
+  // el arma forma parte de la malla del cuerpo: se oculta encogiendo su hueso
+  showGun(v) { if (v !== this.gunShown) { this.gunShown = v; this.gun.scale.setScalar(v ? 1 : 1e-4); } }
   placeGun(aim, pitch) {
     const gun = this.gun, lowP = _lowP, aimP = _aimP;
     const big = this.weapon === 'mg42';
@@ -396,11 +413,13 @@ export class Soldier {
   kneePos(out, r) { this.g.updateMatrixWorld(); return out.set(0, 0, 0).applyMatrix4((r ? this.kneeR : this.kneeL).matrixWorld); }
   // nivel de detalle: lejos no proyecta sombra; muy lejos no se dibuja. El contorno y la niebla reducida hacen que
   // un soldado se distinga del fondo (más cuanto más lejos) sin parecer un objeto brillante de cerca
-  lod(dist) { const vis = dist < 260, sh = dist < 45, k = Math.min(1, Math.max(0, (dist - 10) / 70)); this.mat.userData.uRim.value = 0.2 + k * 0.6; this.mat.userData.uFogK.value = 1 - k * 0.7; this.g.visible = vis; if (sh !== this.shadowOn) { this.shadowOn = sh; for (const m of this.meshes) m.castShadow = sh; } }
+  lod(dist) {
+    // a partir de ~25 m, el cuerpo de pocos polígonos (con margen para que no alterne en el límite)
+    const low = this.lowOn ? dist > 22 : dist > 26; if (low !== this.lowOn) { this.lowOn = low; this.skin.geometry = low ? this.geoLo : this.geoHi; }
+    const vis = dist < 260, sh = dist < 45, k = Math.min(1, Math.max(0, (dist - 10) / 70)); this.mat.userData.uRim.value = 0.2 + k * 0.6; this.mat.userData.uFogK.value = 1 - k * 0.7; this.g.visible = vis; if (sh !== this.shadowOn) { this.shadowOn = sh; for (const m of this.meshes) m.castShadow = sh; } }
   setHit(v) { this.mat.emissive.setRGB(v * 0.5, 0, 0); }
   dispose(scene) { scene.remove(this.g); this.mat.dispose(); this.skin.skeleton.dispose(); }
 }
-let _gunMat = null;
 const _z = new THREE.Vector3(0, 0, 1);
 const _pR = new THREE.Vector3(0, -0.6, 1), _pL = new THREE.Vector3(0, -1, -0.7);
 const _lowP = new THREE.Vector3(6, 6, 3), _aimP = new THREE.Vector3(4, 15.5, 7.5);
