@@ -102,7 +102,7 @@ function startMission() {
   if (app.game) { app.game.dispose(); app.game = null; }
   app.fx.reset();
   const lo = app.settings.loadout === 'asalto' ? ['thompson', 'colt'] : ['garand', 'colt'];
-  app.game = new Game(app, { diff: app.settings.diff, loadout: lo });
+  app.game = new Game(app, { diff: app.settings.diff, loadout: lo, mode: app.mode });
   app.game.warmShaders();
   $('#menu').hidden = true; $('#pause').hidden = true; $('#end').hidden = true; app.hud.show(true);
   app.state = 'playing'; app.portraitT = 0; document.body.classList.remove('paused', 'needRotate'); document.body.classList.add('playing'); Input.resetTouch();
@@ -129,6 +129,7 @@ app.endMission = (r) => {
     if (app.game !== gm || app.state === 'menu') return; // se reinició o salió mientras tanto
     app.state = 'end'; $('#pause').hidden = true; document.body.classList.remove('playing', 'paused', 'needRotate'); Input.resetTouch(); if (document.pointerLockElement) document.exitPointerLock();
     $('#end').hidden = false; $('#touch').hidden = true; app.hud.show(false);
+    if (r.mode === 'conquest') return endBattle(r);
     $('#endTitle').textContent = r.win ? 'Misión cumplida' : 'Caído en combate';
     $('#endText').textContent = r.win ? 'Los planos de defensa llegan al mando aliado. Le Mesnil-Sauveur es libre.' : 'La operación tendrá que esperar. Inténtalo de nuevo.';
     const m = Math.floor(r.time / 60), s = Math.floor(r.time % 60);
@@ -136,6 +137,23 @@ app.endMission = (r) => {
     $('#end').classList.toggle('win', r.win);
   }, r.win ? 600 : 0);
 };
+// resultados del campo de batalla
+function endBattle(r) {
+  const c = r.cq, m = Math.floor(r.time / 60), s = Math.floor(r.time % 60);
+  $('#endTitle').textContent = r.win ? 'Victoria' : 'Derrota';
+  $('#endText').textContent = r.win ? 'El enemigo se ha quedado sin refuerzos. Le Mesnil-Sauveur es nuestro.' : 'Nos hemos quedado sin refuerzos. El enemigo controla el pueblo.';
+  $('#endStats').innerHTML = [['Refuerzos', `${c.tickets.ally} – ${c.tickets.axis}`], ['Duración', `${m}:${String(s).padStart(2, '0')}`], ['Bajas', r.kills], ['Muertes', c.deaths], ['Puntos capturados', c.captured], ['Precisión', r.acc + ' %'], ['Disparos a la cabeza', r.heads], ['Dificultad', r.diff]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
+  $('#end').classList.toggle('win', r.win);
+}
+// el mismo panel de preparación sirve para los dos modos
+function brief(mode) {
+  app.mode = mode; const cq = mode === 'conquest';
+  $('#briefTitle').textContent = cq ? 'Campo de batalla — Conquista' : 'Operación Amanecer';
+  $('#briefCq').hidden = !cq; $('#briefCamp').hidden = cq;
+  $('#goBtn').textContent = cq ? 'Comenzar batalla' : 'Comenzar misión';
+  $('#restartBtn').textContent = cq ? 'Reiniciar batalla' : 'Reiniciar misión';
+  setPanel('brief');
+}
 
 // ajustes
 function fillSettings() {
@@ -157,7 +175,8 @@ function readSettings() {
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
-  if (a === 'play') setPanel('brief');
+  if (a === 'play') brief('campaign');
+  else if (a === 'bf') brief('conquest');
   else if (a === 'go') startMission();
   else if (a === 'settings') { fillSettings(); setPanel('settings'); app.settingsFrom = app.state; }
   else if (a === 'controls') setPanel('controls');

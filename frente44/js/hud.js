@@ -15,6 +15,8 @@ export class HUD {
     this.hpBar = $('#hp i'); this.cross = $('#cross'); this.hitm = $('#hitm'); this.prm = $('#prompt'); this.prmT = $('#prompt span'); this.prmB = $('#prompt i');
     this.radioBox = $('#radio'); this.dmg = $('#dmg'); this.gw = $('#gwarn'); this.fps = $('#fps');
     this.useBtn = $('#useBtn'); this.useT = this.useBtn.querySelector('span'); this.useB = this.useBtn.querySelector('i'); this.tGren = $('#tGren'); this.bCrouch = $('.b-crouch');
+    this.cq = $('#cq'); this.tkA = $('#tkA'); this.tkX = $('#tkX'); this.cqPts = $('#cqPts'); this.cqCap = $('#cqCap'); this.cqCapT = $('#cqCap span'); this.cqCapB = $('#cqCap u');
+    this.resp = $('#respawn'); this.respT = $('#respawn span');
     this.hitT = 0; this.dirs = []; this.frames = 0; this.fpsT = 0;
     this._v = new THREE.Vector3();
   }
@@ -49,6 +51,7 @@ export class HUD {
     this.hitT -= dt; S(this.hitm, 'opacity', Math.max(0, this.hitT / 0.22).toFixed(2));
     // brújula
     this.compass(g);
+    this.conquest(g);
     // marcador del objetivo
     const o = g.objective && g.objective.target;
     if (o && !g.ended) {
@@ -71,6 +74,26 @@ export class HUD {
     if (this.gw._h !== gh) { this.gw.innerHTML = gh; this.gw._h = gh; }
     // fps
     if (g.settings.fps) { this.frames++; this.fpsT += dt; if (this.fpsT > 0.5) { this.fps.textContent = Math.round(this.frames / this.fpsT) + ' fps'; this.frames = 0; this.fpsT = 0; } this.fps.hidden = false; } else this.fps.hidden = true;
+  }
+  // campo de batalla: refuerzos, puntos (dueño y si se está disputando), barra de captura y cuenta atrás al caer
+  conquest(g) {
+    const cq = g.cq; if (!cq) { if (!this.cq.hidden) { this.cq.hidden = true; this.resp.hidden = true; } return; }
+    if (this.cq.hidden) { this.cq.hidden = false; this.cqPts.innerHTML = cq.points.map(p => `<i>${p.id}</i>`).join(''); this.ptEls = [...this.cqPts.children]; }
+    T(this.tkA, String(cq.tickets.ally)); T(this.tkX, String(cq.tickets.axis));
+    let inside = null; const P = g.p.pos;
+    cq.points.forEach((p, i) => {
+      const el = this.ptEls[i], cls = (p.owner || '') + (p.contested || (p.owner && p.n[p.owner === 'ally' ? 'axis' : 'ally'] > 0) ? ' hot' : '');
+      if (el._c !== cls) { el._c = cls; el.className = cls; }
+      if (!g.p.dead && Math.hypot(P.x - p.x, P.z - p.z) < p.r) inside = p;
+    });
+    if (inside) {
+      const p = inside, k = p.prog, txt = p.contested ? `${p.id} — ${p.name}: en disputa` : p.owner === 'ally' && k >= 0.999 ? `${p.id} — ${p.name}: bajo control` : `${p.id} — ${p.name}: ${k >= 0 ? 'capturando' : 'neutralizando'}`;
+      if (this.cqCap.hidden) this.cqCap.hidden = false; T(this.cqCapT, txt);
+      S(this.cqCapB, 'width', Math.round(Math.abs(k) * 100) + '%'); S(this.cqCapB, 'background', k >= 0 ? '#6aa0ea' : '#d8644f');
+    } else if (!this.cqCap.hidden) this.cqCap.hidden = true;
+    const dead = g.p.dead && cq.playerRespawn != null;
+    if (this.resp.hidden === dead) this.resp.hidden = !dead;
+    if (dead) T(this.respT, cq.tickets.ally > 0 ? String(Math.max(1, Math.ceil(cq.playerRespawn))) : '—');
   }
   compass(g) {
     const c = this.cx, W = this.cmp.width, H = this.cmp.height, yaw = g.p.yaw, fov = 1.9;

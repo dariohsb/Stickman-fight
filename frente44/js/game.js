@@ -5,6 +5,7 @@ import { Bot } from './ai.js';
 import { WEAPONS, ViewModel } from './weapons.js';
 import { gunModel, SOLDIER_SCALE, _flashMat } from './soldier.js';
 import { Input } from './input.js';
+import { Conquest } from './conquest.js';
 
 export const DIFFS = {
   recluta: { name: 'Recluta', aiSpread: 0.075, dmgTaken: 0.55, react: 0.7, reactDelay: 1.5, sight: 0.85 },
@@ -43,7 +44,10 @@ export class Game {
     this.grenadeTeamT = { ally: 0, axis: 0 };
     this.sunVis = true; this.sunT = 0;
     this.objective = null;
-    this.setupMission();
+    // modo: campaña (misión por fases) o campo de batalla (conquista con reaparición)
+    this.mode = o.mode === 'conquest' ? 'conquest' : 'campaign';
+    if (this.mode === 'conquest') { this.phase = 1; this.triggers = []; this.interacts = []; this.cq = new Conquest(this); }
+    else this.setupMission();
   }
   get actors() { return [this.player, ...this.bots]; }
   spawn(o) { const b = new Bot(this, o); this.bots.push(b); return b; }
@@ -196,12 +200,14 @@ export class Game {
       for (const b of this.bots) if (b.alive && b.team !== shooter.team && b.pos.distanceTo(wh.point) < 2.5) b.suppress = Math.min(1.5, b.suppress + 0.35);
     }
     // ruido del disparo
-    for (const b of this.bots) if (b.alive && b.team !== shooter.team) b.hear(o, shooter.isPlayer ? 90 : 60, shooter.pos);
+    // (en el campo de batalla se oye a menos distancia: si no, con tantos disparos nadie dejaría de combatir para ir a los puntos)
+    for (const b of this.bots) if (b.alive && b.team !== shooter.team) b.hear(o, (shooter.isPlayer ? 90 : 60) * (this.cq ? 0.45 : 1), shooter.pos);
     if (!shooter.isPlayer) { this.fx.muzzle(o, dir, d.sound === 'mg42'); this.audio.shot(d.sound, o.x, o.y, o.z, false); }
   }
   onKill(b, by, zone) {
     if (by.isPlayer) { this.p.stats.kills++; if (zone === 'head') this.p.stats.heads++; }
-    if (b.team === 'ally') this.radio(null, b.name + ' ha caído.', true);
+    if (b.team === 'ally' && b.name) this.radio(null, b.name + ' ha caído.', true);
+    if (this.cq) this.cq.onKill(b);
     // deja su arma en el suelo
     const key = b.weapon === 'mg42' ? null : b.weapon;
     if (key) this.dropWeapon(key, b.pos.x + Math.cos(b.yaw) * 0.6, b.pos.z + Math.sin(b.yaw) * 0.6, Math.floor(WEAPONS[key].mag * (1 + Math.random() * 1.5)));
@@ -282,7 +288,8 @@ export class Game {
     this.p.update(dt);
     for (const b of this.bots) b.update(dt);
     // retirar cadáveres antiguos lejanos
-    for (let i = this.bots.length - 1; i >= 0; i--) { const b = this.bots[i]; if (!b.alive && b.deadT > 30 && b.pos.distanceTo(this.p.pos) > 40) { b.dispose(); this.bots.splice(i, 1); } }
+    if (this.cq) this.cq.update(dt);
+    else for (let i = this.bots.length - 1; i >= 0; i--) { const b = this.bots[i]; if (!b.alive && b.deadT > 30 && b.pos.distanceTo(this.p.pos) > 40) { b.dispose(); this.bots.splice(i, 1); } }
     this.updateGrenades(dt);
     // interacción y recogida
     this.interactLogic(dt);
@@ -345,16 +352,17 @@ export class Game {
     this.flash = Math.max(0, this.flash - dt * 1.2);
     this.hud.update(this, dt);
   }
-  playerDied() { this.radio(null, 'Has caído.', true); this.later(2.2, () => this.finish(false)); this.vm.root.visible = false; }
+  playerDied() { if (this.cq) return this.cq.playerDied(); this.radio(null, 'Has caído.', true); this.later(2.2, () => this.finish(false)); this.vm.root.visible = false; }
   finish(win) {
     if (this.ended || this.disposed) return; this.ended = true;
     const s = this.p.stats;
-    this.app.endMission({ win, time: this.time, kills: s.kills, heads: s.heads, acc: s.shots ? Math.round(s.hits / s.shots * 100) : 0, allies: this.bots.filter(b => b.team === 'ally' && b.alive).length, diff: this.diff.name });
+    this.app.endMission({ mode: this.mode, cq: this.cq && this.cq.result(), win, time: this.time, kills: s.kills, heads: s.heads, acc: s.shots ? Math.round(s.hits / s.shots * 100) : 0, allies: this.bots.filter(b => b.team === 'ally' && b.alive).length, diff: this.diff.name });
   }
   dispose() {
     this.disposed = true; this.timers.length = 0;
     for (const b of this.bots) b.dispose(); for (const g of this.grenades) this.scene.remove(g.m); for (const p of this.pickups) this.scene.remove(p.m);
     if (this.docsMesh) this.scene.remove(this.docsMesh);
+    if (this.cq) this.cq.dispose();
     this.vm.root.visible = true;
   }
 }

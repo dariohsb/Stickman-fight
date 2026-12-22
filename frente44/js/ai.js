@@ -21,6 +21,8 @@ export class Bot {
     this.sense = Math.random() * 0.25; this.suppress = 0; this.name = o.name; this.idleYaw = this.yaw; this.peek = null;
     this.alertLevel = o.alert ? 1 : 0; this.speedMul = 1; this.hitT = 0; this.deadT = 0; this.grenT = 6 + Math.random() * 6;
     this.say = o.say; this.spotted = false; this.follow = o.follow;
+    // marca sobre la cabeza de los compañeros: en plena batalla se distingue enseguida quién es de los tuyos
+    if (this.team === 'ally') { this.tag = new THREE.Sprite(tagMat().clone()); this.tag.scale.set(0.03, 0.03, 1); this.tag.renderOrder = 5; game.scene.add(this.tag); }
   }
   get pos3() { return this.pos; }
   eye(out) { return out.set(this.pos.x, this.pos.y + (this.crouchK() > 0.5 ? 1.05 : 1.6), this.pos.z); }
@@ -78,7 +80,7 @@ export class Bot {
       // la cobertura debe mirar hacia la amenaza y taparnos agachados
       const tx = threat.x - c.x, tz = threat.z - c.z, td = Math.hypot(tx, tz); if (td < 5) continue;
       if ((tx * -c.nx + tz * -c.nz) / td < 0.35) continue;
-      if (this.team === 'axis' && Math.hypot(c.x - this.anchor.x, c.z - this.anchor.z) > this.anchor.r + 10) continue;
+      if (this.team === 'axis' && !this.cq && Math.hypot(c.x - this.anchor.x, c.z - this.anchor.z) > this.anchor.r + 10) continue;
       if (this.team === 'ally' && prefer && Math.hypot(c.x - prefer.x, c.z - prefer.z) > 16) continue; // la escuadra no se aleja del jugador
       if (w.los(te, _c.set(c.x, c.y + 0.9, c.z))) continue;
       // ¿se puede disparar desde aquí? (de pie en coberturas bajas, o asomándose a un lado)
@@ -95,16 +97,18 @@ export class Bot {
   // ---------- actualización ----------
   update(dt) {
     const g = this.g, m = this.model;
+    if (this.tag) { const td = Math.hypot(this.pos.x - g.p.pos.x, this.pos.z - g.p.pos.z); this.tag.visible = this.alive && td > 5 && td < 150; if (this.tag.visible) { this.tag.position.set(this.pos.x, this.pos.y + (this.crouchK() > 0.5 ? 1.45 : 2.0) + td * 0.004, this.pos.z); this.tag.material.opacity = Math.min(0.85, (td - 5) / 8); } }
     if (!this.alive) { this.deadT += dt; m.update(dt, { x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, dead: true, hitDir: this.hitDir, t: g.time }); return; }
-    if (this.team === 'ally' && this.hitT < -8 && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + dt * 6);
+    if (this.follow != null && this.hitT < -8 && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + dt * 6);
     this.hitT -= dt; this.suppress = Math.max(0, this.suppress - dt * 0.4); this.grenT -= dt;
     this.perceive(dt);
     const T = this.target;
     if (T && !T.alive) { this.target = null; this.seeing = false; if (!this.enemies().length) this.state = 'idle'; }
     // salir del combate: sin ver a nadie durante un rato, o (aliados) si el jugador se ha alejado
     if (this.state === 'combat' && !this.seeing) {
-      const away = this.team === 'ally' && g.player && Math.hypot(g.player.pos.x - this.pos.x, g.player.pos.z - this.pos.z) > 28;
-      if (away || g.time - (this.lastSeenT || 0) > (this.team === 'ally' ? 10 : 20)) { this.state = 'idle'; this.target = null; this.path = null; if (this.cover) { this.cover.taken = null; this.cover = null; } }
+      const away = this.follow != null && g.player && Math.hypot(g.player.pos.x - this.pos.x, g.player.pos.z - this.pos.z) > 28;
+      // en el campo de batalla, a los 8 s sin ver a nadie se vuelve a por el objetivo (si no, el frente se estanca)
+      if (away || g.time - (this.lastSeenT || 0) > (this.cq ? 8 : this.team === 'ally' ? 10 : 20)) { this.state = 'idle'; this.target = null; this.path = null; if (this.cover) { this.cover.taken = null; this.cover = null; } }
     }
     let moveSpeed = 0, wantCrouch = this.crouch, aim = false, lookYaw = null, lookPitch = 0;
     if (this.state === 'combat') {
@@ -116,6 +120,20 @@ export class Bot {
         else {
           // elegir/renovar cobertura
           this.repathT -= dt;
+          // campo de batalla: cada pocos segundos, avanzar hacia el punto de cobertura en cobertura (sin esto el frente
+          // se estanca: los dos bandos se quedan disparándose de lejos y nadie entra en las zonas)
+          if (this.cq && this.obj) {
+            this.pushT = (this.pushT ?? 3 + Math.random() * 4) - dt;
+            const o = this.obj, od = Math.hypot(o.x - this.pos.x, o.z - this.pos.z);
+            if (this.pushT <= 0 && od > o.r * 0.6) {
+              this.pushT = 5 + Math.random() * 6 + this.suppress * 4;
+              const k = Math.min(1, 14 / od), mx = this.pos.x + (o.x - this.pos.x) * k, mz = this.pos.z + (o.z - this.pos.z) * k;
+              const f = this.findCover(th, 22, { x: mx, z: mz });
+              if (f && Math.hypot(f.c.x - o.x, f.c.z - o.z) < od - 4) this.takeCover(f);
+              else { if (this.cover) { this.cover.taken = null; this.cover = null; } if (!this.goTo(mx + (Math.random() - 0.5) * 4, mz + (Math.random() - 0.5) * 4)) this.pushT = 1; }
+              this.repathT = 3;
+            }
+          }
           if ((!this.cover || this.coverBad) && this.repathT <= 0) {
             this.repathT = 1.5 + Math.random();
             const f = this.findCover(th, this.team === 'axis' ? 18 : 22, this.follow != null && this.team === 'ally' ? g.player.pos : null);
@@ -131,7 +149,7 @@ export class Bot {
               const P = g.player.pos, lx = this.last.x - P.x, lz = this.last.z - P.z, ll = Math.hypot(lx, lz) || 1, k = Math.min(1, 12 / ll);
               this.goTo(P.x + lx * k + (Math.random() - 0.5) * 5, P.z + lz * k + (Math.random() - 0.5) * 5);
             }
-            else if (this.team === 'ally' || Math.hypot(this.last.x - this.anchor.x, this.last.z - this.anchor.z) < this.anchor.r + 15) this.goTo(this.last.x + (Math.random() - 0.5) * 6, this.last.z + (Math.random() - 0.5) * 6);
+            else if (this.team === 'ally' || this.cq || Math.hypot(this.last.x - this.anchor.x, this.last.z - this.anchor.z) < this.anchor.r + 15) this.goTo(this.last.x + (Math.random() - 0.5) * 6, this.last.z + (Math.random() - 0.5) * 6);
           }
           if (this.path && this.pi < this.path.length) { moveSpeed = this.suppress > 0.5 ? 3.2 : 4.4; wantCrouch = false; aim = this.seeing && dist < 30; }
           else if (this.cover) {
@@ -172,6 +190,24 @@ export class Bot {
         if (d > 7 && this.repathT <= 0) { this.repathT = 1; const a = g.player.yaw + Math.PI + this.follow * 0.7; this.goTo(P.x + Math.cos(a) * 4, P.z + Math.sin(a) * 4); }
         if (this.path && this.pi < this.path.length) moveSpeed = d > 14 ? 5 : 3.4; else lookYaw = g.player.yaw + this.follow * 0.5;
         wantCrouch = g.player.p && g.player.p.crouch;
+      } else if (this.cq && this.obj) {
+        // campo de batalla: ir al punto asignado y, al llegar, vigilarlo moviéndose entre posiciones dentro de la zona
+        const o = this.obj, d = Math.hypot(o.x - this.pos.x, o.z - this.pos.z);
+        this.repathT -= dt;
+        const idle = !this.path || this.pi >= this.path.length;
+        if (d > o.r * 0.7) {
+          if (idle && this.repathT <= 0) {
+            this.repathT = 1 + Math.random();
+            const a = Math.random() * TAU, r = Math.random() * o.r * 0.5, tx = o.x + Math.cos(a) * r, tz = o.z + Math.sin(a) * r;
+            // trayectos largos: por etapas (la búsqueda de ruta tiene un límite)
+            if (!this.goTo(tx, tz)) this.goTo(this.pos.x + (tx - this.pos.x) * 0.45 + (Math.random() - 0.5) * 6, this.pos.z + (tz - this.pos.z) * 0.45 + (Math.random() - 0.5) * 6);
+          }
+          if (this.path && this.pi < this.path.length) moveSpeed = 4.6;
+        } else {
+          this.holdT = (this.holdT || 0) - dt;
+          if (idle && this.holdT <= 0) { this.holdT = 4 + Math.random() * 6; const a = Math.random() * TAU, r = Math.random() * o.r * 0.7, w = g.world.nearestWalkable(o.x + Math.cos(a) * r, o.z + Math.sin(a) * r, 3); if (w) this.goTo(w.x, w.z); this.guardYaw = Math.random() * TAU; }
+          if (this.path && this.pi < this.path.length) moveSpeed = 2.2; else { lookYaw = this.guardYaw ?? this.yaw; wantCrouch = (this.id & 1) === 1; }
+        }
       } else if (this.patrol) {
         if (!this.path || this.pi >= this.path.length) { this.waitT = (this.waitT || 0) - dt; if (this.waitT <= 0) { this.patrolI = ((this.patrolI || 0) + 1) % this.patrol.length; const p = this.patrol[this.patrolI]; this.goTo(p.x, p.z); this.waitT = 2 + Math.random() * 4; } }
         else moveSpeed = 1.5;
@@ -232,7 +268,7 @@ export class Bot {
   }
   damage(n, from, dirx, dirz) {
     if (!this.alive) return false;
-    if (this.team === 'ally') n *= 0.35; // la escuadra aguanta más: acompaña al jugador toda la misión
+    if (this.follow != null) n *= 0.35; // la escuadra de la campaña aguanta más: acompaña al jugador toda la misión
     this.hp -= n; this.hitT = 0.12; this.aware = 1.5; this.suppress = Math.min(1.5, this.suppress + 0.5);
     if (from && from.pos) { this.last = from.pos.clone(); this.lastSeenT = this.g.time; if (this.state !== 'combat') { this.state = 'combat'; this.phaseT = 0.3; } if (!this.target) this.target = from; }
     this.model.recoil = 1.5;
@@ -244,6 +280,16 @@ export class Bot {
     }
     return false;
   }
-  dispose() { this.model.dispose(this.g.scene); if (this.cover) this.cover.taken = null; }
+  dispose() { if (this.tag) { this.g.scene.remove(this.tag); this.tag.material.dispose(); } this.model.dispose(this.g.scene); if (this.cover) this.cover.taken = null; }
 }
 const _e = new THREE.Vector3(), _t = new THREE.Vector3(), _t2 = new THREE.Vector3(), _c = new THREE.Vector3();
+// marca de compañero: rombo azul con borde oscuro, siempre del mismo tamaño en pantalla y visible tras las paredes
+let _tag = null;
+function tagMat() {
+  if (_tag) return _tag;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  x.beginPath(); x.moveTo(32, 6); x.lineTo(56, 30); x.lineTo(32, 58); x.lineTo(8, 30); x.closePath();
+  x.fillStyle = '#6aa0ea'; x.fill(); x.lineWidth = 6; x.strokeStyle = 'rgba(10,20,35,0.85)'; x.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return (_tag = new THREE.SpriteMaterial({ map: t, sizeAttenuation: false, depthTest: false, depthWrite: false, transparent: true, opacity: 0.85, toneMapped: false, fog: false }));
+}

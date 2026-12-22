@@ -234,7 +234,7 @@ function clothDetail(mat) {
       .replace('#include <common>', '#include <common>\nuniform float uRim, uFogK;')
       // luz de contorno: separa la silueta del fondo (más fuerte cuanto más lejos)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      { float fr = 1.0 - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vec3(0.95, 0.88, 0.74) * pow(fr, 2.2) * uRim; }`)
+      { float fr = 1.0 - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vec3(0.95, 0.9, 0.8) * pow(fr, 1.8) * uRim; }`)
       // la niebla afecta menos a los soldados para que se distingan a distancia
       .replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace('float fogFactor = 1.0 - exp(- fDen * fDen * fD * fD);', 'float fogFactor = (1.0 - exp(- fDen * fDen * fD * fD)) * uFogK;'));
     sh.uniforms.uRim = mat.userData.uRim; sh.uniforms.uFogK = mat.userData.uFogK;
@@ -394,8 +394,9 @@ export class Soldier {
   chestPos(out) { this.g.updateMatrixWorld(); return out.set(0, 12, 0).applyMatrix4(this.spine.matrixWorld); }
   pelvisPos(out) { this.g.updateMatrixWorld(); return out.set(0, 27, 0).applyMatrix4(this.body.matrixWorld); }
   kneePos(out, r) { this.g.updateMatrixWorld(); return out.set(0, 0, 0).applyMatrix4((r ? this.kneeR : this.kneeL).matrixWorld); }
-  // nivel de detalle: lejos no proyecta sombra; muy lejos no se dibuja
-  lod(dist) { const vis = dist < 260, sh = dist < 45, k = Math.min(1, Math.max(0, (dist - 15) / 90)); this.mat.userData.uRim.value = 0.1 + k * 0.4; this.mat.userData.uFogK.value = 1 - k * 0.5; this.g.visible = vis; if (sh !== this.shadowOn) { this.shadowOn = sh; for (const m of this.meshes) m.castShadow = sh; } }
+  // nivel de detalle: lejos no proyecta sombra; muy lejos no se dibuja. El contorno y la niebla reducida hacen que
+  // un soldado se distinga del fondo (más cuanto más lejos) sin parecer un objeto brillante de cerca
+  lod(dist) { const vis = dist < 260, sh = dist < 45, k = Math.min(1, Math.max(0, (dist - 10) / 70)); this.mat.userData.uRim.value = 0.2 + k * 0.6; this.mat.userData.uFogK.value = 1 - k * 0.7; this.g.visible = vis; if (sh !== this.shadowOn) { this.shadowOn = sh; for (const m of this.meshes) m.castShadow = sh; } }
   setHit(v) { this.mat.emissive.setRGB(v * 0.5, 0, 0); }
   dispose(scene) { scene.remove(this.g); this.mat.dispose(); this.skin.skeleton.dispose(); }
 }

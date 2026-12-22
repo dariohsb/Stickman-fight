@@ -29,15 +29,17 @@
     <h1>FRENTE <span>44</span></h1>
     <p class="sub">Normandía · Junio de 1944</p>
     <nav>
-      <button data-act="play" class="big">Jugar</button>
+      <button data-act="bf" class="big">Campo de batalla</button>
+      <button data-act="play">Campaña</button>
       <button data-act="settings">Ajustes</button>
       <button data-act="controls">Controles</button>
     </nav>
     <p id="autoQ" class="note" hidden>Calidad ajustada a «Baja» para que tu dispositivo vaya fluido. Puedes cambiarla en Ajustes.</p>
   </div>
   <div class="panel wide" data-p="brief" hidden>
-    <h2>Operación Amanecer</h2>
-    <p class="brief">Al amanecer, tu escuadra debe tomar el pueblo de <b>Le Mesnil-Sauveur</b>. Despeja el puesto avanzado, avanza por la calle principal, inutiliza el cañón antiaéreo de la plaza, recupera los planos de defensa del puesto de mando, resiste el contraataque y llega al punto de extracción del este.</p>
+    <h2 id="briefTitle">Operación Amanecer</h2>
+    <p class="brief" id="briefCq" hidden><b>Conquista.</b> Aliados contra alemanes por el control de Le Mesnil-Sauveur. Hay cinco puntos (A–E): quédate en uno para capturarlo. El bando que controla más puntos va restando refuerzos al otro, y cada baja también cuesta uno. Si caes, reapareces en el punto propio más adelantado. Gana quien deje al enemigo sin refuerzos. Tus compañeros llevan un rombo azul sobre la cabeza.</p>
+    <p class="brief" id="briefCamp">Al amanecer, tu escuadra debe tomar el pueblo de <b>Le Mesnil-Sauveur</b>. Despeja el puesto avanzado, avanza por la calle principal, inutiliza el cañón antiaéreo de la plaza, recupera los planos de defensa del puesto de mando, resiste el contraataque y llega al punto de extracción del este.</p>
     <div class="cols">
       <fieldset><legend>Clase</legend>
         <label class="opt"><input type="radio" name="loadout" value="fusilero"><span><b>Fusilero</b><small>Fusil semiautomático de 8 balas y pistola. Preciso a media distancia.</small></span></label>
@@ -49,7 +51,7 @@
         <label class="opt"><input type="radio" name="diff" value="leyenda"><span><b>Leyenda</b><small>Pocos impactos bastan. Enemigos rápidos.</small></span></label>
       </fieldset>
     </div>
-    <nav class="row"><button data-act="back">Volver</button><button data-act="go" class="big">Comenzar misión</button></nav>
+    <nav class="row"><button data-act="back">Volver</button><button data-act="go" class="big" id="goBtn">Comenzar misión</button></nav>
   </div>
   <div class="panel wide" data-p="settings" hidden>
     <h2>Ajustes</h2>
@@ -95,6 +97,8 @@
 </div>
 
 <div id="hud" hidden>
+  <div id="cq" hidden><b id="tkA" class="tA"></b><div id="cqPts"></div><b id="tkX" class="tX"></b><div id="cqCap" hidden><span></span><i><u></u></i></div></div>
+  <div id="respawn" hidden><b>Reaparición</b><span></span></div>
   <div id="cmpWrap"><canvas id="compass" width="420" height="34"></canvas></div>
   <div id="obj"><b id="objTitle"></b><span id="objText"></span></div>
   <div id="radio"></div>
@@ -132,7 +136,7 @@
     <h2>Pausa</h2>
     <nav>
       <button data-act="resume" class="big">Continuar</button>
-      <button data-act="restart">Reiniciar misión</button>
+      <button data-act="restart" id="restartBtn">Reiniciar misión</button>
       <button data-act="pset">Ajustes</button>
       <button data-act="quit">Salir al menú</button>
     </nav>

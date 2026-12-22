@@ -147,3 +147,20 @@ body.touch #cross{transform:scale(1.15)}
 @media (max-width:640px){.cols,.keys{grid-template-columns:1fr}#menu{padding-left:0;justify-content:center;background:rgba(15,13,9,.6)}#endStats{grid-template-columns:repeat(2,1fr)}.panel.wide{padding:20px}}
 #menu .panel[data-p=main]{width:auto;min-width:min(380px,92vw);overflow:visible}
 #menu .panel[data-p=main] nav{width:min(380px,92vw)}
+/* campo de batalla: refuerzos de cada bando y estado de los puntos */
+#cq{position:absolute;top:calc(max(12px,env(safe-area-inset-top)) + 38px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;pointer-events:none}
+#cq>b{min-width:44px;font-size:20px;letter-spacing:.04em;text-shadow:0 1px 3px #000c;text-align:center}
+#cq .tA{color:#7fb0f2}#cq .tX{color:#f08a76}
+#cqPts{display:flex;gap:5px}
+#cqPts i{position:relative;width:26px;height:26px;display:grid;place-items:center;font-style:normal;font-weight:600;font-size:14px;color:#fff;background:rgba(20,18,14,.55);border:2px solid #d9d2c0;border-radius:4px;overflow:hidden;text-shadow:0 1px 2px #000}
+#cqPts i u{position:absolute;left:0;bottom:0;width:100%;height:0;opacity:.85;z-index:-1}
+#cqPts i.ally{border-color:#5b8fd6;background:rgba(40,80,150,.6)}#cqPts i.axis{border-color:#c8503e;background:rgba(150,45,30,.6)}
+#cqPts i.hot{animation:cqHot .8s infinite alternate}
+@keyframes cqHot{to{box-shadow:0 0 0 3px rgba(255,220,140,.7)}}
+#cqCap{position:absolute;top:36px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;white-space:nowrap;font-family:var(--t);font-size:14px;text-shadow:0 1px 3px #000}
+#cqCap i{display:block;width:200px;height:6px;background:rgba(0,0,0,.45);border-radius:3px;overflow:hidden}
+#cqCap u{display:block;height:100%;width:0}
+#respawn{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;padding:14px 26px;background:rgba(12,10,8,.62);border-top:2px solid var(--gold);pointer-events:none}
+#respawn b{display:block;font-size:15px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+#respawn span{display:block;font-size:40px;margin-top:4px}
+@media (pointer:coarse){#cq{top:calc(max(10px,env(safe-area-inset-top)) + 30px);gap:6px}#cq>b{font-size:16px;min-width:34px}#cqPts i{width:22px;height:22px;font-size:12px}#cqCap i{width:150px}}
