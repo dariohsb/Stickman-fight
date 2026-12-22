@@ -79,6 +79,7 @@ export function buildLevel(engine, T, q) {
     // cajas con los extremos al revés salían con las caras invertidas (negras) y con colisión vacía
     if (x0 > x1) [x0, x1] = [x1, x0]; if (y0 > y1) [y0, y1] = [y1, y0]; if (z0 > z1) [z0, z1] = [z1, z0];
     if (o.visual !== false) { const g = boxGeo(x0, y0, z0, x1, y1, z1, UVS[mat] ?? 0.5);
+      if (o.cull && o.cull.length) { const ix = g.index.array, keep = []; for (const gr of g.groups) if (!o.cull.includes(gr.materialIndex)) for (let t = gr.start; t < gr.start + gr.count; t++) keep.push(ix[t]); g.setIndex(keep); g.clearGroups(); }
       if (o.color) { const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set(o.color, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
       add(mat, g); }
     if (o.collide !== false) world.addBox({ x: x0, y: y0, z: z0 }, { x: x1, y: y1, z: z1 }, MATKIND[mat] || 'stone', o);
@@ -179,7 +180,8 @@ export function buildLevel(engine, T, q) {
             vec3 L = vec3(0.3, 0.55, 0.15); float dl = 0.0;
             if (hA) dl += dot(texture2D(map, dA).rgb, L) * avgL.x * w.x;
             if (hB) dl += dot(texture2D(mapB, dA).rgb, L) * avgL.y * w.y;
-            if (hC) dl += dot(texture2D(mapC, dC).rgb, L) * avgL.z * w.z;
+            // en los adoquines el detalle es grano de tierra (la propia textura repetiría juntas dentro de cada piedra)
+            if (hC) dl += dot(texture2D(mapB, dC).rgb, L) * avgL.y * w.z;
             diffuseColor.rgb *= mix(1.0, clamp(dl, 0.55, 1.5), df); } }`)
       // normal y rugosidad salen de la misma lectura (la rugosidad va en el alfa del mapa de normales)
       .replace('#include <roughnessmap_fragment>', `vec4 nT = vec4(0.0);
@@ -221,6 +223,7 @@ export function buildLevel(engine, T, q) {
   // ================= casas =================
   // pared con huecos (puertas/ventanas) y daños; construida por celdas de 0,4 m y fusionada en rectángulos
   const CELL = 0.4;
+  const wallBoxes = [], pendingSides = [], pendingMain = [];
   function wall(mat, axis, fixed, a0, a1, y0, H, thick, openings, damage, seed) {
     const nA = Math.round((a1 - a0) / CELL), nY = Math.round(H / CELL), r = rng(seed);
     const solidC = new Uint8Array(nA * nY);
@@ -245,9 +248,24 @@ export function buildLevel(engine, T, q) {
       let w = 1; while (i + w < nA && solidC[k + w] && !used[k + w]) w++;
       let h = 1; outer: while (j + h < nY) { for (let q = 0; q < w; q++) { const kk = (j + h) * nA + i + q; if (!solidC[kk] || used[kk]) break outer; } h++; }
       for (let jj = 0; jj < h; jj++) for (let q = 0; q < w; q++) used[(j + jj) * nA + i + q] = 1;
-      const A0 = a0 + i * CELL, A1 = a0 + (i + w) * CELL, Y0 = y0 + j * CELL, Y1 = y0 + (j + h) * CELL;
-      if (axis === 'x') solid(mat, A0, Y0, fixed - thick / 2, A1, Y1, fixed + thick / 2);
-      else solid(mat, fixed - thick / 2, Y0, A0, fixed + thick / 2, Y1, A1);
+      // caras de canto: solo donde de verdad dan a un hueco (ventana, borde roto, extremo del muro). Entre bloques
+      // macizos no se ven nunca y, vistas casi de filo, dejaban una línea de un píxel iluminada por el sol en las
+      // fachadas en sombra; además son triángulos de más
+      const sol = (ii, jj) => ii >= 0 && ii < nA && jj >= 0 && jj < nY && solidC[jj * nA + ii];
+      const A0 = a0 + i * CELL, A1 = a0 + (i + w) * CELL, Y0 = y0 + j * CELL, Y1 = y0 + (j + h) * CELL, t0 = fixed - thick / 2, t1 = fixed + thick / 2;
+      // grupos de BoxGeometry: 0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z
+      const gL = axis === 'x' ? 1 : 5, gR = axis === 'x' ? 0 : 4;
+      pendingMain.push({ mat, ai: axis === 'x' ? 0 : 2, s0: i === 0, s1: i + w === nA, cull: [gL, gR, 2, 3], bx: axis === 'x' ? [A0, Y0, t0, A1, Y1, t1] : [t0, Y0, A0, t1, Y1, A1] });
+      const th = 0.002;
+      // tramos expuestos de cada lado (agrupando celdas seguidas)
+      const runs = (n, open) => { const r = []; let s0 = -1; for (let k = 0; k <= n; k++) { const o = k < n && open(k); if (o && s0 < 0) s0 = k; if (!o && s0 >= 0) { r.push([s0, k]); s0 = -1; } } return r; };
+      wallBoxes.push(pendingMain[pendingMain.length - 1].bx);
+      // las caras de canto quedan pendientes: al final se descartan las que tapa otro muro (p. ej. donde dos tramos se tocan)
+      const side = (a0_, y0_, a1_, y1_, g) => pendingSides.push({ mat, g, bx: axis === 'x' ? [a0_, y0_, t0, a1_, y1_, t1] : [t0, y0_, a0_, t1, y1_, a1_] });
+      for (const [p0, p1] of runs(h, k => !sol(i - 1, j + k))) side(A0, y0 + (j + p0) * CELL, A0 + th, y0 + (j + p1) * CELL, gL);
+      for (const [p0, p1] of runs(h, k => !sol(i + w, j + k))) side(A1 - th, y0 + (j + p0) * CELL, A1, y0 + (j + p1) * CELL, gR);
+      for (const [p0, p1] of runs(w, k => !sol(i + k, j - 1))) side(a0 + (i + p0) * CELL, Y0, a0 + (i + p1) * CELL, Y0 + th, 3);
+      for (const [p0, p1] of runs(w, k => !sol(i + k, j + h))) side(a0 + (i + p0) * CELL, Y1 - th, a0 + (i + p1) * CELL, Y1, 2);
     }
     // escombros al pie de las zonas rotas
     if (damage > 0.15) for (let i = 0; i < nA; i += 2) if (prof[i] < nY - 3 && r() < 0.6) {
@@ -702,6 +720,33 @@ export function buildLevel(engine, T, q) {
   // bosque lejano (silueta en el horizonte)
   for (let i = 0; i < 90 * tq; i++) { const a = i / (90 * tq) * Math.PI * 2, rx = 165 + R() * 25, rz = 120 + R() * 20; const x = Math.cos(a) * rx, z = Math.sin(a) * rz; if (Math.abs(x) < 145 && Math.abs(z) < 95) continue; tree(x, z, 1.4 + R() * 0.8); }
 
+  // caras de canto de los muros que dan a un hueco de verdad: se descartan las que tienen otro bloque de muro pegado
+  {
+    const inside = (x, y, z, self) => { for (const b of wallBoxes) if (b !== self && x > b[0] + 1e-4 && x < b[3] - 1e-4 && y > b[1] + 1e-4 && y < b[4] - 1e-4 && z > b[2] + 1e-4 && z < b[5] - 1e-4) return true; return false; };
+    const ALL = [0, 1, 2, 3, 4, 5];
+    // esquinas: el extremo de un muro que acaba metido dentro del muro perpendicular se acorta 2 cm (3 mm no bastaba para la precisión de profundidad), para que su cara
+    // plana no llegue justo a la superficie exterior del otro (dejaba otra línea clara de un píxel en la esquina)
+    for (const m of pendingMain) {
+      const b = m.bx.slice(), a = m.ai, tk = 2 - a, mid = (k) => (b[k] + b[k + 3]) / 2;
+      // basta con que parte del grosor quede dentro del otro muro (las esquinas solapan solo una parte)
+      const buried = (A) => [0.1, 0.5, 0.9].some(f => { const P = [mid(0), mid(1), mid(2)]; P[a] = A; P[tk] = b[tk] + (b[tk + 3] - b[tk]) * f; return inside(P[0], P[1], P[2], m.bx); });
+      if (m.s0 && buried(b[a] + 0.01)) b[a] += 0.02;
+      if (m.s1 && buried(b[a + 3] - 0.01)) b[a + 3] -= 0.02;
+      solid(m.mat, b[0], b[1], b[2], b[3], b[4], b[5], { cull: m.cull });
+    }
+    for (const f of pendingSides) {
+      const b = f.bx, ax = f.g >> 1, sg = f.g & 1 ? -1 : 1, plane = sg > 0 ? b[ax + 3] : b[ax];
+      // tres puntos de la cara (extremos y centro), 1 cm hacia fuera
+      let hidden = true;
+      for (const t of [0.1, 0.5, 0.9]) {
+        const p = [0, 0, 0];
+        for (let k = 0; k < 3; k++) p[k] = b[k] + (b[k + 3] - b[k]) * (k === ax ? 0.5 : t);
+        p[ax] = plane + sg * 0.01;
+        if (!inside(p[0], p[1], p[2])) { hidden = false; break; }
+      }
+      if (!hidden) solid(f.mat, b[0], b[1], b[2], b[3], b[4], b[5], { cull: ALL.filter(x => x !== f.g), collide: false });
+    }
+  }
   // ================= fusión y mallas =================
   const MATS = {
     stone: new THREE.MeshStandardMaterial({ ...T.stone, roughness: 1, metalness: 0 }),

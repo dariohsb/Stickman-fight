@@ -246,8 +246,10 @@ export class Engine {
     const envScene = new THREE.Scene(); const sky2 = new Sky(); sky2.scale.setScalar(1000); sky2.material.uniforms.sunPosition.value.copy(this.sunDir);
     for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) sky2.material.uniforms[k].value = u[k].value;
     envScene.add(sky2);
-    // suelo oscuro en el entorno para que los reflejos de abajo no sean cielo
-    const gr = new THREE.Mesh(new THREE.CircleGeometry(900, 16), new THREE.MeshBasicMaterial({ color: 0x75664c })); gr.rotation.x = -Math.PI / 2; gr.position.y = -5; envScene.add(gr);
+    // suelo del entorno: tono de tierra soleada. Además de los reflejos de abajo, da la luz rebotada (cálida) que reciben
+    // los muros en sombra, los aleros y los bajos de las copas; sale gratis (la iluminación del entorno ya se calcula)
+    // frente a una luz hemisférica aparte, que costaba ~12 % del fotograma
+    const gr = new THREE.Mesh(new THREE.CircleGeometry(900, 16), new THREE.MeshBasicMaterial({ color: 0xb89c72 })); gr.rotation.x = -Math.PI / 2; gr.position.y = -5; envScene.add(gr);
     this.envRT = pm.fromScene(envScene, 0.02);
     s.environment = this.envRT.texture; s.environmentIntensity = 0.4;
     pm.dispose();
@@ -257,7 +259,7 @@ export class Engine {
     sun.castShadow = true; sun.shadow.bias = -0.00012; sun.shadow.normalBias = 0.03;
     sun.position.copy(this.sunDir).multiplyScalar(100);
     s.add(sun);
-    this.hemi = new THREE.HemisphereLight(0xa9b8cc, 0x5c4c36, 0.4); // suelo soleado: rebote cálido hacia techos, aleros y bajos de las copas s.add(this.hemi);
+    // (la luz hemisférica que había aquí nunca llegó a añadirse a la escena; el rebote del suelo va en el entorno, arriba)
     s.fog = new THREE.FogExp2(0xa8aca2, 0.0038);
     // motas de polvo en el aire alrededor de la cámara: brillan al mirar hacia el sol
     {
