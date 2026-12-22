@@ -68,6 +68,7 @@ function boxGeo(x0, y0, z0, x1, y1, z1, sc) { const g = new THREE.BoxGeometry(x1
 
 export function buildLevel(engine, T, q) {
   const scene = engine.scene, world = new World(B); world.heightFn = heightAt;
+  const before = new Set(scene.children);
   const R = rng(1944);
   const parts = {}; // material -> geometrías
   const add = (mat, g) => { (parts[mat] || (parts[mat] = [])).push(g.index ? g : g); };
@@ -856,5 +857,7 @@ export function buildLevel(engine, T, q) {
   world.buildCovers();
   info.houses = houses; info.world = world; info.meshes = meshes; info.MATS = MATS;
   info.roadZ = roadZ;
+  // todo lo construido aquí es estático: se fijan sus matrices y three.js deja de recalcularlas cada fotograma
+  for (const o of scene.children) if (!before.has(o)) o.traverse(c => { c.updateMatrix(); c.updateMatrixWorld(true); c.matrixAutoUpdate = false; });
   return info;
 }

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
@@ -126,12 +127,41 @@ function installAtmosphere(sunDir) {
   if (S.lights_fragment_begin.includes(L)) S.lights_fragment_begin = S.lights_fragment_begin.replace(L, L + '\n #ifdef USE_FOG\n directLight.color *= cloudShade(vFogWP);\n #endif');
 }
 
+// rayos de sol a media resolución (en cada eje): lo brillante cerca del sol se difumina en dirección radial
+class RaysPass extends Pass {
+  constructor(grade) {
+    super(); this.needsSwap = false; this.grade = grade;
+    this.rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { tDiffuse: { value: null }, sunUV: grade.uniforms.sunUV, aspect: grade.uniforms.aspect, time: grade.uniforms.time },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 sunUV; uniform float aspect, time; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+        void main(){
+          vec2 st = (sunUV - vUv) / 22.0, uv = vUv + st * h(vUv * 731.0 + time); float acc = 0.0, dec = 1.0;
+          for (int i = 0; i < 22; i++) {
+            uv += st; vec3 s = texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb;
+            acc += smoothstep(0.9, 1.0, dot(s, vec3(0.3, 0.55, 0.15))) * exp(-length((uv - sunUV) * vec2(aspect, 1.0)) * 4.0) * dec; dec *= 0.96;
+          }
+          gl_FragColor = vec4(acc / 22.0, 0.0, 0.0, 1.0);
+        }`, depthTest: false, depthWrite: false });
+    this.fsq = new FullScreenQuad(this.mat); grade.uniforms.tRays.value = this.rt.texture;
+  }
+  setSize(w, h) { this.rt.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1)); }
+  render(renderer, writeBuffer, readBuffer) {
+    const u = this.grade.uniforms, on = u.rays.value > 0 && u.rayAmt.value > 0.001;
+    u.useRays.value = on ? 1 : 0; if (!on) return; // sin el sol en pantalla no cuesta nada
+    this.mat.uniforms.tDiffuse.value = readBuffer.texture;
+    renderer.setRenderTarget(this.rt); this.fsq.render(renderer);
+  }
+  dispose() { this.rt.dispose(); this.mat.dispose(); this.fsq.dispose(); }
+}
 // gradación de color final: viñeta, grano de película, leve aberración y tinte cálido
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, sunUV: { value: new THREE.Vector2(-9, -9) }, sunAmt: { value: 0 }, aspect: { value: 1.6 }, rays: { value: 1 }, rayAmt: { value: 0 }, texel: { value: new THREE.Vector2(1 / 1024, 1 / 576) }, sharp: { value: 0.3 }, time: { value: 0 }, vig: { value: 0.35 }, grain: { value: 0 }, hurt: { value: 0 }, flash: { value: 0 }, sat: { value: 0.88 }, ca: { value: 0.0006 } },
+  uniforms: { tDiffuse: { value: null }, tRays: { value: null }, useRays: { value: 0 }, sunUV: { value: new THREE.Vector2(-9, -9) }, sunAmt: { value: 0 }, aspect: { value: 1.6 }, rays: { value: 1 }, rayAmt: { value: 0 }, texel: { value: new THREE.Vector2(1 / 1024, 1 / 576) }, sharp: { value: 0.3 }, time: { value: 0 }, vig: { value: 0.35 }, grain: { value: 0 }, hurt: { value: 0 }, flash: { value: 0 }, sat: { value: 0.88 }, ca: { value: 0.0006 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform vec2 sunUV; uniform float sunAmt, rayAmt, aspect, rays, sharp; uniform vec2 texel; uniform float time, vig, grain, hurt, flash, sat, ca; varying vec2 vUv;
+    uniform sampler2D tDiffuse, tRays; uniform float useRays; uniform vec2 sunUV; uniform float sunAmt, rayAmt, aspect, rays, sharp; uniform vec2 texel; uniform float time, vig, grain, hurt, flash, sat, ca; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
     // Catmull-Rom en 5 lecturas bilineales (se omiten las esquinas, de peso casi nulo)
     vec3 upscale(vec2 uv) {
@@ -166,14 +196,8 @@ const GradeShader = {
         vec3 sc = vec3(1.0, 0.82, 0.6);
         c += sc * sunAmt * (exp(-d * 5.0) * 0.14 + exp(-d * 26.0) * 0.3 + max(0.0, 1.0 - abs(sd.y) * 60.0) * exp(-abs(sd.x) * 2.5) * 0.05);
         // rayos de luz: lo brillante cerca del sol se difumina en dirección radial (pasa entre hojas y tejados)
-        if (rays > 0.0) {
-          vec2 st = (sunUV - vUv) / 22.0, uv = vUv + st * h(vUv * 731.0 + time); float acc = 0.0, dec = 1.0;
-          for (int i = 0; i < 22; i++) {
-            uv += st; vec3 s = texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb;
-            acc += smoothstep(0.9, 1.0, dot(s, vec3(0.3, 0.55, 0.15))) * exp(-length((uv - sunUV) * vec2(aspect, 1.0)) * 4.0) * dec; dec *= 0.96;
-          }
-          c += vec3(1.0, 0.8, 0.55) * acc / 22.0 * rayAmt * rays * 0.7 * exp(-d * 2.0);
-        }
+        // (se calculan aparte a un cuarto de los píxeles: son un difuminado suave y costaban 22 lecturas por píxel)
+        if (useRays > 0.5) c += vec3(1.0, 0.8, 0.55) * texture2D(tRays, vUv).r * rayAmt * rays * 0.7 * exp(-d * 2.0);
         vec2 axis = vec2(0.5) - sunUV;
         for (int i = 1; i <= 3; i++) { float k = float(i) * 0.55; vec2 gp = sunUV + axis * (1.0 + k); float gd = length((vUv - gp) * vec2(aspect, 1.0)); c += vec3(0.55, 0.7, 1.0) * sunAmt * 0.035 * (1.0 - smoothstep(0.0, 0.07 + k * 0.03, gd)); }
       }
@@ -301,7 +325,9 @@ export class Engine {
     c.addPass(new OutputPass());
     // el suavizado va antes de la gradación: la nitidez y el grano se aplican sobre la imagen ya suavizada
     if (q.smaa) c.addPass(new SMAAPass());
-    this.grade = new ShaderPass(GradeShader); this.grade.uniforms.rays.value = q.rays || 0; c.addPass(this.grade);
+    this.grade = new ShaderPass(GradeShader); this.grade.uniforms.rays.value = q.rays || 0;
+    if (q.rays) c.addPass(new RaysPass(this.grade));
+    c.addPass(this.grade);
     if (this.dust) { this.dust.visible = !!q.dust; this.dust.geometry.setDrawRange(0, Math.round(600 * (q.dust || 0))); }
   }
   // la pantalla (y el arma en primera persona) va a resolución de salida; la escena, a resolución interna,

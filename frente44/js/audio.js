@@ -16,6 +16,12 @@ export class Audio {
   setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = v; }
   impulse(dur, decay) { const c = this.c, n = c.sampleRate * dur, b = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) { const t = i / n; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay) * (i < c.sampleRate * 0.03 ? 0.2 : 1) * (1 + (Math.random() < 0.002 ? 4 : 0)); } } return b; }
   noiseBuf(dur) { const c = this.c, n = c.sampleRate * dur, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let last = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; d[i] = w; } return b; }
+  // cuenta de voces activas: devuelve false si ya hay max sonando (max 0 = siempre suena)
+  busy(max, end) {
+    const now = this.c.currentTime, V = this.voices || (this.voices = []); let w = 0;
+    for (let i = 0; i < V.length; i++) if (V[i] > now) V[w++] = V[i]; V.length = w;
+    if (max && w >= max) return false; V.push(end); return true;
+  }
   // panorama y atenuación según la posición relativa al oyente
   spatial(x, y, z) {
     const L = this.listener, dx = x - L.x, dz = z - L.z, d = Math.hypot(dx, dz, (y - L.y) * 0.5);
@@ -44,6 +50,9 @@ export class Audio {
     if (!own && sp.d > 600) return;
     const delay = own ? 0 : sp.d / 343 * 0.35;
     const big = k === 'garand' || k === 'kar98', mg = k === 'mg42', smg = k === 'thompson' || k === 'mp40', pistol = k === 'colt';
+    // límite de voces: con varias ametralladoras a la vez, los disparos lejanos quedan tapados por los demás;
+    // no se crean (cada uno son ~15 nodos de audio y en móvil el hilo de audio acababa entrecortándose)
+    if (!this.busy(own ? 0 : sp.d > 25 ? 12 : 20, t + delay + (big ? 0.5 : 0.35) + (sp.d > 120 ? 0.95 : 0))) return;
     const v = (own ? 0.9 : 1.2 * sp.att) * (big ? 1.1 : mg ? 1 : smg ? 0.75 : 0.65);
     const o = this.out(1, sp.pan, sp.d, own ? 0.9 : 1.3);
     const tt = t + delay;
@@ -64,7 +73,7 @@ export class Audio {
     this.burst(o, t, 0.03, 5000, 2500, 2, 0.5, 'highpass'); this.burst(o, t + 0.01, 0.15, 1800, 600, 3, 0.18);
   }
   impact(mat, x, y, z) {
-    if (!this.ok) return; const sp = this.spatial(x, y, z); if (sp.d > 60) return; const t = this.c.currentTime, o = this.out(sp.att * 0.8, sp.pan, sp.d, 0.4);
+    if (!this.ok) return; const sp = this.spatial(x, y, z); if (sp.d > 60) return; if (!this.busy(sp.d > 15 ? 14 : 22, this.c.currentTime + 0.15)) return; const t = this.c.currentTime, o = this.out(sp.att * 0.8, sp.pan, sp.d, 0.4);
     if (mat === 'metal') { this.burst(o, t, 0.12, 4200, 2500, 6, 0.35); const os = this.c.createOscillator(); os.frequency.value = 1800 + Math.random() * 900; const g = this.c.createGain(); g.gain.setValueAtTime(0.08 * sp.att, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); os.connect(g); g.connect(o); os.start(t); os.stop(t + 0.32); }
     else if (mat === 'flesh') this.burst(o, t, 0.08, 700, 300, 1, 0.5);
     else if (mat === 'wood') this.burst(o, t, 0.08, 1500, 600, 2, 0.4);

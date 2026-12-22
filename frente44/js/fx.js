@@ -28,15 +28,25 @@ class Particles {
       transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending
     });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = additive ? 3 : 2; scene.add(this.mesh);
-    this.p = []; // {x,y,z,vx,vy,vz,life,max,s0,s1,rot,vr,r,g,b,a,drag,grav,fade}
+    this.p = []; this.free = []; this.lastN = 0; // {x,y,z,vx,vy,vz,life,max,s0,s1,rot,vr,r,g,b,a,drag,grav,fade}
   }
-  emit(o) { if (this.p.length >= this.max) this.p.shift(); this.p.push(o); return o; }
+  // las partículas se reciclan (el humo vive 10-15 s: sin reciclar, el recolector de basura de los móviles
+  // acababa haciendo pausas largas); si el búfer está lleno se reemplaza la más antigua sin desplazar la lista
+  emit(o) {
+    const P = this.p; let q;
+    if (P.length >= this.max) { q = P[this.rr = ((this.rr || 0) + 1) % P.length]; }
+    else { q = this.free.pop() || {}; P.push(q); }
+    q.x = o.x; q.y = o.y; q.z = o.z; q.vx = o.vx || 0; q.vy = o.vy || 0; q.vz = o.vz || 0; q.life = o.life || 0; q.max = o.max;
+    q.s0 = o.s0; q.s1 = o.s1; q.rot = o.rot || 0; q.vr = o.vr || 0; q.r = o.r; q.g = o.g; q.b = o.b; q.a = o.a;
+    q.drag = o.drag || 0; q.grav = o.grav || 0; q.fade = o.fade || 1.5; q.fin = o.fin || 0; q.floor = o.floor != null ? o.floor : null;
+    return q;
+  }
   update(dt) {
     const P = this.p; let w = 0;
     for (let i = 0; i < P.length; i++) {
-      const p = P[i]; p.life += dt; if (p.life >= p.max) continue;
-      const d = Math.exp(-(p.drag || 0) * dt); p.vx *= d; p.vy *= d; p.vz *= d; p.vy -= (p.grav || 0) * dt;
-      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += (p.vr || 0) * dt;
+      const p = P[i]; p.life += dt; if (p.life >= p.max) { this.free.push(p); continue; }
+      const d = p.drag ? Math.exp(-p.drag * dt) : 1; p.vx *= d; p.vy *= d; p.vz *= d; p.vy -= p.grav * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.vr * dt;
       if (p.floor != null && p.y < p.floor) { p.y = p.floor; p.vy *= -0.3; p.vx *= 0.6; p.vz *= 0.6; }
       P[w++] = p;
     }
@@ -46,10 +56,12 @@ class Particles {
       this.pos[i * 3] = p.x; this.pos[i * 3 + 1] = p.y; this.pos[i * 3 + 2] = p.z;
       this.sz[i * 2] = p.s0 + (p.s1 - p.s0) * Math.sqrt(t); this.sz[i * 2 + 1] = p.rot;
       const fi = p.fin ? Math.min(1, t / p.fin) : 1;
-      this.col[i * 4] = p.r; this.col[i * 4 + 1] = p.g; this.col[i * 4 + 2] = p.b; this.col[i * 4 + 3] = p.a * fi * (1 - Math.pow(t, p.fade || 1.5));
+      this.col[i * 4] = p.r; this.col[i * 4 + 1] = p.g; this.col[i * 4 + 2] = p.b; this.col[i * 4 + 3] = p.a * fi * (1 - Math.pow(t, p.fade));
     }
     const g = this.mesh.geometry; g.instanceCount = w;
-    g.attributes.ip.needsUpdate = g.attributes.isz.needsUpdate = g.attributes.ic.needsUpdate = true;
+    // solo se sube a la GPU la parte usada del búfer (antes, el búfer entero en cada fotograma)
+    if (w || this.lastN) for (const [a, k] of [[g.attributes.ip, 3], [g.attributes.isz, 2], [g.attributes.ic, 4]]) { a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(w, 1) * k); a.needsUpdate = true; }
+    this.lastN = w;
   }
 }
 
