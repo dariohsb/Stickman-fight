@@ -198,7 +198,7 @@ export function buildLevel(engine, T, q) {
   { const uv = tg.attributes.uv; for (let i = 0; i < tp.count; i++) uv.setXY(i, tp.getX(i) / 4, tp.getZ(i) / 4); }
   // el terreno se divide en sectores que comparten vértices: la cámara solo dibuja los que ve
   {
-    const TX = 4, TZ = 3, vx = segX + 1, idx = tg.index.array;
+    const TX = 2, TZ = 1, vx = segX + 1, idx = tg.index.array;
     const tiles = Array.from({ length: TX * TZ }, () => []);
     for (let t = 0; t < idx.length; t += 6) {
       const q = t / 6, cx = q % segX, cz = (q / segX) | 0;
@@ -795,17 +795,19 @@ export function buildLevel(engine, T, q) {
     const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
     m.onBeforeCompile = (sh, r) => { prev(sh, r); packRough(sh); }; m.customProgramCacheKey = () => key + '+pr';
   }
-  const meshes = [], shadowParts = new Map();
+  const meshes = [], shadowParts = new Map(), _c3 = new THREE.Vector3();
   for (const [k, arr] of Object.entries(parts)) {
     const norm = arr.map(g => { let h = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(h.attributes)) if (!['position', 'normal', 'uv'].includes(a) && !(a === 'color' && MATS[k].vertexColors)) h.deleteAttribute(a); if (!h.attributes.uv) worldUV(h); return h; });
-    // trozos de ~90 m para que el recorte por frustum funcione
-    const chunks = new Map();
-    for (const g of norm) { g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); const key = Math.floor(c.x / 90) + ':' + Math.floor(c.z / 90); (chunks.get(key) || chunks.set(key, []).get(key)).push(g); }
+    // franjas de 90 m a lo largo del mapa (el pueblo es estrecho en z): el recorte por frustum sigue funcionando y
+    // cada material se dibuja en la mitad de llamadas que con cuadros de 90 x 90 (la CPU de un móvil lo nota)
+    // los materiales con poca geometría van en una sola pieza: recortar unos cientos de vértices no compensa una llamada
+    const chunks = new Map(), small = norm.reduce((a, g) => a + g.attributes.position.count, 0) < 40000;
+    for (const g of norm) { g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); const key = small ? '0' : String(Math.floor(c.x / 90)); (chunks.get(key) || chunks.set(key, []).get(key)).push(g); }
     for (const [ck, list] of chunks) {
       const g = mergeGeometries(list, false); if (!g) continue;
       const m = new THREE.Mesh(g, MATS[k]); m.castShadow = true; m.receiveShadow = true; scene.add(m); meshes.push(m);
       // para la sombra todos los materiales opacos son iguales: se agrupan por zona en un solo objeto de sombra
-      if (k !== 'sack') { m.castShadow = false; (shadowParts.get(ck) || shadowParts.set(ck, []).get(ck)).push(g); }
+      if (k !== 'sack') { m.castShadow = false; for (const x of list) { const c = x.boundingBox.getCenter(_c3), sk = Math.floor(c.x / 90) + ':' + Math.floor(c.z / 90); (shadowParts.get(sk) || shadowParts.set(sk, []).get(sk)).push(x); } }
       // sacos terreros: muchos triángulos y una sombra de un texel en la cascada lejana; solo proyectan en la cercana
       if (k === 'sack') { const ff = () => engine.sun && engine.sun.shadow._frustums && engine.sun.shadow._frustums[1]; m.intersectsFrustum = function (f) { return f !== ff() && THREE.Mesh.prototype.intersectsFrustum.call(this, f); }; }
     }
@@ -831,12 +833,12 @@ export function buildLevel(engine, T, q) {
   const windU = { value: 0 }; info.windU = windU; const grassFar = info.grassFar = { value: 105 };
   leafMat.onBeforeCompile = (sh) => { mipAlpha(sh, 512, 0.65); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(normalize(vNormal) * 0.9 + (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz * 0.25);'); sh.uniforms.uWind = windU; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 wp0 = modelMatrix * vec4(position,1.0); transformed.x += sin(uWind * 1.7 + wp0.x * 0.35 + wp0.y * 0.5) * 0.06 * position.y * 0.05 + sin(uWind*2.3 + wp0.z) * 0.04; transformed.z += cos(uWind * 1.3 + wp0.z * 0.4) * 0.05;'); };
   if (cardGeos.length) {
-    const chunks = new Map(); for (const g of cardGeos) { const p = g.attributes.position; const key = Math.floor(p.getX(0) / 70) + ':' + Math.floor(p.getZ(0) / 70); (chunks.get(key) || chunks.set(key, []).get(key)).push(g); }
+    const chunks = new Map(); for (const g of cardGeos) { const p = g.attributes.position; const key = Math.floor(p.getX(0) / 140) + ':' + Math.floor(p.getZ(0) / 140); (chunks.get(key) || chunks.set(key, []).get(key)).push(g); }
     // sombras de las copas: la cascada cercana usa las tarjetas recortadas (luz moteada entre las hojas); la lejana,
     // que abarca cientos de árboles, usa un núcleo opaco y más pequeño de cada tarjeta: sin recorte alfa la GPU
     // descarta por profundidad casi todo y esa pasada pasa a costar una fracción
     const farFr = () => engine.sun && engine.sun.shadow._frustums && engine.sun.shadow._frustums[1];
-    const proxyMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    const proxyMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), proxies = [];
     for (const l of chunks.values()) {
       const m = new THREE.Mesh(mergeGeometries(l), leafMat); m.castShadow = true; m.receiveShadow = true; m.customDepthMaterial = leafDepth;
       m.intersectsFrustum = function (f) { return f !== farFr() && THREE.Mesh.prototype.intersectsFrustum.call(this, f); };
@@ -847,10 +849,12 @@ export function buildLevel(engine, T, q) {
         let cx = 0, cy = 0, cz = 0; for (let j = 0; j < 4; j++) { cx += pp.getX(i + j) / 4; cy += pp.getY(i + j) / 4; cz += pp.getZ(i + j) / 4; }
         for (let j = 0; j < 4; j++) pp.setXYZ(i + j, cx + (pp.getX(i + j) - cx) * 0.62, cy + (pp.getY(i + j) - cy) * 0.62, cz + (pp.getZ(i + j) - cz) * 0.62);
       }
-      const px = new THREE.Mesh(pg, proxyMat); px.castShadow = true; px.receiveShadow = false;
-      px.intersectsFrustum = function (f) { return f === farFr() && THREE.Mesh.prototype.intersectsFrustum.call(this, f); };
-      scene.add(px);
+      proxies.push(pg);
     }
+    // la cascada lejana abarca casi todo el bosque: todos los núcleos van en un solo objeto (1 llamada en vez de ~20)
+    const px = new THREE.Mesh(mergeGeometries(proxies, false), proxyMat); px.castShadow = true; px.receiveShadow = false;
+    px.intersectsFrustum = function (f) { return f === farFr() && THREE.Mesh.prototype.intersectsFrustum.call(this, f); };
+    scene.add(px);
   }
   if (wireGeos.length) { const m = new THREE.Mesh(mergeGeometries(wireGeos), wireMat); scene.add(m); }
   if (poleWires.length) { const m = new THREE.Mesh(mergeGeometries(poleWires), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 })); scene.add(m); }
@@ -865,7 +869,7 @@ export function buildLevel(engine, T, q) {
     // normales hacia arriba para iluminar la hierba como el suelo
     const tg2 = new THREE.PlaneGeometry(0.9, 0.55); tg2.translate(0, 0.27, 0); const tg3 = tg2.clone().rotateY(Math.PI / 3), tg4 = tg2.clone().rotateY(-Math.PI / 3);
     const tuftG = mergeGeometries([tg2, tg3, tg4]); { const n = tuftG.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); }
-    const N = q.grass, cells = new Map(), CS = 30; const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), Col = new THREE.Color();
+    const N = q.grass, cells = new Map(), CS = info.grassCell = 60; const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), Col = new THREE.Color();
     let n = 0, tries = 0;
     while (n < N && tries++ < N * 6) {
       const x = B.x0 + R() * (B.x1 - B.x0), z = B.z0 + R() * (B.z1 - B.z0);
@@ -881,7 +885,7 @@ export function buildLevel(engine, T, q) {
       c.m.push(M4.clone()); c.c.push(Col.clone());
       n++;
     }
-    // hierba por zonas de 30 m: el recorte por cámara y por distancia evita dibujar la del resto del mapa
+    // hierba por zonas de 60 m: el recorte por cámara y por distancia evita dibujar la del resto del mapa
     info.grass = [];
     for (const c of cells.values()) {
       const im = new THREE.InstancedMesh(tuftG, gm, c.m.length);

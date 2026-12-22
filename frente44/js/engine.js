@@ -12,6 +12,11 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { SunLightShadow } from 'three/addons/lights/SunLightShadow.js';
 
+// luces puntuales (fogonazos, explosiones, fuegos): three.js calcula la iluminación completa de todas en cada
+// píxel aunque estén apagadas o lejos; aquí se salta la que no llega al píxel (imagen idéntica, mucho menos cálculo)
+{ const k = 'lights_fragment_begin', c = THREE.ShaderChunk[k], i = c.indexOf('getPointLightInfo('), j = c.indexOf('RE_Direct(', i);
+  if (i > 0 && j > 0) THREE.ShaderChunk[k] = c.slice(0, j) + 'if ( directLight.visible ) ' + c.slice(j); }
+
 // calidad: sombras, oclusión ambiental, hierba, resolución
 export const QUALITY = {
   baja: { name: 'Baja', shadowEvery: 3, pr: 1, outPr: 1.5, tex: 1024, cascades: [18, 80], minScale: 0.6, shadow: 1024, msaa: 0, ao: false, bloom: false, smaa: true, grass: 0, trees: 0.5, particles: 0.5, aniso: 4 },

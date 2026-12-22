@@ -240,7 +240,7 @@ function loop(now) {
   if (app.state === 'playing' && Input.hit('Pause')) pause();
   // si se empieza o se sigue en vertical (p. ej. iPhone, que no bloquea la orientación), se pausa enseguida
   if (app.state === 'playing' && portrait()) { if (!app.portraitT) app.portraitT = now; else if (now - app.portraitT > 700) { pause(); document.body.classList.add('needRotate'); } } else app.portraitT = 0;
-  const cp = e.camera.position, gd = e.grassDist; if (L.grassFar) L.grassFar.value = gd; if (L.grass) for (const g of L.grass) g.mesh.visible = Math.abs(g.x - cp.x) < gd && Math.abs(g.z - cp.z) < gd;
+  const cp = e.camera.position, gd = e.grassDist; if (L.grassFar) L.grassFar.value = gd; if (L.grass) { const lim = gd * 0.9 + (L.grassCell || 30) / 2; for (const g of L.grass) g.mesh.visible = Math.abs(g.x - cp.x) < lim && Math.abs(g.z - cp.z) < lim; } // más allá de 0,9·gd la hierba ya mide 0
   if (app.state === 'playing' || app.state === 'menu') e.adapt(dt);
   if (app.state === 'playing' && app.game) {
     app.game.update(dt);
