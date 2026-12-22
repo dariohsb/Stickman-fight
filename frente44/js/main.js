@@ -1,7 +1,7 @@
 // Arranque: carga, menú con escena en vivo, ajustes, pausa y fin de misión
 import * as THREE from 'three';
 import { Engine, QUALITY } from './engine.js';
-import { makeTextures, setAniso } from './tex.js';
+import { makeTexturesAsync, setAniso } from './tex.js';
 import { buildLevel } from './level.js';
 import { FX } from './fx.js';
 import { Audio } from './audio.js';
@@ -12,7 +12,7 @@ import { Input } from './input.js';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'frente44.settings';
-const DEF = { quality: 'alta', sens: 1, touchSens: 1, btnSize: 1, aimAssist: true, vibrate: true, dynRes: true, prio: 'nitidez', film: false, fov: 72, vol: 0.8, invert: false, fps: false, shake: true, diff: 'veterano', loadout: 'fusilero' };
+const DEF = { fpsCap: 'auto', quality: 'alta', sens: 1, touchSens: 1, btnSize: 1, aimAssist: true, vibrate: true, dynRes: true, prio: 'nitidez', film: false, fov: 72, vol: 0.8, invert: false, fps: false, shake: true, diff: 'veterano', loadout: 'fusilero' };
 function loadSettings() { try { return { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { return { ...DEF }; } }
 function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { } }
 const isTouch = matchMedia('(pointer: coarse)').matches && 'ontouchstart' in window;
@@ -26,6 +26,26 @@ document.documentElement.style.setProperty('--bs', app.settings.btnSize);
 const bar = $('#loadBar i'), ltxt = $('#loadText');
 const step = (k, t) => new Promise(r => { bar.style.width = Math.round(k * 100) + '%'; ltxt.textContent = t; requestAnimationFrame(() => setTimeout(r, 16)); });
 
+// memoria: las texturas procedurales guardaban una copia en la RAM además de la de la GPU (decenas de MB:
+// en móvil, el sistema cierra antes las pestañas que más ocupan). Se suelta la copia al subirla a la GPU y se
+// descartan los mapas de rugosidad que ya no usa nadie (la rugosidad va en el alfa del mapa de normales)
+function freeTextureMemory(T) {
+  const used = new Set();
+  const scan = (o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const v of Object.values(m)) if (v && v.isTexture) used.add(v); };
+  app.engine.scene.traverse(scan); app.engine.vmScene.traverse(scan);
+  for (const m of Object.values(app.vmModels || {})) if (m && m.model) m.model.traverse(scan);
+  for (const e of Object.values(T)) {
+    if (!e || typeof e !== 'object') continue;
+    for (const [k, t] of Object.entries(e)) {
+      if (!t || !t.isDataTexture) continue;
+      if (k === 'roughnessMap' && !used.has(t)) { t.dispose(); e[k] = null; continue; }
+      const prev = t.onUpdate; t.onUpdate = (tt) => { if (prev) prev(tt); tt.image = { data: null, width: tt.image.width, height: tt.image.height }; tt.onUpdate = null; };
+    }
+  }
+}
+// límite de fotogramas: en móvil 60 (las pantallas de 90/120 Hz dibujarían el doble para casi nada y el
+// móvil se calienta y acaba bajando el rendimiento); «ahorro» = 30 estables
+function fpsCap() { const c = app.settings.fpsCap; return c === '30' ? 30 : c === '60' ? 60 : c === 'max' ? 0 : (isTouch ? 60 : 0); }
 function applyPrio(e, s) { e.dynRes = s.dynRes !== false && s.prio !== 'fija'; e.priority = s.prio === 'fija' ? 'nitidez' : s.prio; }
 async function boot() {
   const canvas = $('#c');
@@ -36,7 +56,7 @@ async function boot() {
   engine.setupSky({ elev: 12, az: 245 });
   engine.setQuality(app.settings.quality);
   await step(0.15, 'Tallando la piedra, el yeso y la madera…');
-  const T = app.tex = makeTextures(q.tex || 1024); // texturas a 1024 (2048 en ultra): detalle nítido de cerca
+  const T = app.tex = await makeTexturesAsync(q.tex || 1024); // texturas a 1024 (2048 en ultra): detalle nítido de cerca
   await step(0.45, 'Levantando Le Mesnil-Sauveur…');
   const level = app.level = buildLevel(engine, T, q);
   await step(0.75, 'Encendiendo los incendios…');
@@ -45,6 +65,7 @@ async function boot() {
   for (const s of level.smokes) fx.addSmoke(s.x, s.y, s.z, s.s);
   fx.syncFog(engine.scene);
   app.vmModels = buildViewmodels(T); app.vm = new ViewModel(engine, app.vmModels);
+  freeTextureMemory(T);
   app.audio = new Audio(); app.audio.setVolume(app.settings.vol);
   app.hud = new HUD();
   await step(0.9, 'Compilando sombreadores…');
@@ -53,6 +74,9 @@ async function boot() {
   try { engine.renderer.compile(engine.scene, engine.camera); } catch (e) { }
   engine.resize();
   addEventListener('resize', () => engine.resize());
+  // si el sistema le quita la GPU a la página (pasa en móvil con poca memoria), se recarga limpia al recuperarla
+  canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); pause(); $('#ctxLost').hidden = false; });
+  canvas.addEventListener('webglcontextrestored', () => location.reload());
   Input.init(canvas, (locked) => { if (!locked && app.state === 'playing' && !isTouch) pause(); });
   // mirar en táctil con una ligera aceleración: precisión en gestos lentos, giros rápidos con gestos amplios
   if (isTouch) Input.initTouch($('#touch'), (dx, dy) => { const v = Math.hypot(dx, dy), a = 1 + Math.min(1.2, Math.max(0, v - 6) * 0.04); Input.mdx += dx * a; Input.mdy += dy * a; });
@@ -60,6 +84,8 @@ async function boot() {
   await step(1, 'Listo');
   $('#loading').hidden = true;
   showMenu();
+  try { if (sessionStorage.getItem('f44autoQ')) { sessionStorage.removeItem('f44autoQ'); $('#autoQ').hidden = false; } } catch (e) { }
+  if (isTouch && firstRun) app.bench = { n: 0, t: 0, k: 0 };
   app.last = performance.now();
   requestAnimationFrame(loop);
 }
@@ -114,7 +140,7 @@ app.endMission = (r) => {
 // ajustes
 function fillSettings() {
   const s = app.settings;
-  $('#sQuality').value = s.quality; $('#sSens').value = s.sens; $('#sFov').value = s.fov; $('#sVol').value = s.vol;
+  $('#sQuality').value = s.quality; $('#sFpsCap').value = s.fpsCap || 'auto'; $('#sSens').value = s.sens; $('#sFov').value = s.fov; $('#sVol').value = s.vol;
   $('#sTouch').value = s.touchSens; $('#sBtn').value = s.btnSize; $('#sAssist').checked = s.aimAssist; $('#sVibe').checked = s.vibrate; $('#sPrio').value = s.dynRes === false ? 'fija' : s.prio; $('#sFilm').checked = !!s.film;
   $('#vTouch').textContent = (+s.touchSens).toFixed(2); $('#vBtn').textContent = Math.round(s.btnSize * 100) + ' %';
   $('#sInvert').checked = s.invert; $('#sFps').checked = s.fps; $('#sShake').checked = s.shake;
@@ -122,7 +148,7 @@ function fillSettings() {
 }
 function readSettings() {
   const s = app.settings, oldQ = s.quality;
-  s.quality = $('#sQuality').value; s.sens = +$('#sSens').value; s.fov = +$('#sFov').value; s.vol = +$('#sVol').value;
+  s.quality = $('#sQuality').value; s.fpsCap = $('#sFpsCap').value; s.sens = +$('#sSens').value; s.fov = +$('#sFov').value; s.vol = +$('#sVol').value;
   s.touchSens = +$('#sTouch').value; s.btnSize = +$('#sBtn').value; s.aimAssist = $('#sAssist').checked; s.vibrate = $('#sVibe').checked; s.prio = $('#sPrio').value; s.dynRes = s.prio !== 'fija'; s.film = $('#sFilm').checked;
   document.documentElement.style.setProperty('--bs', s.btnSize); applyPrio(app.engine, s); if (app.engine.film !== s.film) app.engine.setFilm(s.film);
   s.invert = $('#sInvert').checked; s.fps = $('#sFps').checked; s.shake = $('#sShake').checked;
@@ -163,10 +189,29 @@ if (isTouch) {
 }
 if (isTouch) matchMedia('(orientation: portrait)').addEventListener('change', (e) => { if (e.matches) { const was = app.state === 'playing'; pause(); if (was) document.body.classList.add('needRotate'); } else document.body.classList.remove('needRotate'); });
 
+// primera vez en móvil: se mide cuánto tarda el menú (que dibuja el pueblo) y, si el móvil no da para «Media»,
+// se baja a «Baja» antes de jugar
+function bench(dt) {
+  const b = app.bench; b.n++; if (b.n <= 40) return; // fuera la compilación y el calentamiento
+  b.t += dt; b.k++;
+  if (b.k >= 90) {
+    const ms = b.t / b.k * 1000; app.bench = null;
+    if (ms > 38 && app.settings.quality !== 'baja') {
+      app.settings.quality = 'baja'; saveSettings(app.settings); try { sessionStorage.setItem('f44autoQ', '1'); } catch (e) { }
+      $('#loading').hidden = false; ltxt.textContent = 'Ajustando la calidad a tu dispositivo…'; setTimeout(() => location.reload(), 50);
+    }
+  }
+}
+
 // ---------- bucle ----------
 function loop(now) {
   requestAnimationFrame(loop); if (app.freeze) return;
+  // ritmo: se salta el fotograma de pantalla si aún no toca (con margen para no perder uno por fluctuaciones)
+  let cap = fpsCap(); if (isTouch && app.state === 'menu' && !app.bench) cap = cap ? Math.min(cap, 30) : 30; // el menú no necesita más
+  if (cap) { const iv = 1000 / cap; if (now < (app.nextT || 0) - 2.5) return; app.nextT = (app.nextT || now) + iv; if (app.nextT < now - iv) app.nextT = now + iv; }
+  app.engine.frameTarget = cap ? Math.max(1000 / cap, 16.7) : 16.7;
   const e = app.engine; let dt = Math.min(0.05, (now - app.last) / 1000); app.last = now;
+  if (app.bench) { if (app.state === 'menu') bench(dt); else app.bench = null; }
   const L = app.level; L.windU.value += dt;
   let fx = { hurt: 0, flash: 0, viewmodel: false };
   if (app.state === 'playing' && Input.hit('Pause')) pause();

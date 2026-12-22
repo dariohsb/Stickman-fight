@@ -342,8 +342,9 @@ export class Engine {
     const min = pri === 'nitidez' ? Math.max(0.85, this.q.minScale || 0.6) : pri === 'fluidez' ? Math.max(0.5, (this.q.minScale || 0.6) - 0.15) : (this.q.minScale || 0.6);
     let s = this.resScale, d = this.detailCut || 0;
     // primero se recortan detalles poco visibles (sombras menos frecuentes, hierba más cerca); la resolución es lo último
-    if (this.ftAvg > 21) { if (d < 1) d = 1; else if (pri === 'nitidez' && d < 2) d = 2; else if (s > min) s = Math.max(min, s - 0.08); else if (d < 2) d = 2; else return; }
-    else if (this.ftAvg < 17.6 && this.adaptT > 4) { if (pri === 'nitidez' && s < 1) s = Math.min(1, s + 0.05); else if (d >= 2) d = 1; else if (s < 1) s = Math.min(1, s + 0.05); else if (d > 0) d = 0; else return; }
+    const tgt = this.frameTarget || 16.7; // con límite de 30 fps el objetivo es 33 ms, no 16,7
+    if (this.ftAvg > tgt * 1.26) { if (d < 1) d = 1; else if (pri === 'nitidez' && d < 2) d = 2; else if (s > min) s = Math.max(min, s - 0.08); else if (d < 2) d = 2; else return; }
+    else if (this.ftAvg < tgt * 1.055 && this.adaptT > 4) { if (pri === 'nitidez' && s < 1) s = Math.min(1, s + 0.05); else if (d >= 2) d = 1; else if (s < 1) s = Math.min(1, s + 0.05); else if (d > 0) d = 0; else return; }
     else return;
     this.adaptT = 0; this.detailCut = d;
     if (Math.abs(s - this.resScale) > 0.01) { this.resScale = s; this.resize(); }

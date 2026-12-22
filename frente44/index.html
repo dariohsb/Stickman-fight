@@ -33,6 +33,7 @@
       <button data-act="settings">Ajustes</button>
       <button data-act="controls">Controles</button>
     </nav>
+    <p id="autoQ" class="note" hidden>Calidad ajustada a «Baja» para que tu dispositivo vaya fluido. Puedes cambiarla en Ajustes.</p>
   </div>
   <div class="panel wide" data-p="brief" hidden>
     <h2>Operación Amanecer</h2>
@@ -55,6 +56,7 @@
     <form id="settingsForm" onsubmit="return false">
       <label class="set"><span>Calidad gráfica</span><select id="sQuality"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option><option value="ultra">Ultra</option></select></label>
       <label class="set"><span>Prioridad de imagen</span><select id="sPrio"><option value="nitidez">Nitidez</option><option value="equilibrio">Equilibrio</option><option value="fluidez">Fluidez</option><option value="fija">Resolución fija</option></select></label>
+      <label class="set"><span>Límite de FPS</span><select id="sFpsCap"><option value="auto">Automático</option><option value="30">30 (ahorro de batería)</option><option value="60">60</option><option value="max">Sin límite</option></select></label>
       <label class="chk"><input id="sFilm" type="checkbox"> Grano de película</label>
       <p id="qNote" class="note" hidden>La hierba y los árboles cambian al recargar. <button type="button" data-act="reload" class="mini">Recargar ahora</button></p>
       <label class="set"><span>Sensibilidad <em id="vSens"></em></span><input id="sSens" type="range" min="0.2" max="3" step="0.05"></label>
@@ -122,6 +124,8 @@
 </div>
 
 <div id="rotate"><div><b>Gira el dispositivo</b><span>Frente 44 se juega en horizontal.</span></div></div>
+
+<div id="ctxLost" hidden><div class="panel"><h2>Gráficos reiniciados</h2><p>El sistema liberó la memoria gráfica. El juego se recargará en cuanto vuelva.</p><nav><button data-act="reload" class="big">Recargar ahora</button></nav></div></div>
 
 <div id="pause" hidden>
   <div class="panel">
