@@ -66,10 +66,11 @@ async function boot() {
 
 // ---------- menús ----------
 function showMenu() {
-  app.state = 'menu'; document.body.classList.remove('playing'); $('#menu').hidden = false; $('#pause').hidden = true; $('#end').hidden = true; app.hud.show(false); $('#touch').hidden = true;
+  app.state = 'menu'; document.body.classList.remove('playing', 'paused', 'needRotate'); $('#menu').hidden = false; $('#pause').hidden = true; $('#end').hidden = true; app.hud.show(false); $('#touch').hidden = true;
   setPanel('main');
 }
-function setPanel(id) { for (const p of document.querySelectorAll('.panel')) p.hidden = p.dataset.p !== id; }
+// solo los paneles del menú principal (antes también ocultaba los de pausa y fin de misión, que quedaban vacíos)
+function setPanel(id) { for (const p of document.querySelectorAll('#menu .panel')) p.hidden = p.dataset.p !== id; }
 function startMission() {
   app.audio.init();
   if (app.game) { app.game.dispose(); app.game = null; }
@@ -78,17 +79,29 @@ function startMission() {
   app.game = new Game(app, { diff: app.settings.diff, loadout: lo });
   app.game.warmShaders();
   $('#menu').hidden = true; $('#pause').hidden = true; $('#end').hidden = true; app.hud.show(true);
-  app.state = 'playing'; document.body.classList.add('playing'); Input.resetTouch();
-  if (isTouch) { $('#touch').hidden = false; try { const fs = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (fs && fs.then) fs.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch (e) { } }
+  app.state = 'playing'; app.portraitT = 0; document.body.classList.remove('paused', 'needRotate'); document.body.classList.add('playing'); Input.resetTouch();
+  if (isTouch) { $('#touch').hidden = false; goFull(); }
   else Input.lock($('#c'));
 }
-function pause() { if (app.state !== 'playing') return; app.state = 'paused'; document.body.classList.remove('playing'); $('#pause').hidden = false; $('#touch').hidden = true; Input.resetTouch(); }
-function resume() { $('#pause').hidden = true; app.state = 'playing'; document.body.classList.add('playing'); Input.resetTouch(); if (app.audio.c && app.audio.c.state === 'suspended') app.audio.c.resume().catch(() => { }); if (isTouch) $('#touch').hidden = false; else Input.lock($('#c')); }
+// pantalla completa y horizontal en móvil (necesita un toque del jugador: se llama desde botones)
+function goFull() {
+  try { const de = document.documentElement; if (document.fullscreenElement || !de.requestFullscreen) return; const fs = de.requestFullscreen({ navigationUI: 'hide' }); if (fs && fs.then) fs.then(() => { app.wasFull = true; return screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); }).catch(() => { }); } catch (e) { }
+}
+const portrait = () => isTouch && matchMedia('(orientation: portrait)').matches;
+const wakeAudio = () => { const c = app.audio && app.audio.c; if (c && c.state !== 'running') c.resume().catch(() => { }); }; // iOS deja el audio «interrumpido» tras una llamada o al cambiar de app
+function pause() { if (app.state !== 'playing') return; app.state = 'paused'; app.pausedFrames = 0; document.body.classList.remove('playing'); document.body.classList.add('paused'); $('#pause').hidden = false; $('#touch').hidden = true; Input.resetTouch(); }
+function resume() {
+  if (app.state !== 'paused') return;
+  // en vertical no se reanuda: se pide girar el móvil (antes la partida seguía detrás del aviso)
+  if (portrait()) { document.body.classList.add('needRotate'); return; }
+  $('#pause').hidden = true; app.state = 'playing'; app.portraitT = 0; document.body.classList.remove('paused', 'needRotate'); document.body.classList.add('playing'); Input.resetTouch(); wakeAudio();
+  if (isTouch) { $('#touch').hidden = false; goFull(); } else Input.lock($('#c'));
+}
 app.endMission = (r) => {
   const gm = app.game;
   setTimeout(() => {
     if (app.game !== gm || app.state === 'menu') return; // se reinició o salió mientras tanto
-    app.state = 'end'; $('#pause').hidden = true; document.body.classList.remove('playing'); if (document.pointerLockElement) document.exitPointerLock();
+    app.state = 'end'; $('#pause').hidden = true; document.body.classList.remove('playing', 'paused', 'needRotate'); Input.resetTouch(); if (document.pointerLockElement) document.exitPointerLock();
     $('#end').hidden = false; $('#touch').hidden = true; app.hud.show(false);
     $('#endTitle').textContent = r.win ? 'Misión cumplida' : 'Caído en combate';
     $('#endText').textContent = r.win ? 'Los planos de defensa llegan al mando aliado. Le Mesnil-Sauveur es libre.' : 'La operación tendrá que esperar. Inténtalo de nuevo.';
@@ -138,9 +151,17 @@ addEventListener('keydown', (e) => { if (e.code === 'Escape' && app.state === 'p
 // al salir de la app o girar el móvil en vertical, la partida se pausa sola
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { pause(); if (app.audio && app.audio.c && app.audio.c.state === 'running') app.audio.c.suspend().catch(() => { }); }
-  else if (app.audio && app.audio.c && app.state !== 'paused') app.audio.c.resume().catch(() => { });
+  else if (app.state !== 'paused') wakeAudio();
 });
-if (isTouch) matchMedia('(orientation: portrait)').addEventListener('change', (e) => { if (e.matches) pause(); });
+addEventListener('pagehide', () => pause());
+// salir de pantalla completa (gesto o botón «atrás» de Android) pausa la partida; al reanudar se vuelve a entrar
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && isTouch && app.wasFull) pause(); });
+// botón «atrás» del móvil durante la partida: pausa en vez de salir de la página
+if (isTouch) {
+  try { history.pushState({ f44: 1 }, ''); } catch (e) { }
+  addEventListener('popstate', () => { if (app.state === 'playing' || app.state === 'paused') { if (app.state === 'playing') pause(); try { history.pushState({ f44: 1 }, ''); } catch (e) { } } });
+}
+if (isTouch) matchMedia('(orientation: portrait)').addEventListener('change', (e) => { if (e.matches) { const was = app.state === 'playing'; pause(); if (was) document.body.classList.add('needRotate'); } else document.body.classList.remove('needRotate'); });
 
 // ---------- bucle ----------
 function loop(now) {
@@ -149,6 +170,8 @@ function loop(now) {
   const L = app.level; L.windU.value += dt;
   let fx = { hurt: 0, flash: 0, viewmodel: false };
   if (app.state === 'playing' && Input.hit('Pause')) pause();
+  // si se empieza o se sigue en vertical (p. ej. iPhone, que no bloquea la orientación), se pausa enseguida
+  if (app.state === 'playing' && portrait()) { if (!app.portraitT) app.portraitT = now; else if (now - app.portraitT > 700) { pause(); document.body.classList.add('needRotate'); } } else app.portraitT = 0;
   const cp = e.camera.position, gd = e.grassDist; if (L.grassFar) L.grassFar.value = gd; if (L.grass) for (const g of L.grass) g.mesh.visible = Math.abs(g.x - cp.x) < gd && Math.abs(g.z - cp.z) < gd;
   if (app.state === 'playing' || app.state === 'menu') e.adapt(dt);
   if (app.state === 'playing' && app.game) {
@@ -163,7 +186,8 @@ function loop(now) {
     e.followSun(new THREE.Vector3(14, 0, -15));
   } else if (app.game) { fx.viewmodel = app.state === 'paused' && !app.game.p.dead; const g = app.game; fx.hurt = (1 - g.p.hp / 100) * 0.8; }
   if (app.state !== 'paused') app.fx.update(dt, e.camera, { x: 0.6, z: 0.25 });
-  e.render(dt, fx);
+  // en pausa la imagen está quieta: se redibuja poco (ahorra batería y calor en el móvil)
+  if (app.state !== 'paused' || (app.pausedFrames = (app.pausedFrames || 0) + 1) % 12 === 1) e.render(dt, fx);
   Input.endFrame();
 }
 boot().catch(err => { console.error(err); ltxt.textContent = 'Error al cargar: ' + err.message; });

@@ -137,7 +137,7 @@ body{-webkit-touch-callout:none}
 #pauseBtn{position:absolute;right:var(--r);top:max(14px,env(safe-area-inset-top));width:44px;height:44px;border-radius:6px;border:1px solid rgba(233,223,196,.4);background:rgba(15,13,9,.5);color:var(--paper)}
 #rotate{display:none;position:fixed;inset:0;z-index:40;background:#14120d;align-items:center;justify-content:center;text-align:center;font-family:var(--f)}
 #rotate b{display:block;font-size:24px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin-bottom:8px}
-@media (orientation:portrait) and (pointer:coarse){body.playing #rotate{display:flex}}
+@media (orientation:portrait) and (pointer:coarse){body.playing #rotate,body.needRotate #rotate{display:flex}}
 .touchHelp{display:none;margin:0 0 6px}.touchHelp p{margin:6px 0;font-size:15px;line-height:1.45}.touchHelp b{color:var(--gold);font-weight:normal}
 body.touch .touchHelp{display:block}
 body.touch #prompt{display:none!important}

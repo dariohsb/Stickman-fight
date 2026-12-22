@@ -62,7 +62,10 @@ export const Input = {
       }
     };
     root.addEventListener('touchend', end); root.addEventListener('touchcancel', end);
+    // al pausar se olvidan también los dedos en curso: si se levantaron con los controles ocultos, el joystick
+    // o la mirada podían quedarse «ocupados» por un dedo que ya no existe
+    this._resetLocal = () => { sid = lid = null; knob.style.transform = ''; stick.style.left = stick.style.top = ''; stick.classList.remove('on', 'run'); };
   },
   // suelta todo lo táctil (al pausar o al reanudar)
-  resetTouch() { this.tbtn.clear(); this.move.x = this.move.y = 0; for (const b of document.querySelectorAll('#touch [data-k]')) { b.classList.remove('on'); b._tid = null; } }
+  resetTouch() { this.tbtn.clear(); this.thit.clear(); this.move.x = this.move.y = 0; if (this._resetLocal) this._resetLocal(); for (const b of document.querySelectorAll('#touch [data-k]')) { b.classList.remove('on'); b._tid = null; } }
 };
