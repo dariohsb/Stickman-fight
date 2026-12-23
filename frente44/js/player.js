@@ -9,13 +9,13 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp01 = (v) => Math.
 const ACTIVE = () => Input.move.x || Input.move.y || Input.mdx || Input.mdy;
 const EYE = 1.62, EYE_C = 1.06, R = 0.32;
 export class Player {
-  constructor(game, x, z, loadout) {
+  constructor(game, x, z, loadout, grenades = 4) {
     this.g = game; const w = game.world;
     this.pos = new THREE.Vector3(x, w.heightAt(x, z), z); this.vel = new THREE.Vector3();
     this.yaw = 0; this.pitch = 0; this.eye = EYE; this.crouch = false; this.lean = 0; this.onGround = true;
     this.hp = 100; this.regenT = 0; this.stamina = 1; this.dead = false;
     this.slots = loadout.map(k => ({ key: k, ammo: WEAPONS[k].mag, reserve: WEAPONS[k].reserve }));
-    this.cur = 0; this.fireT = 0; this.reloadT = 0; this.grenades = 4; this.bolt = 0;
+    this.cur = 0; this.fireT = 0; this.reloadT = 0; this.grenades = grenades; this.meleeT = 0; this.bolt = 0;
     this.walk = 0; this.bobAmp = 0; this.landDip = 0; this.recoilP = 0; this.recoilY = 0; this.spreadK = 0;
     this.stepAcc = 0; this.ads = false; this.sprint = false; this.vaultT = -1;
     this.stats = { shots: 0, hits: 0, kills: 0, heads: 0 };
@@ -129,9 +129,9 @@ export class Player {
   }
   weaponLogic(dt) {
     const g = this.g, wp = this.weapon, d = this.def;
-    this.fireT -= dt; this.bolt -= dt; this.shotAge = (this.shotAge ?? 9) + dt;
+    this.fireT -= dt; this.bolt -= dt; this.meleeT -= dt; this.shotAge = (this.shotAge ?? 9) + dt;
     const wasAds = this.ads;
-    this.ads = (Input.mouse[2] || Input.down('Aim')) && !this.sprint && this.reloadT <= 0 && this.g.vm.throwT < 0;
+    this.ads = (Input.mouse[2] || Input.down('Aim')) && !this.sprint && this.reloadT <= 0 && this.meleeT <= 0 && this.g.vm.throwT < 0;
     // asistencia táctil: al empezar a apuntar, la mira se centra en el enemigo cercano; luego lo sigue suavemente
     const as = this.assistT;
     if (this.ads && !wasAds) this.snapT = 0.16; else this.snapT = (this.snapT || 0) - dt;
@@ -141,6 +141,9 @@ export class Player {
       if (Input.mdx * as.dy < 0 && Math.abs(Input.mdx) > 2) k *= 0.15; // el jugador se está yendo a otro sitio: no se le pelea
       k = Math.min(0.8, k); this.yaw += as.dy * k; this.pitch += as.dp * k; as.dy *= 1 - k; as.dp *= 1 - k;
     }
+    // culatazo: interrumpe la recarga y siempre está disponible
+    if ((Input.hit('KeyV') || Input.hit('Melee')) && this.meleeT <= 0 && g.vm.throwT < 0) { this.meleeT = 0.62; this.fireT = Math.max(this.fireT, 0.55); this.reloadT = 0; g.vm.reloadT = -1; g.vm.meleeT = 0; g.audio.swing(); g.later(0.13, () => { if (!this.dead && !g.ended) g.melee(this); }); return; }
+    if (Input.hit('KeyT') || Input.hit('Strike')) g.cq && g.cq.callStrike();
     // cambio de arma
     let sw = -1; if (Input.hit('Digit1')) sw = 0; if (Input.hit('Digit2')) sw = 1; if (Input.wheel || Input.hit('Swap')) sw = (this.cur + 1) % this.slots.length;
     if (sw >= 0 && sw !== this.cur && sw < this.slots.length) { this.cur = sw; this.reloadT = 0; this.fireT = 0.45; g.vm.set(this.weapon.key); g.audio.click(0, 0.2, 900); }
@@ -153,7 +156,7 @@ export class Player {
     // un toque que llega un instante antes de poder disparar no se pierde
     this.bufT = press ? 0.16 : (this.bufT || 0) - dt; const trigHit = press || (this.bufT > 0 && wp.ammo > 0);
     // disparo automático (opcional): con la mira sobre un enemigo a tiro
-    const on = as && Input.touch && g.settings.autoFire && Math.hypot(as.dy, as.dp) < as.size * 0.95 && as.dist < (this.ads ? 75 : d.mode === 'auto' ? 32 : 24);
+    const on = as && Input.touch && g.settings.autoFire && Math.hypot(as.dy, as.dp) < as.size * 0.95 && as.dist < (this.ads ? d.scope ? 90 : 75 : d.mode === 'auto' ? 32 : 24);
     this.autoT = on ? (this.autoT || 0) + dt : 0; const autoF = this.autoT > 0.12 && !this.sprint && wp.ammo > 0; if (autoF) trig = true;
     // en táctil, mantener pulsado repite también con las armas semiautomáticas, a ritmo cómodo
     const rep = Input.touch && trig && this.shotAge > (this.ads ? 0.36 : 0.3);
@@ -173,6 +176,8 @@ export class Player {
     this.spreadK = Math.max(0, this.spreadK - dt * 2.2);
   }
   startReload() { const d = this.def; this.reloadT = d.reload; this.g.vm.reload(d.reload); this.g.audio.reload(this.weapon.key); }
+  // mirando por la mira telescópica (el arma no se dibuja: se ve el visor)
+  get scoped() { return !!(this.ads && this.def.scope && !this.dead && this.g.vm.ads > 0.82); }
   // dispersión actual (radianes)
   spread() { const d = this.def; let s = this.ads ? d.ads : d.hip; const mv = Math.hypot(this.vel.x, this.vel.z); s *= 1 + mv * (this.ads ? 0.25 : 0.12) + (this.onGround ? 0 : 2); if (this.crouch) s *= 0.75; return s + this.spreadK * (this.ads ? d.ads * 2 + 0.004 : 0.02); }
   damage(n, from) {

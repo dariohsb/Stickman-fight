@@ -180,15 +180,16 @@ export function gunModel(kind) {
   if (GUNS[kind]) return GUNS[kind];
   const wd = '#5a3a22', wd2 = '#4a2f1b', mt = '#232427', mt2 = '#2f3135';
   let parts, grips, tip;
-  if (kind === 'kar98' || kind === 'garand') {
-    const L = kind === 'kar98' ? 1 : 0.96;
+  if (kind === 'kar98' || kind === 'garand' || kind === 'spring') {
+    const L = kind === 'garand' ? 0.96 : 1;
     parts = [
       { g: Box(26 * L, 2.6, 2.2), t: [6, 0.4, 0], c: wd }, { g: Box(11, 3.6, 2.4), r: [0, 0, 0.2], t: [-11, -0.8, 0], c: wd },
       { g: Box(4, 5.4, 2.4), r: [0, 0, 0.2], t: [-17.5, -2, 0], c: wd2 },
       { g: Cyl(0.6, 0.6, 36 * L, 8), r: [0, 0, RX], t: [14, 1.9, 0], c: mt }, { g: Box(9, 2, 2), t: [1, 2.2, 0], c: mt2 },
       { g: Box(0.6, 1.6, 0.6), t: [30.5 * L, 2.8, 0], c: mt }
     ];
-    if (kind === 'kar98') parts.push({ g: Cyl(0.35, 0.35, 3, 6), r: [RX, 0, 0], t: [-1.5, 2.6, 1.8], c: mt }, { g: Sph(0.8, 6, 5), t: [-1.5, 2.6, 3.4], c: mt });
+    if (kind === 'spring') parts.push({ g: Cyl(0.9, 0.9, 13, 8), r: [0, 0, RX], t: [1, 5, 0], c: mt }, { g: Box(1, 2, 1), t: [-2, 3.8, 0], c: mt2 }, { g: Box(1, 2, 1), t: [4, 3.8, 0], c: mt2 });
+    if (kind !== 'garand') parts.push({ g: Cyl(0.35, 0.35, 3, 6), r: [RX, 0, 0], t: [-1.5, 2.6, 1.8], c: mt }, { g: Sph(0.8, 6, 5), t: [-1.5, 2.6, 3.4], c: mt });
     else parts.push({ g: Box(2.4, 1.6, 1.6), t: [-2, 3.4, 0], c: mt2 });
     grips = { r: [-3, -1, 0], l: [12, -0.2, 0] }; tip = [32 * L, 1.9, 0];
   } else if (kind === 'mp40') {
@@ -205,6 +206,12 @@ export function gunModel(kind) {
       { g: Box(2, 8, 1.6), t: [4.5, -3.8, 0], c: mt2 }, { g: Box(11, 3.6, 2.2), r: [0, 0, 0.15], t: [-9, -0.6, 0], c: wd }
     ];
     grips = { r: [-1, -1.2, 0], l: [8.5, -2.6, 0] }; tip = [18.5, 1.8, 0];
+  } else if (kind === 'bar') {
+    parts = [
+      { g: Box(14, 4, 2.6), t: [2, 1, 0], c: mt }, { g: Box(10, 3.2, 2.8), t: [13, 1, 0], c: wd }, { g: Cyl(0.7, 0.7, 20, 8), r: [0, 0, RX], t: [26, 1.9, 0], c: mt },
+      { g: Box(3.6, 6.5, 1.8), t: [4, -3.6, 0], c: mt2 }, { g: Box(12, 4, 2.4), r: [0, 0, 0.15], t: [-10, -0.8, 0], c: wd }, { g: Box(2.4, 4.6, 2), r: [0, 0, 0.25], t: [-2.5, -2.4, 0], c: wd2 }
+    ];
+    grips = { r: [-2.5, -1, 0], l: [13, -0.4, 0] }; tip = [36, 1.9, 0];
   } else if (kind === 'mg42') {
     parts = [
       { g: Box(18, 4, 3), t: [2, 1.6, 0], c: mt }, { g: Cyl(1.6, 1.6, 14, 10), r: [0, 0, RX], t: [18, 2, 0], c: mt2 },
@@ -217,7 +224,7 @@ export function gunModel(kind) {
     parts = [{ g: Box(8, 2.6, 1.6), t: [3, 1.4, 0], c: mt }, { g: Box(2.4, 5, 1.6), r: [0, 0, 0.25], t: [0, -1.4, 0], c: '#3a2a1e' }];
     grips = { r: [0, -1, 0], l: [0.5, -1.5, -1.5] }; tip = [7.5, 1.6, 0];
   }
-  const sc = { kar98: 0.8, garand: 0.8, mp40: 0.9, thompson: 0.9, mg42: 0.85 }[kind] || 1;
+  const sc = { kar98: 0.8, spring: 0.8, bar: 0.8, garand: 0.8, mp40: 0.9, thompson: 0.9, mg42: 0.85 }[kind] || 1;
   const geo = mergeParts(parts); geo.scale(sc, sc, sc);
   const S = (a) => a.map(v => v * sc);
   return (GUNS[kind] = { geo, grips: { r: S(grips.r), l: S(grips.l) }, tip: S(tip) });

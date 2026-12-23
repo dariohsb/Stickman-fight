@@ -1,6 +1,6 @@
 // Disposición de los botones táctiles: se aplica la guardada por el jugador y se edita arrastrándolos
 const $ = (s) => document.querySelector(s);
-const KEYS = { fire: 'Disparar', fireL: 'Disparar (izq.)', aim: 'Mira', jump: 'Saltar', crouch: 'Agacharse', reload: 'Recargar', gren: 'Granada', swap: 'Cambiar arma' };
+const KEYS = { fire: 'Disparar', fireL: 'Disparar (izq.)', aim: 'Mira', jump: 'Saltar', crouch: 'Agacharse', reload: 'Recargar', gren: 'Granada', swap: 'Cambiar arma', melee: 'Culatazo', strike: 'Artillería' };
 const NOHIDE = { fire: 1 };
 const el = (k) => $('.b-' + k);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

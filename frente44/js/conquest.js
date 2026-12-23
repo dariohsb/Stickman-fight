@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WEAPONS } from './weapons.js';
 import { BattleUI } from './cqui.js';
+import { CLASSES, STREAK, classOf } from './classes.js';
 
 const C3 = { ally: new THREE.Color(0x3d6fc0), axis: new THREE.Color(0xb03a2a), none: new THREE.Color(0xd8d0bc) };
 // tamaño de cada bando (jugador incluido) según la calidad: en móvil modesto, menos soldados a la vez
@@ -16,7 +17,8 @@ const NAMES = {
 };
 // puntuación
 const PTS = { kill: 100, head: 25, capture: 150, neutral: 50, defend: 30 };
-export const LOADOUTS = { fusilero: ['garand', 'colt'], asalto: ['thompson', 'colt'] };
+// condecoraciones: puntos extra por hazañas
+const MEDALS = { doble: ['Doble baja', 50], triple: ['Triple baja', 100], lejos: ['Tiro lejano', 50], culata: ['Culatazo', 50], venganza: ['Venganza', 25], racha: ['Imparable', 100] };
 const other = (t) => t === 'ally' ? 'axis' : 'ally';
 
 export class Conquest {
@@ -33,7 +35,7 @@ export class Conquest {
     // bases a la misma distancia de la plaza (C), que es el punto central
     this.bases = { ally: { x: -104, z: rz(-104) + 2, yaw: 0 }, axis: { x: 128, z: rz(128) - 2, yaw: Math.PI } };
     this.tickets = { ally: 120, axis: 120 }; this.maxTickets = 120;
-    this.bleedT = 0; this.objT = 0; this.captured = 0; this.warned = {};
+    this.bleedT = 0; this.objT = 0; this.captured = 0; this.streak = 0; this.bestStreak = 0; this.strike = false; this.recon = 0; this.medals = 0; this.multi = 0; this.lastKillT = -9; this.nemesis = null; this.warned = {};
     this.size = SIZE[game.app.settings.quality] || 9;
     // plantilla: una plaza por soldado; la primera aliada es el jugador
     this.roster = [];
@@ -164,7 +166,7 @@ export class Conquest {
     // jugador caído / recién reaparecido
     const P = g.p;
     if (P.dead && this.playerRespawn != null) this.playerRespawn -= dt;
-    if (P.protT > 0) P.protT -= dt;
+    if (P.protT > 0) P.protT -= dt; if (this.recon > 0) this.recon -= dt;
     this.objT -= dt; if (this.objT <= 0) this.updateObjective();
     // avisos de pocos refuerzos
     for (const t of ['ally', 'axis']) if (this.tickets[t] <= 30 && !this.warned[t]) { this.warned[t] = true; g.radio('Mando', t === 'ally' ? '¡Nos quedan pocos refuerzos! Hay que recuperar puntos.' : 'El enemigo está casi sin refuerzos. ¡Un último empujón!', t === 'ally'); }
@@ -208,13 +210,44 @@ export class Conquest {
       const vp = victim.pos, kp = by.pos;
       for (const p of this.points) if (p.owner === by.team && (Math.hypot(vp.x - p.x, vp.z - p.z) < p.r + 6 || Math.hypot(kp.x - p.x, kp.z - p.z) < p.r)) { this.award(ks, PTS.defend, 'Defensa de ' + p.id); break; }
     }
-    const wk = how === 'grenade' ? 'Granada' : !by ? '' : by.isPlayer ? WEAPONS[this.g.p.weapon.key].short : by.weapon && WEAPONS[by.weapon] ? WEAPONS[by.weapon].short : '';
+    if (ks && ks.isMe && vs && vs !== ks && by.team !== victim.team) this.heroics(victim, vs, how);
+    const wk = how === 'arty' ? 'Artillería' : how === 'melee' ? 'Culatazo' : how === 'grenade' ? 'Granada' : !by ? '' : by.isPlayer ? WEAPONS[this.g.p.weapon.key].short : by.weapon && WEAPONS[by.weapon] ? WEAPONS[by.weapon].short : '';
     this.ui.feed(ks, wk || '—', vs, zone === 'head');
+  }
+  // ---------- rachas y condecoraciones del jugador ----------
+  medal(k) { const [name, n] = MEDALS[k]; this.medals++; this.me.pts += n; this.ui.medal(name, n); }
+  heroics(victim, vs, how) {
+    const g = this.g, P = g.p.pos;
+    this.multi = g.time - this.lastKillT < 4 ? this.multi + 1 : 1; this.lastKillT = g.time;
+    if (this.multi === 2) this.medal('doble'); else if (this.multi === 3) this.medal('triple');
+    if (how === 'melee') this.medal('culata');
+    if (!how && Math.hypot(victim.pos.x - P.x, victim.pos.z - P.z) > 70) this.medal('lejos');
+    if (this.nemesis === vs) { this.medal('venganza'); this.nemesis = null; }
+    // las bajas de la artillería no alimentan la racha: si no, una llamaría a la siguiente
+    if (how === 'arty' || g.p.dead) return;
+    this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
+    if (this.streak === STREAK.recon) { this.recon = 25; g.radio('Mando', 'Buena racha. Reconocimiento: te marcamos al enemigo en la brújula.'); g.audio.notes([660, 880]); }
+    if (this.streak % STREAK.strike === 0) { this.strike = true; g.radio('Mando', 'Artillería a tu disposición. Apunta al objetivo y pídela.'); g.audio.notes([660, 880, 1100]); }
+    if (this.streak === 10) this.medal('racha');
+  }
+  // artillería sobre el punto al que se mira
+  callStrike() {
+    const g = this.g, p = g.p; if (!this.strike || p.dead || g.ended) return;
+    const e = p.eyePos(new THREE.Vector3()), f = p.forward(new THREE.Vector3()), h = g.world.raycast(e, f, 160);
+    let x, z; if (h) { x = h.point.x; z = h.point.z; } else { const l = Math.hypot(f.x, f.z) || 1; x = e.x + f.x / l * 90; z = e.z + f.z / l * 90; }
+    if (Math.hypot(x - p.pos.x, z - p.pos.z) < 16) { g.radio('Mando', 'Demasiado cerca de tu posición. Apunta más lejos.', true); return; }
+    this.strike = false; g.radio('Tú', '¡Fuego de artillería sobre mi marca!'); g.audio.click(0, 0.3, 1500);
+    for (let i = 0; i < 8; i++) {
+      const a = Math.random() * 6.283, r = i ? Math.sqrt(Math.random()) * 9 : 0, sx = x + Math.cos(a) * r, sz = z + Math.sin(a) * r, t = 2.6 + i * 0.5 + Math.random() * 0.25, y = g.world.groundAt(sx, sz, 50);
+      g.later(t - 1, () => { if (!g.ended) g.audio.whistle(sx, y, sz, 1); });
+      g.later(t, () => { if (!g.ended) g.explode(new THREE.Vector3(sx, y + 0.15, sz), 1.15, g.player, { how: 'arty', spare: 'ally' }); });
+    }
   }
   // ---------- jugador ----------
   playerDied() {
     const g = this.g, by = g.p.lastHit || null;
     this.onKill(g.player, by, g.p.lastZone, g.p.lastHow);
+    this.streak = 0; this.multi = 0; if (by && by.slot) this.nemesis = by.slot;
     this.playerRespawn = 5; g.vm.root.visible = false;
     this.killer = by && by.slot ? { name: by.slot.name, weapon: by.weapon && WEAPONS[by.weapon] ? WEAPONS[by.weapon].short : '', how: g.p.lastHow } : null;
     if (this.tickets.ally <= 0) return;
@@ -224,8 +257,8 @@ export class Conquest {
   respawnPlayer(where, cls) {
     const g = this.g;
     if (where !== 'base' && !this.spawnable('ally').some(p => p.id === where)) where = 'base';
-    const s = this.spawnAt('ally', where), lo = LOADOUTS[cls] || LOADOUTS.fusilero;
-    const old = g.p; g.p = new old.constructor(g, s.x, s.z, lo); g.p.stats = old.stats; g.p.yaw = s.yaw; g.p.protT = 2.5;
+    const s = this.spawnAt('ally', where), lo = CLASSES[classOf(cls)];
+    const old = g.p; g.p = new old.constructor(g, s.x, s.z, lo.weapons, lo.grenades); g.p.stats = old.stats; g.p.yaw = s.yaw; g.p.protT = 2.5;
     g.vm.root.visible = true; g.vm.set(g.p.weapon.key); g.hurtFlash = 0; this.playerRespawn = null;
     this.updateObjective(true);
   }
@@ -235,7 +268,7 @@ export class Conquest {
   }
   result() {
     const b = this.board(), all = [...b.ally, ...b.axis].sort((a, c) => c.pts - a.pts);
-    return { tickets: { ...this.tickets }, deaths: this.me.d, kills: this.me.k, pts: this.me.pts, captured: this.captured, rank: b.ally.indexOf(this.me) + 1, of: b.ally.length, best: all[0], board: b };
+    return { tickets: { ...this.tickets }, deaths: this.me.d, kills: this.me.k, pts: this.me.pts, captured: this.captured, medals: this.medals, streak: this.bestStreak, rank: b.ally.indexOf(this.me) + 1, of: b.ally.length, best: all[0], board: b };
   }
   dispose() { this.ui.dispose(); this.g.scene.remove(this.flagGroup); this.flagGroup.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
 }

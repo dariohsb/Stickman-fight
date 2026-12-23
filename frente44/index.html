@@ -34,18 +34,21 @@
       <button data-act="settings">Ajustes</button>
       <button data-act="controls">Controles</button>
     </nav>
+    <div id="service" class="svc"></div>
     <p id="autoQ" class="note" hidden>Calidad ajustada a «Baja» para que tu dispositivo vaya fluido. Puedes cambiarla en Ajustes.</p>
   </div>
   <div class="panel wide" data-p="brief" hidden>
     <h2 id="briefTitle">Operación Amanecer</h2>
-    <p class="brief" id="briefCq" hidden><b>Conquista.</b> Aliados contra alemanes por el control de Le Mesnil-Sauveur. Hay cinco puntos (A–E): quédate en uno para capturarlo. El bando que controla más puntos va restando refuerzos al otro, y cada baja también cuesta uno. Si caes, reapareces en el punto propio más adelantado. Gana quien deje al enemigo sin refuerzos. Tus compañeros llevan un rombo azul sobre la cabeza.</p>
+    <p class="brief" id="briefCq" hidden><b>Conquista.</b> Aliados contra alemanes por el control de Le Mesnil-Sauveur. Hay cinco puntos (A–E): quédate en uno para capturarlo. El bando que controla más puntos va restando refuerzos al otro, y cada baja también cuesta uno. Si caes, reapareces en el punto propio más adelantado. Gana quien deje al enemigo sin refuerzos. Con 3 bajas seguidas ves al enemigo en la brújula; con 5 puedes pedir artillería. Tus compañeros llevan un rombo azul sobre la cabeza.</p>
     <p class="brief" id="briefCamp">Al amanecer, tu escuadra debe tomar el pueblo de <b>Le Mesnil-Sauveur</b>. Despeja el puesto avanzado, avanza por la calle principal, inutiliza el cañón antiaéreo de la plaza, recupera los planos de defensa del puesto de mando, resiste el contraataque y llega al punto de extracción del este.</p>
-    <div class="cols">
-      <fieldset><legend>Clase</legend>
+    <div class="cols pick">
+      <fieldset class="p4"><legend>Clase</legend>
         <label class="opt"><input type="radio" name="loadout" value="fusilero"><span><b>Fusilero</b><small>Fusil semiautomático de 8 balas y pistola. Preciso a media distancia.</small></span></label>
         <label class="opt"><input type="radio" name="loadout" value="asalto"><span><b>Asalto</b><small>Subfusil de 30 balas y pistola. Letal en interiores y a corta distancia.</small></span></label>
+        <label class="opt"><input type="radio" name="loadout" value="tirador"><span><b>Tirador</b><small>Fusil de cerrojo con mira telescópica. Un disparo, una baja.</small></span></label>
+        <label class="opt"><input type="radio" name="loadout" value="apoyo"><span><b>Apoyo</b><small>Fusil ametrallador de 20 balas. Potente, con mucho retroceso.</small></span></label>
       </fieldset>
-      <fieldset><legend>Dificultad</legend>
+      <fieldset class="p3"><legend>Dificultad</legend>
         <label class="opt"><input type="radio" name="diff" value="recluta"><span><b>Recluta</b><small>Enemigos lentos e imprecisos.</small></span></label>
         <label class="opt"><input type="radio" name="diff" value="veterano"><span><b>Veterano</b><small>Equilibrada. Cúbrete y flanquea.</small></span></label>
         <label class="opt"><input type="radio" name="diff" value="leyenda"><span><b>Leyenda</b><small>Pocos impactos bastan. Enemigos rápidos.</small></span></label>
@@ -88,6 +91,7 @@
       <div><kbd>Clic izq.</kbd>Disparar</div><div><kbd>Clic der.</kbd>Mirar por el arma</div>
       <div><kbd>Mayús</kbd>Correr</div><div><kbd>C</kbd>Agacharse</div>
       <div><kbd>Espacio</kbd>Saltar o saltar cobertura</div><div><kbd>Q</kbd> <kbd>E</kbd>Asomarse</div>
+      <div><kbd>V</kbd>Culatazo</div><div><kbd>T</kbd>Pedir artillería (racha de 5)</div>
       <div><kbd>R</kbd>Recargar</div><div><kbd>G</kbd>Lanzar granada</div>
       <div><kbd>1</kbd> <kbd>2</kbd> <kbd>Rueda</kbd>Cambiar arma</div><div><kbd>F</kbd>Usar o recoger arma</div>
       <div><kbd>Esc</kbd>Pausa</div><div><kbd>Tab</kbd>Clasificación (campo de batalla)</div>
@@ -97,6 +101,7 @@
       <p><b>Mirar:</b> desliza en la mitad derecha. Mantén pulsado el botón de fuego y arrástralo para disparar y corregir la puntería a la vez; con el fusil, mantenerlo repite el disparo. También puedes mirar arrastrando desde los demás botones.</p>
       <p><b>Mira:</b> tócala para apuntar y otra vez para dejar de apuntar. Con la asistencia activada, la mira se centra en el enemigo cercano y lo acompaña.</p>
       <p><b>A tu medida:</b> en Ajustes puedes mover, agrandar u ocultar cada botón, y activar el disparo automático.</p>
+      <p><b>Culatazo y artillería:</b> sus botones aparecen solos: el culatazo, con un enemigo pegado a ti; la artillería, tras 5 bajas sin caer.</p>
       <p><b>Usar:</b> aparece un botón grande cuando hay algo que coger o accionar.</p>
     </div>
     <p class="note">Consejos: agáchate tras muros y sacos para que no te alcancen. La salud se recupera si dejas de recibir daño. Los disparos a la cabeza hacen mucho más daño. Recoge armas y munición de los caídos con F.</p>
@@ -112,6 +117,8 @@
   <div id="cmpWrap"><canvas id="compass" width="420" height="34"></canvas></div>
   <div id="obj"><b id="objTitle"></b><span id="objText"></span></div>
   <div id="radio"></div>
+  <div id="scope" hidden></div>
+  <div id="strike" hidden></div>
   <div id="cross"><i></i><i></i><i></i><i></i></div>
   <div id="hitm"><i></i><i></i><i></i><i></i></div>
   <div id="dmg"></div>
@@ -135,6 +142,8 @@
   <button class="tbtn b-crouch" data-k="KeyC" data-look="2" aria-label="Agacharse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="15" cy="5" r="2.2"/><path d="M14 9l-5 3 5 3-1 6M9 12l-3 5H3M14 10l5 3"/></svg></button>
   <button class="tbtn b-reload" data-k="Reload" data-look="2" aria-label="Recargar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/></svg></button>
   <button class="tbtn b-gren" data-k="Grenade" data-look="2" aria-label="Lanzar granada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="11" cy="14.5" rx="5.5" ry="6.5"/><path d="M9 8V5h4v3M13 5h4l2 5M6 13h10M7 17.5h8M11 8v13"/></svg><b id="tGren">4</b></button>
+  <button class="tbtn b-melee" data-k="Melee" data-look="2" aria-label="Culatazo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l9-6 3 4-9 6zM14 12l7-5M17 3l1 2M21 11l-2-1"/></svg></button>
+  <button class="tbtn b-strike" data-k="Strike" data-look="2" aria-label="Pedir artillería"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c2 2 3 4 3 7v5H9V9c0-3 1-5 3-7zM9 14l-2 3h10l-2-3M5 21h14"/></svg></button>
   <div id="editBar" hidden><b id="editName"></b><button data-ed="minus" aria-label="Más pequeño">−</button><button data-ed="plus" aria-label="Más grande">+</button><button data-ed="hide">Ocultar</button><button data-ed="reset">Restablecer</button><button data-ed="done" class="ok">Hecho</button><small>Arrastra cada botón a donde te quede cómodo</small></div>
   <button class="tbtn b-use" id="useBtn" data-k="Use" hidden><span></span><i></i></button>
 </div>
@@ -147,7 +156,7 @@
       <canvas id="spMap" width="560" height="360" aria-label="Mapa: toca un punto para reaparecer allí"></canvas>
       <div class="spside">
         <div id="spList"></div>
-        <div class="spcls"><button data-cls="fusilero"><b>Fusilero</b><small>Fusil semiautomático</small></button><button data-cls="asalto"><b>Asalto</b><small>Subfusil</small></button></div>
+        <div class="spcls"></div>
         <nav class="row"><button id="spMenu">Menú</button><button id="spGo" class="big" disabled>Reaparecer</button></nav>
       </div>
     </div>
@@ -174,6 +183,7 @@
   <div class="panel wide">
     <h2 id="endTitle"></h2>
     <p id="endText" class="brief"></p>
+    <div id="endRank" class="svc" hidden></div>
     <div id="endStats"></div>
     <nav class="row"><button data-act="quit">Menú</button><button data-act="restart" class="big">Jugar de nuevo</button></nav>
   </div>

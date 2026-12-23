@@ -1,5 +1,6 @@
 // Interfaz del campo de batalla: registro de bajas, puntos ganados, clasificación y pantalla de reaparición con mapa
 import { Input } from './input.js';
+import { CLASSES, classOf } from './classes.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12,7 +13,8 @@ export class BattleUI {
     this.sp = $('#spawn'); this.map = $('#spMap'); this.list = $('#spList'); this.goBtn = $('#spGo'); this.info = $('#spInfo');
     this.feedEl.innerHTML = ''; this.popEl.innerHTML = '';
     document.body.classList.add('cq');
-    this.sel = 'base'; this.cls = this.app.settings.loadout === 'asalto' ? 'asalto' : 'fusilero';
+    this.sel = 'base'; this.cls = classOf(this.app.settings.loadout);
+    this.sp.querySelector('.spcls').innerHTML = Object.entries(CLASSES).map(([k, c]) => `<button data-cls="${k}"><b>${c.name}</b><small>${c.gun}</small></button>`).join('');
     this.boardT = 0; this.mapT = 0; this.boardTouch = false; this.open = false;
     // eventos de la pantalla de reaparición (se quitan en dispose)
     this.onClick = (e) => {
@@ -46,6 +48,7 @@ export class BattleUI {
     this.popEl.appendChild(d); while (this.popEl.children.length > 4) this.popEl.firstChild.remove();
     setTimeout(() => d.remove(), 2200);
   }
+  medal(why, n) { this.score(why, n); this.popEl.lastChild.classList.add('medal'); }
   // ---------- clasificación ----------
   renderBoard() {
     const b = this.cq.board();
@@ -106,6 +109,8 @@ export class BattleUI {
     // aliados vivos
     c.fillStyle = COL.ally;
     for (const b of this.g.bots) if (b.alive && b.team === 'ally') { const [x, y] = this.toMap(b.pos.x, b.pos.z); c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); }
+    // enemigos, mientras dura el reconocimiento
+    if (this.cq.recon > 0) { c.fillStyle = COL.axis; for (const b of this.g.bots) if (b.alive && b.team === 'axis') { const [x, y] = this.toMap(b.pos.x, b.pos.z); c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); } }
     // dónde caíste
     { const [x, y] = this.toMap(this.g.p.pos.x, this.g.p.pos.z); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x - 6, y - 6); c.lineTo(x + 6, y + 6); c.moveTo(x + 6, y - 6); c.lineTo(x - 6, y + 6); c.stroke(); }
     c.textAlign = 'center'; c.textBaseline = 'middle';

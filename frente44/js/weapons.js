@@ -8,6 +8,8 @@ export const WEAPONS = {
   thompson: { name: 'Subfusil Thompson M1A1', short: 'Thompson', mode: 'auto', dmg: 31, rpm: 700, mag: 30, reserve: 150, reload: 2.7, hip: 0.038, ads: 0.011, rec: [0.011, 0.007], zoom: 1.22, falloff: 0.006, sound: 'thompson', slot: 0 },
   kar98: { name: 'Fusil Kar98k', short: 'Kar98k', mode: 'bolt', dmg: 115, rpm: 52, mag: 5, reserve: 40, reload: 2.9, hip: 0.05, ads: 0.0014, rec: [0.045, 0.01], zoom: 1.5, falloff: 0.0006, sound: 'kar98', slot: 0 },
   mp40: { name: 'Subfusil MP 40', short: 'MP 40', mode: 'auto', dmg: 28, rpm: 540, mag: 32, reserve: 128, reload: 2.5, hip: 0.034, ads: 0.01, rec: [0.01, 0.006], zoom: 1.22, falloff: 0.006, sound: 'mp40', slot: 0 },
+  spring: { name: 'Fusil de precisión Springfield', short: 'Springfield', mode: 'bolt', dmg: 135, rpm: 50, mag: 5, reserve: 40, reload: 3.1, hip: 0.07, ads: 0.0006, rec: [0.05, 0.01], zoom: 3.4, scope: true, falloff: 0.0004, sound: 'kar98', slot: 0 },
+  bar: { name: 'Fusil ametrallador BAR', short: 'BAR', mode: 'auto', dmg: 46, rpm: 480, mag: 20, reserve: 160, reload: 3.1, hip: 0.052, ads: 0.0055, rec: [0.018, 0.009], zoom: 1.35, falloff: 0.0018, sound: 'mg42', slot: 0 },
   colt: { name: 'Pistola Colt M1911', short: 'M1911', mode: 'semi', dmg: 42, rpm: 420, mag: 7, reserve: 35, reload: 1.7, hip: 0.03, ads: 0.009, rec: [0.026, 0.01], zoom: 1.15, falloff: 0.012, sound: 'colt', slot: 1 },
   mg42: { name: 'Ametralladora MG 42', short: 'MG 42', mode: 'auto', dmg: 34, rpm: 1100, mag: 50, reserve: 0, reload: 4, hip: 0.05, ads: 0.02, rec: [0.01, 0.01], zoom: 1.1, falloff: 0.002, sound: 'mg42', slot: 0 }
 };
@@ -143,8 +145,8 @@ export function buildViewmodels(T) {
     arms(P, [0, -0.05, -0.33], [0.005, -0.06, 0.035]);
     out.garand = { model: finish(L, mats), hip: new THREE.Vector3(0.13, -0.15, -0.34), ads: new THREE.Vector3(0, -0.064, -0.33), muzzle: new THREE.Vector3(0, 0.028, -0.78) };
   }
-  // ---- Kar98k ----
-  {
+  // ---- Kar98k y, con mira telescópica, el fusil del tirador ----
+  for (const scoped of [false, true]) {
     const P = partsBuilder(), { L, B, C } = P;
     const st = stockShape([[0.34, -0.035], [0.34, 0.025], [0.12, 0.01], [0.03, 0.0], [-0.02, -0.01], [-0.02, -0.04], [0.06, -0.05], [0.12, -0.045], [0.34, -0.11]], 0.042); L.wood.push(st);
     B('wood', 0.038, 0.04, 0.5, 0, -0.01, -0.27); C('metal', 0.009, 0.0085, 0.62, 0, 0.026, -0.44);
@@ -154,8 +156,13 @@ export function buildViewmodels(T) {
     B('metal', 0.014, 0.012, 0.02, 0, 0.04, -0.745); B('metal', 0.003, 0.018, 0.004, 0, 0.052, -0.745);
     B('metal', 0.004, 0.016, 0.02, -0.008, 0.048, -0.745); B('metal', 0.004, 0.016, 0.02, 0.008, 0.048, -0.745);
     B('metal', 0.012, 0.012, 0.06, 0, -0.02, -0.52);
+    if (scoped) {
+      C('dark', 0.0135, 0.0135, 0.26, 0, 0.084, -0.03, 20); C('dark', 0.02, 0.0145, 0.05, 0, 0.084, -0.175, 20); C('dark', 0.0145, 0.019, 0.045, 0, 0.084, 0.115, 20);
+      for (const z of [-0.09, 0.04]) { C('metal', 0.0175, 0.0175, 0.016, 0, 0.084, z, 20); B('metal', 0.014, 0.04, 0.016, 0, 0.055, z); }
+      C('metal', 0.008, 0.008, 0.016, 0, 0.102, -0.03, 12, 0); C('metal', 0.008, 0.008, 0.016, 0.018, 0.084, -0.03, 12, 0);
+    }
     arms(P, [0, -0.045, -0.3], [0.005, -0.06, 0.04]);
-    out.kar98 = { model: finish(L, mats), hip: new THREE.Vector3(0.13, -0.15, -0.34), ads: new THREE.Vector3(0, -0.061, -0.33), muzzle: new THREE.Vector3(0, 0.026, -0.78) };
+    out[scoped ? 'spring' : 'kar98'] = { model: finish(L, mats), hip: new THREE.Vector3(0.13, -0.15, -0.34), ads: new THREE.Vector3(0, scoped ? -0.084 : -0.061, scoped ? -0.26 : -0.33), muzzle: new THREE.Vector3(0, 0.026, -0.78) };
   }
   // ---- Thompson ----
   {
@@ -168,6 +175,22 @@ export function buildViewmodels(T) {
     B('metal', 0.012, 0.012, 0.02, 0.022, 0.03, -0.06);
     arms(P, [0, -0.06, -0.2], [0.005, -0.07, 0.04]);
     out.thompson = { model: finish(L, mats), hip: new THREE.Vector3(0.12, -0.14, -0.31), ads: new THREE.Vector3(0, -0.046, -0.3), muzzle: new THREE.Vector3(0, 0.02, -0.5) };
+  }
+  // ---- BAR ----
+  {
+    const P = partsBuilder(), { L, B, C } = P;
+    L.wood.push(stockShape([[0.36, -0.03], [0.36, 0.028], [0.12, 0.014], [0.07, 0.008], [0.07, -0.04], [0.13, -0.05], [0.36, -0.115]], 0.044));
+    B('metal', 0.042, 0.062, 0.25, 0, 0.004, -0.05); B('wood', 0.046, 0.048, 0.2, 0, -0.002, -0.27); B('dark', 0.05, 0.012, 0.19, 0, 0.026, -0.27);
+    C('metal', 0.0105, 0.0095, 0.42, 0, 0.026, -0.55); C('metal', 0.0085, 0.0085, 0.2, 0, -0.004, -0.46); C('dark', 0.015, 0.015, 0.07, 0, 0.026, -0.77);
+    B('dark', 0.028, 0.11, 0.075, 0, -0.075, -0.1, 0.06); // cargador de 20
+    B('wood', 0.03, 0.085, 0.036, 0, -0.06, 0.05, 0.3);
+    { const g = new THREE.TorusGeometry(0.022, 0.0035, 6, 16, Math.PI); g.rotateY(Math.PI / 2); g.rotateX(Math.PI); g.translate(0, -0.032, 0.005); L.metal.push(g); }
+    B('metal', 0.028, 0.02, 0.03, 0, 0.042, 0.05); { const r = new THREE.TorusGeometry(0.0085, 0.003, 6, 18); r.translate(0, 0.066, 0.05); L.metal.push(r); }
+    B('metal', 0.012, 0.02, 0.012, 0, 0.044, -0.72); B('metal', 0.003, 0.018, 0.004, 0, 0.058, -0.72);
+    B('metal', 0.014, 0.01, 0.03, -0.026, 0.018, -0.1);
+    for (const s of [-1, 1]) C('dark', 0.005, 0.005, 0.24, s * 0.016, 0.0, -0.6, 8); // bípode plegado
+    arms(P, [0, -0.045, -0.29], [0.005, -0.06, 0.05]);
+    out.bar = { model: finish(L, mats), hip: new THREE.Vector3(0.13, -0.15, -0.34), ads: new THREE.Vector3(0, -0.066, -0.33), muzzle: new THREE.Vector3(0, 0.026, -0.81) };
   }
   // ---- MP 40 ----
   {
@@ -208,7 +231,7 @@ export class ViewModel {
     this.e = engine; this.models = models; this.root = new THREE.Group(); engine.vmCam.add(this.root);
     this.cur = null; this.key = null;
     this.ads = 0; this.sway = new THREE.Vector2(); this.kick = 0; this.kickRot = 0; this.reloadT = -1; this.reloadDur = 1;
-    this.switchK = 0; this.sprintK = 0; this.boltT = -1; this.bob = 0; this.throwT = -1;
+    this.switchK = 0; this.sprintK = 0; this.boltT = -1; this.bob = 0; this.throwT = -1; this.meleeT = -1;
     // luz de relleno para el arma (escena aparte)
     const hemi = new THREE.HemisphereLight(0xbfcde0, 0x5a4e3e, 1.25); engine.vmScene.add(hemi);
     this.sun = new THREE.DirectionalLight(0xffd2a0, 2.2); engine.vmScene.add(this.sun, this.sun.target);
@@ -253,6 +276,12 @@ export class ViewModel {
     if (this.boltT >= 0) { this.boltT += dt; const t = this.boltT / 0.9; const e = t < 1 ? Math.sin(Math.min(1, t) * Math.PI) : 0; rz += e * 0.4; p.x += e * 0.02; rx += e * 0.08; if (t >= 1) this.boltT = -1; }
     // lanzamiento de granada
     if (this.throwT >= 0) { this.throwT += dt; const t = this.throwT / 0.55; const e = t < 0.5 ? t * 2 : 1 - (t - 0.5) * 2; p.y += e * 0.12; p.z += e * 0.15; rx -= e * 1.2; if (t >= 1) this.throwT = -1; }
+    // culatazo: el arma se cruza y sale hacia delante
+    if (this.meleeT >= 0) {
+      this.meleeT += dt; const t = this.meleeT / 0.5, w = t < 0.22 ? t / 0.22 : 1, h = t < 0.22 ? 0 : t < 0.42 ? (t - 0.22) / 0.2 : Math.max(0, 1 - (t - 0.42) / 0.58), b = t < 0.42 ? w : Math.max(0, 1 - (t - 0.42) / 0.58);
+      ry += b * 1.15; rz += b * 0.5; p.x += b * 0.05 - h * 0.17; p.y += b * 0.03 + h * 0.03; p.z += b * 0.05 - h * 0.2;
+      if (t >= 1) this.meleeT = -1;
+    }
     m.position.copy(p); m.rotation.set(rx, ry, rz);
     this.flash.position.copy(c.muzzle).applyEuler(m.rotation).add(m.position);
     // el sol de la escena del arma sigue la dirección real del sol respecto a la cámara

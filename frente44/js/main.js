@@ -10,6 +10,7 @@ import { Game, DIFFS } from './game.js';
 import { HUD } from './hud.js';
 import { applyLayout, editLayout } from './touchui.js';
 import { Input } from './input.js';
+import { CLASSES, classOf, Record, rankOf } from './classes.js';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'frente44.settings';
@@ -96,7 +97,7 @@ async function boot() {
 // ---------- menús ----------
 function showMenu() {
   app.state = 'menu'; document.body.classList.remove('playing', 'paused', 'needRotate'); $('#menu').hidden = false; $('#pause').hidden = true; $('#end').hidden = true; app.hud.show(false); $('#touch').hidden = true;
-  setPanel('main');
+  setPanel('main'); showService();
 }
 // solo los paneles del menú principal (antes también ocultaba los de pausa y fin de misión, que quedaban vacíos)
 function setPanel(id) { for (const p of document.querySelectorAll('#menu .panel')) p.hidden = p.dataset.p !== id; }
@@ -114,12 +115,28 @@ function prewarm() {
   for (const o of hid) o.visible = false; e.scene.userData.warming = false;
   try { e.render(0, { viewmodel: true }); } catch (err) { }
 }
+// lo ganado en la partida pasa a la hoja de servicio (una sola vez, también si se abandona)
+function bank(g, win, left) {
+  if (!g || g.banked) return null; g.banked = true;
+  const c = g.cq, pts = c ? c.me.pts : g.p.stats.kills * 100 + g.p.stats.heads * 25, xp = Math.round(pts + (left ? 0 : win ? 1000 : 300));
+  return xp > 0 ? Record.add({ xp, pts, kills: c ? c.me.k : g.p.stats.kills, streak: c ? c.bestStreak : 0, battle: !!c, win, left }) : null;
+}
+function showService() {
+  const r = Record.load(), k = rankOf(r.xp), n = (v) => v.toLocaleString('es');
+  $('#service').innerHTML = `<b>${k.name}</b><i><u style="width:${Math.round(k.k * 100)}%"></u></i><span>${k.next ? `${n(k.left)} puntos para ${k.next}` : 'Rango máximo'}</span>` + (r.games ? `<small>${n(r.games)} ${r.games === 1 ? 'partida' : 'partidas'} · ${n(r.wins)} ${r.wins === 1 ? 'victoria' : 'victorias'} · ${n(r.kills)} bajas${r.best ? ' · récord ' + n(r.best) : ''}</small>` : '');
+}
+function endService(b) {
+  $('#endRank').hidden = !b; if (!b) return; const k = b.rank;
+  $('#endRank').innerHTML = `<b>${b.up ? '¡Ascenso! Ya eres ' : ''}${k.name}</b><i><u style="width:${Math.round(k.k * 100)}%"></u></i><span>+${b.xp.toLocaleString('es')} puntos de servicio${b.record ? ' · ¡nuevo récord!' : ''}</span>`;
+  $('#endRank').classList.toggle('up', b.up); if (b.up) app.audio.notes([523, 659, 784, 1047]);
+}
 function startMission() {
   app.audio.init();
+  bank(app.game, false, true);
   if (app.game) { app.game.dispose(); app.game = null; }
   app.fx.reset();
-  const lo = app.settings.loadout === 'asalto' ? ['thompson', 'colt'] : ['garand', 'colt'];
-  app.game = new Game(app, { diff: app.settings.diff, loadout: lo, mode: app.mode });
+  const lo = CLASSES[classOf(app.settings.loadout)];
+  app.game = new Game(app, { diff: app.settings.diff, loadout: lo.weapons, grenades: lo.grenades, mode: app.mode });
   app.game.warmShaders(); prewarm();
   $('#menu').hidden = true; $('#pause').hidden = true; $('#end').hidden = true; app.hud.show(true);
   app.state = 'playing'; app.portraitT = 0; document.body.classList.remove('paused', 'needRotate'); document.body.classList.add('playing'); Input.resetTouch();
@@ -143,11 +160,11 @@ function resume() {
   if (isTouch) { $('#touch').hidden = false; goFull(); } else Input.lock($('#c'));
 }
 app.endMission = (r) => {
-  const gm = app.game;
+  const gm = app.game, svc = bank(gm, r.win, false);
   setTimeout(() => {
     if (app.game !== gm || app.state === 'menu') return; // se reinició o salió mientras tanto
     app.state = 'end'; $('#pause').hidden = true; document.body.classList.remove('playing', 'paused', 'needRotate'); Input.resetTouch(); if (document.pointerLockElement) document.exitPointerLock();
-    $('#end').hidden = false; $('#touch').hidden = true; app.hud.show(false);
+    $('#end').hidden = false; $('#touch').hidden = true; app.hud.show(false); endService(svc);
     if (r.mode === 'conquest') return endBattle(r);
     $('#endTitle').textContent = r.win ? 'Misión cumplida' : 'Caído en combate';
     $('#endText').textContent = r.win ? 'Los planos de defensa llegan al mando aliado. Le Mesnil-Sauveur es libre.' : 'La operación tendrá que esperar. Inténtalo de nuevo.';
@@ -162,7 +179,7 @@ function endBattle(r) {
   $('#endTitle').textContent = r.win ? 'Victoria' : 'Derrota';
   $('#endText').textContent = r.win ? 'El enemigo se ha quedado sin refuerzos. Le Mesnil-Sauveur es nuestro.' : 'Nos hemos quedado sin refuerzos. El enemigo controla el pueblo.';
   const best = c.best.isMe ? 'Tú' : `${c.best.name} (${c.best.team === 'ally' ? 'aliado' : 'alemán'})`;
-  $('#endStats').innerHTML = [['Puntuación', c.pts], ['Puesto en tu bando', `${c.rank}.º de ${c.of}`], ['Bajas / muertes', `${c.kills} / ${c.deaths}`], ['Refuerzos', `${c.tickets.ally} – ${c.tickets.axis}`], ['Mejor soldado', `${best} · ${c.best.pts}`], ['Puntos capturados', c.captured], ['Precisión', r.acc + ' %'], ['Duración', `${m}:${String(s).padStart(2, '0')}`]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
+  $('#endStats').innerHTML = [['Puntuación', c.pts], ['Puesto en tu bando', `${c.rank}.º de ${c.of}`], ['Bajas / muertes', `${c.kills} / ${c.deaths}`], ['Refuerzos', `${c.tickets.ally} – ${c.tickets.axis}`], ['Mejor soldado', `${best} · ${c.best.pts}`], ['Capturas / medallas', `${c.captured} / ${c.medals}`], ['Mejor racha', c.streak], ['Precisión · tiempo', `${r.acc} % · ${m}:${String(s).padStart(2, '0')}`]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   $('#end').classList.toggle('win', r.win);
 }
 // el mismo panel de preparación sirve para los dos modos
@@ -203,7 +220,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'back') setPanel('main');
   else if (a === 'resume') resume();
   else if (a === 'restart') { $('#pause').hidden = true; startMission(); }
-  else if (a === 'quit') { if (app.game) { app.game.dispose(); app.game = null; } app.fx.reset(); showMenu(); }
+  else if (a === 'quit') { bank(app.game, false, true); if (app.game) { app.game.dispose(); app.game = null; } app.fx.reset(); showMenu(); }
   else if (a === 'pset') { fillSettings(); $('#pause').hidden = true; $('#menu').hidden = false; setPanel('settings'); app.settingsFrom = 'paused'; }
   else if (a === 'sback') { readSettings(); if (app.settingsFrom === 'paused') { $('#menu').hidden = true; $('#pause').hidden = false; } else setPanel('main'); }
   else if (a === 'layout') { readSettings(); if (portrait()) { $('#layNote').hidden = false; return; } $('#layNote').hidden = true; editLayout(app, () => saveSettings(app.settings)); }
@@ -212,7 +229,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('input', (e) => { if (e.target.closest('#settingsForm')) { readSettings(); fillSettings(); } });
 for (const g of ['diff', 'loadout']) document.addEventListener('change', (e) => { if (e.target.name === g) { app.settings[g] = e.target.value; saveSettings(app.settings); } });
 for (const r of document.querySelectorAll('input[name=diff]')) r.checked = r.value === app.settings.diff;
-for (const r of document.querySelectorAll('input[name=loadout]')) r.checked = r.value === app.settings.loadout;
+for (const r of document.querySelectorAll('input[name=loadout]')) r.checked = r.value === classOf(app.settings.loadout);
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && app.state === 'paused' && isTouch) resume(); if ((e.code === 'KeyP') && app.state === 'playing') { if (document.pointerLockElement) document.exitPointerLock(); else pause(); } });
 // al salir de la app o girar el móvil en vertical, la partida se pausa sola
 document.addEventListener('visibilitychange', () => {
@@ -261,7 +278,7 @@ function loop(now) {
   if (app.state === 'playing' || app.state === 'menu') e.adapt(raw);
   if (app.state === 'playing' && app.game) {
     app.game.update(dt);
-    const g = app.game; fx.hurt = Math.max(g.hurtFlash, (1 - g.p.hp / 100) * 0.8); fx.flash = g.flash; fx.viewmodel = !g.p.dead; fx.sunVis = g.sunVis;
+    const g = app.game; fx.hurt = Math.max(g.hurtFlash, (1 - g.p.hp / 100) * 0.8); fx.flash = g.flash; fx.viewmodel = !g.p.dead && !g.p.scoped; fx.sunVis = g.sunVis;
     app.audio.tickAmbience(dt, g.phase >= 1 ? 0.8 : 0.3);
     e.followSun(g.p.pos);
   } else if (app.state === 'menu' || app.state === 'loading') {
@@ -269,7 +286,7 @@ function loop(now) {
     const t = now / 1000 * 0.035; const c = e.camera; c.fov = 60; c.updateProjectionMatrix();
     c.position.set(-6 + Math.cos(t) * 62, 16 + Math.sin(t * 0.7) * 3, -8 + Math.sin(t) * 50); c.lookAt(12, 3, -16);
     e.followSun(new THREE.Vector3(14, 0, -15));
-  } else if (app.game) { fx.viewmodel = app.state === 'paused' && !app.game.p.dead; const g = app.game; fx.hurt = (1 - g.p.hp / 100) * 0.8; }
+  } else if (app.game) { fx.viewmodel = app.state === 'paused' && !app.game.p.dead && !app.game.p.scoped; const g = app.game; fx.hurt = (1 - g.p.hp / 100) * 0.8; }
   if (app.state !== 'paused') app.fx.update(dt, e.camera, { x: 0.6, z: 0.25 });
   // en pausa la imagen está quieta: se redibuja poco (ahorra batería y calor en el móvil)
   if (app.state !== 'paused' || (app.pausedFrames = (app.pausedFrames || 0) + 1) % 12 === 1) e.render(dt, fx);

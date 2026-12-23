@@ -16,6 +16,7 @@ export class HUD {
     this.radioBox = $('#radio'); this.dmg = $('#dmg'); this.gw = $('#gwarn'); this.fps = $('#fps');
     this.useBtn = $('#useBtn'); this.useT = this.useBtn.querySelector('span'); this.useB = this.useBtn.querySelector('i'); this.tGren = $('#tGren'); this.bCrouch = $('.b-crouch');
     this.cq = $('#cq'); this.tkA = $('#tkA'); this.tkX = $('#tkX'); this.cqPts = $('#cqPts'); this.cqCap = $('#cqCap'); this.cqCapT = $('#cqCap span'); this.cqCapB = $('#cqCap u');
+    this.scope = $('#scope'); this.strike = $('#strike'); this.bMelee = $('.b-melee'); this.bStrike = $('.b-strike'); this.nearT = 0;
     this.hitT = 0; this.dirs = []; this.frames = 0; this.fpsT = 0;
     this._v = new THREE.Vector3();
   }
@@ -49,6 +50,13 @@ export class HUD {
     this.cross.classList.toggle('hot', !!(p.assistT && p.assistT.ang < p.assistT.size * 1.3));
     S(this.cross, 'opacity', p.ads || p.sprint || p.reloadT > 0 ? '0' : '0.9');
     this.hitT -= dt; S(this.hitm, 'opacity', Math.max(0, this.hitT / 0.22).toFixed(2));
+    // visor de la mira telescópica
+    if (this.scope.hidden === p.scoped) this.scope.hidden = !p.scoped;
+    // botones que solo aparecen cuando sirven: culatazo (enemigo pegado) y artillería (racha conseguida)
+    if ((this.nearT -= dt) <= 0) { this.nearT = 0.12; let n = false; for (const b of g.bots) if (b.alive && b.team !== 'ally' && Math.abs(b.pos.x - p.pos.x) < 3 && Math.abs(b.pos.z - p.pos.z) < 3) { n = true; break; } this.bMelee.classList.toggle('avail', n); }
+    const cs = g.cq, rdy = !!(cs && cs.strike && !p.dead); this.bStrike.classList.toggle('avail', rdy);
+    const st = !cs || p.dead ? '' : rdy ? 'Artillería lista' : cs.recon > 0 ? 'Reconocimiento · ' + Math.ceil(cs.recon) + ' s' : cs.streak > 1 ? 'Racha: ' + cs.streak : '';
+    if (this.strike.hidden === !!st) this.strike.hidden = !st; T(this.strike, st); this.strike.classList.toggle('rdy', rdy);
     // brújula
     this.compass(g);
     this.conquest(g);
@@ -97,7 +105,7 @@ export class HUD {
     const c = this.cx, W = this.cmp.width, H = this.cmp.height, yaw = g.p.yaw, fov = 1.9;
     // solo se redibuja si cambia la orientación, la posición (marca del objetivo) o el objetivo
     const ob = g.objective && g.objective.target, key = (yaw * 600 | 0) + ',' + (ob ? (Math.atan2(ob.z - g.p.pos.z, ob.x - g.p.pos.x) * 600 | 0) : 'x');
-    if (key === this._ck) return; this._ck = key;
+    const rec = g.cq && g.cq.recon > 0; if (key === this._ck && !rec && !this._rec) return; this._ck = key; this._rec = rec;
     c.clearRect(0, 0, W, H);
     const pts = [['E', 0], ['SE', Math.PI / 4], ['S', Math.PI / 2], ['SO', Math.PI * 0.75], ['O', Math.PI], ['NO', -Math.PI * 0.75], ['N', -Math.PI / 2], ['NE', -Math.PI / 4]];
     c.textAlign = 'center'; c.font = '600 13px Oswald, sans-serif';
@@ -109,6 +117,8 @@ export class HUD {
       if (lab) { c.fillStyle = lab[0] === 'N' ? '#e8c46a' : '#efe6cf'; c.fillText(lab[0], x, 17); }
       else { c.fillStyle = '#efe6cf'; c.fillRect(x - 0.5, 8, 1, 7); }
     }
+    // reconocimiento: enemigos a menos de 90 m
+    if (rec) { c.fillStyle = '#f0705a'; for (const b of g.bots) { if (!b.alive || b.team === 'ally') continue; const dx = b.pos.x - g.p.pos.x, dz = b.pos.z - g.p.pos.z, q = Math.hypot(dx, dz); if (q > 90) continue; const d = ((Math.atan2(dz, dx) - yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; if (Math.abs(d) > fov / 2) continue; c.globalAlpha = 1 - q / 130; c.beginPath(); c.arc(W / 2 + d / fov * W, 26, q < 30 ? 4.5 : 3.2, 0, 7); c.fill(); } }
     const o = g.objective && g.objective.target;
     if (o) { const a = Math.atan2(o.z - g.p.pos.z, o.x - g.p.pos.x); let d = ((a - yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; d = Math.max(-fov / 2, Math.min(fov / 2, d)); const x = W / 2 + d / fov * W; c.globalAlpha = 1; c.fillStyle = '#e8c46a'; c.beginPath(); c.moveTo(x, 30); c.lineTo(x - 5, 23); c.lineTo(x + 5, 23); c.fill(); }
     c.globalAlpha = 1; c.fillStyle = '#efe6cf'; c.fillRect(W / 2 - 1, 0, 2, 5);

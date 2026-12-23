@@ -33,7 +33,7 @@ export class Game {
     this.squad = new Squad(this); this.bots = []; this.grenades = []; this.pickups = []; this.timers = []; this.hurtFlash = 0; this.shake = 0; this.flash = 0;
     this.vm = app.vm; this.vm.set(o.loadout[0]);
     const sx = -122, sz = this.level.roadZ(-122) + 3;
-    this.p = new Player(this, sx, sz, o.loadout); this.p.yaw = 0;
+    this.p = new Player(this, sx, sz, o.loadout, o.grenades); this.p.yaw = 0;
     const self = this;
     // el jugador como "actor" para la IA
     this.player = {
@@ -149,6 +149,20 @@ export class Game {
     this.fx.muzzle(mz, f, false); this.audio.shot(d.sound, 0, 0, 0, true);
     this.fireBullet(this.player, e, dir, d, { tracer: false, fromPlayer: true, tracerFrom: mz });
     this.shake = Math.min(1, this.shake + 0.08);
+  }
+  // culatazo: el enemigo más centrado a menos de 2,2 m y sin pared en medio
+  melee(p) {
+    const e = p.eyePos(_v.clone()); let best = null, bs = 0;
+    for (const b of this.bots) {
+      if (!b.alive || b.team === 'ally' || Math.abs(b.pos.y - p.pos.y) > 1.5) continue;
+      const dx = b.pos.x - p.pos.x, dz = b.pos.z - p.pos.z, d = Math.hypot(dx, dz); if (d > 2.2) continue;
+      const c = d < 0.5 ? 1 : (dx * Math.cos(p.yaw) + dz * Math.sin(p.yaw)) / d; if (c < 0.5 || c - d * 0.1 <= bs) continue;
+      if (this.world.los(e, b.aimPoint(_v2))) { best = b; bs = c - d * 0.1; }
+    }
+    if (!best) return;
+    const dx = Math.cos(p.yaw), dz = Math.sin(p.yaw), killed = best.damage(130, this.player, dx, dz);
+    this.audio.thud(); this.shake = Math.min(1, this.shake + 0.35); this.hud.hit(false, killed);
+    if (killed) this.onKill(best, this.player, 'body', 'melee');
   }
   fireBullet(shooter, o, dir, d, opts = {}) {
     const W = this.world; let far = 450, start = o.clone(), travelled = 0, wh = null;
@@ -270,16 +284,17 @@ export class Game {
       for (const b of this.bots) if (b.alive && b.fleeT <= 0 && b.pos.distanceTo(g.pos) < 6.5 && g.fuse < (b.react ??= 2 + Math.random() * 1.4)) b.flee(g.pos);
     }
   }
-  explode(p, big = 1, owner) {
+  // o.how: con qué se hizo la baja; o.spare: bando al que no daña (el jugador nunca se libra)
+  explode(p, big = 1, owner, o = {}) {
     this.fx.explosion(p, big); this.audio.explosion(p.x, p.y, p.z, big);
     const R = 7.5 * big;
     const c = _v.set(p.x, p.y + 0.4, p.z);
     for (const a of this.actors) {
-      if (!a.alive) continue; const ap = a.aimPoint(_v2); const d = ap.distanceTo(c); if (d > R) continue;
+      if (!a.alive || (o.spare === a.team && !a.isPlayer)) continue; const ap = a.aimPoint(_v2); const d = ap.distanceTo(c); if (d > R) continue;
       if (!this.world.los(c, ap)) continue;
       const dmg = 200 * big * Math.pow(1 - d / R, 1.4);
-      if (a.isPlayer) { this.p.lastHit = owner && owner.isPlayer ? null : owner; this.p.lastZone = 'body'; this.p.lastHow = 'grenade'; this.p.damage(dmg * 0.7, p); }
-      else { const dir = ap.clone().sub(c).normalize(); if (a.damage(dmg, owner || null, dir.x, dir.z)) this.onKill(a, owner || {}, 'body', 'grenade'); }
+      if (a.isPlayer) { this.p.lastHit = owner && owner.isPlayer ? null : owner; this.p.lastZone = 'body'; this.p.lastHow = o.how || 'grenade'; this.p.damage(dmg * 0.7, p); }
+      else { const dir = ap.clone().sub(c).normalize(); if (a.damage(dmg, owner || null, dir.x, dir.z)) this.onKill(a, owner || {}, 'body', o.how || 'grenade'); }
     }
     const dp = this.p.pos.distanceTo(p);
     this.shake = Math.min(1.5, this.shake + Math.max(0, 1.3 - dp / 25) * big);
@@ -329,7 +344,7 @@ export class Game {
         }
       }
     }
-    this.hud.prompt(prompt);
+    this.hud.prompt(this.p.scoped ? null : prompt); // (con el visor puesto, el aviso taparía el blanco)
   }
   updateVisuals(dt) {
     const e = this.engine, cam = e.camera, p = this.p;

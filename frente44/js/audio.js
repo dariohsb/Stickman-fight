@@ -93,6 +93,17 @@ export class Audio {
     else if (surface === 'stone') this.burst(o, t, 0.06, 2400, 1000, 1.5, v);
     else { this.burst(o, t, 0.09, 900, 400, 0.8, v); this.burst(o, t + 0.03, 0.07, 3000, 1500, 1, v * 0.35); }
   }
+  swing() { if (!this.ok) return; this.burst(this.master, this.c.currentTime, 0.2, 500, 1400, 1.2, 0.22); }
+  thud() { if (!this.ok) return; const t = this.c.currentTime; this.burst(this.master, t, 0.12, 900, 200, 1, 0.6); this.thump(this.master, t, 130, 0.16, 0.7); }
+  // proyectil de artillería que cae: silbido descendente
+  whistle(x, y, z, dur = 1) {
+    if (!this.ok) return; const sp = this.spatial(x, y, z), c = this.c, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sine';
+    o.frequency.setValueAtTime(1900, t); o.frequency.exponentialRampToValueAtTime(520, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + dur * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.out(Math.min(1, sp.att * 1.6), sp.pan, sp.d * 0.4, 0.8)); o.start(t); o.stop(t + dur + 0.02);
+  }
+  // aviso de racha o ascenso: notas ascendentes
+  notes(f) { if (!this.ok) return; const c = this.c, t = c.currentTime; f.forEach((q, i) => { const o = c.createOscillator(), g = c.createGain(), a = t + i * 0.11; o.type = 'triangle'; o.frequency.value = q; g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(0.12, a + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, a + 0.35); o.connect(g); g.connect(this.master); o.start(a); o.stop(a + 0.4); }); }
   hurt() { if (!this.ok) return; const t = this.c.currentTime; this.burst(this.master, t, 0.18, 500, 150, 1, 0.6, 'lowpass'); this.thump(this.master, t, 90, 0.25, 0.5); }
   hitmark(head) { if (!this.ok) return; const c = this.c, t = c.currentTime, o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = head ? 1900 : 1300; const g = c.createGain(); g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.08); }
   // pitido tras una explosión cercana (amortigua todo lo demás)
