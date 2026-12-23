@@ -90,13 +90,17 @@ export function leafTex(seed = 1, hue = [70, 95]) {
 }
 // mata de hierba
 export function grassTuftTex() {
-  const W = 256, H = 256, c = cv(W, H), x = c.getContext('2d'), r = rng(7);
-  for (let k = 0; k < 90; k++) {
-    const bx = W * 0.1 + r() * W * 0.8, h = H * (0.45 + r() * 0.55), lean = (r() - 0.5) * 60, w = 2 + r() * 3.5;
-    const g = x.createLinearGradient(0, H, 0, H - h);
-    const hue = 60 + r() * 35, dry = r() < 0.25;
-    g.addColorStop(0, `hsl(${hue},40%,12%)`); g.addColorStop(1, dry ? `hsl(45,40%,${45 + r() * 10}%)` : `hsl(${hue},${40 + r() * 20}%,${30 + r() * 18}%)`);
-    x.fillStyle = g; x.beginPath(); x.moveTo(bx - w, H); x.quadraticCurveTo(bx + lean * 0.3, H - h * 0.6, bx + lean, H - h); x.quadraticCurveTo(bx + lean * 0.3 + w * 0.3, H - h * 0.6, bx + w, H); x.fill();
+  const W = 512, H = 256, c = cv(W, H), x = c.getContext('2d'), r = rng(7);
+  // césped alto e irregular: briznas repartidas a lo ancho con altura por grupos y bordes ralos y bajos, para que las
+  // matas vecinas se fundan en un prado (sin aspecto de recorte cuadrado ni de planta suelta)
+  const top = Array.from({ length: 9 }, () => 0.35 + r() * 0.65);
+  for (let k = 0; k < 210; k++) {
+    const u = r(), e = Math.min(1, Math.min(u, 1 - u) * 4), q = u * 8, i = q | 0, env = (top[i] + (top[i + 1] - top[i]) * (q - i)) * (0.35 + 0.65 * e);
+    if (r() > 0.35 + e) continue;
+    const bx = W * (0.04 + u * 0.92), h = H * env * (0.45 + r() * 0.52), lean = (r() - 0.5) * 34 + (u - 0.5) * 16, w = 1.1 + r() * 1.7;
+    const g = x.createLinearGradient(0, H, 0, H - h), hue = 74 + r() * 24, dry = r() < 0.14;
+    g.addColorStop(0, `hsl(${hue},36%,13%)`); g.addColorStop(0.45, `hsl(${hue},38%,21%)`); g.addColorStop(1, dry ? `hsl(48,36%,${40 + r() * 12}%)` : `hsl(${hue - 6},${36 + r() * 14}%,${28 + r() * 13}%)`);
+    x.fillStyle = g; x.beginPath(); x.moveTo(bx - w, H); x.quadraticCurveTo(bx + lean * 0.25 - w * 0.5, H - h * 0.6, bx + lean, H - h); x.quadraticCurveTo(bx + lean * 0.25 + w * 0.8, H - h * 0.6, bx + w, H); x.fill();
   }
   return bleedTex(c);
 }

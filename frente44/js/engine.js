@@ -1,13 +1,9 @@
 // Motor gráfico: renderizador, cielo, sol con sombras, iluminación por imagen y posprocesado
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { Pipeline } from './pipeline.js';
+import { bakeSky } from './sky.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { SunLightShadow } from 'three/addons/lights/SunLightShadow.js';
@@ -15,14 +11,17 @@ import { SunLightShadow } from 'three/addons/lights/SunLightShadow.js';
 // luces puntuales (fogonazos, explosiones, fuegos): three.js calcula la iluminación completa de todas en cada
 // píxel aunque estén apagadas o lejos; aquí se salta la que no llega al píxel (imagen idéntica, mucho menos cálculo)
 { const k = 'lights_fragment_begin', c = THREE.ShaderChunk[k], i = c.indexOf('getPointLightInfo('), j = c.indexOf('RE_Direct(', i);
-  if (i > 0 && j > 0) THREE.ShaderChunk[k] = c.slice(0, j) + 'if ( directLight.visible ) ' + c.slice(j); }
+  if (i > 0 && j > 0) THREE.ShaderChunk[k] = c.slice(0, j) + 'if ( directLight.visible ) ' + c.slice(j);
+  // y ni siquiera se calcula la atenuación (dos potencias por luz) si el píxel queda fuera de su alcance
+  const P = 'lights_pars_begin', A = 'vec3 lVector = pointLight.position - geometryPosition;';
+  THREE.ShaderChunk[P] = THREE.ShaderChunk[P].replace(A, A + ' if ( dot( lVector, lVector ) > pointLight.distance * pointLight.distance ) { light.visible = false; light.color = vec3( 0.0 ); light.direction = vec3( 0.0, 1.0, 0.0 ); return; }'); }
 
 // calidad: sombras, oclusión ambiental, hierba, resolución
 export const QUALITY = {
-  baja: { name: 'Baja', shadowEvery: 3, pr: 1, outPr: 1.5, tex: 1024, cascades: [18, 80], minScale: 0.6, shadow: 1024, msaa: 0, ao: false, bloom: false, smaa: true, grass: 0, trees: 0.5, particles: 0.5, aniso: 4 },
-  media: { name: 'Media', rays: 0.8, dust: 0.6, shadowEvery: 2, pr: 1.5, outPr: 2, tex: 1024, cascades: [22, 100], minScale: 0.6, shadow: 1536, msaa: 4, ao: false, bloom: false, smaa: false, grass: 9000, trees: 0.8, particles: 0.8, aniso: 16 },
-  alta: { name: 'Alta', rays: 1, dust: 1, shadowEvery: 2, pr: 1.75, outPr: 2, tex: 1024, cascades: [24, 120], minScale: 0.7, shadow: 2048, msaa: 4, ao: true, bloom: true, smaa: false, grass: 22000, trees: 1, particles: 1, aniso: 16 },
-  ultra: { name: 'Ultra', rays: 1, dust: 1, shadowEvery: 1, pr: 2, outPr: 2, tex: 2048, cascades: [26, 150], minScale: 0.75, shadow: 3072, msaa: 4, ao: true, bloom: true, smaa: false, grass: 42000, trees: 1, particles: 1, aniso: 16 }
+  baja: { name: 'Baja', shadowEvery: 3, pr: 1, outPr: 1.5, tex: 1024, cascades: [18, 80], minScale: 0.6, shadow: 1024, msaa: 0, ao: false, bloom: false, smaa: true, grass: 0, trees: 0.5, particles: 0.5, aniso: 4, groundAniso: 2 },
+  media: { name: 'Media', rays: 0.8, dust: 0.6, shadowEvery: 2, pr: 1.5, outPr: 2, tex: 1024, cascades: [22, 100], minScale: 0.6, shadow: 1536, msaa: 4, ao: false, bloom: false, smaa: false, grass: 40000, trees: 0.8, particles: 0.8, aniso: 4, groundAniso: 4 },
+  alta: { name: 'Alta', rays: 1, dust: 1, shadowEvery: 2, pr: 1.75, outPr: 2, tex: 1024, cascades: [24, 120], minScale: 0.7, shadow: 2048, msaa: 4, ao: true, bloom: true, smaa: false, grass: 90000, trees: 1, particles: 1, aniso: 8, groundAniso: 8 },
+  ultra: { name: 'Ultra', rays: 1, dust: 1, shadowEvery: 1, pr: 2, outPr: 2, tex: 2048, cascades: [26, 150], minScale: 0.75, shadow: 3072, msaa: 4, ao: true, bloom: true, smaa: false, grass: 150000, trees: 1, particles: 1, aniso: 16, groundAniso: 16 }
 };
 
 // sombras del sol en dos cascadas: una muy nítida alrededor del jugador y otra amplia para lo lejano.
@@ -30,34 +29,76 @@ export const QUALITY = {
 // cuadrada malgastaría casi toda la resolución a lo largo de la dirección del sol) y se alinea al texel
 // para que las sombras no tiemblen al moverse.
 const _lom = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _v = new THREE.Vector3(), _ld = new THREE.Vector3(), _c = new THREE.Vector3();
+//
+// Lo estático (pueblo, árboles, sacos: casi todos los triángulos) se dibuja una vez y se guarda; en cada actualización
+// se copia ese resultado y encima solo se dibujan los soldados y demás objetos móviles. La parte estática se rehace
+// cuando el jugador se aleja unos metros del centro con el que se dibujó.
+const STATIC = 1, DYNAMIC = 2;
+{ const base = THREE.Mesh.prototype.intersectsFrustum || THREE.Object3D.prototype.intersectsFrustum;
+  THREE.Mesh.prototype.intersectsFrustum = function (f) { return f.phase && (f.phase === STATIC) !== !!this.staticShadow ? false : base.call(this, f); }; }
 class FitSunShadow extends SunLightShadow {
-  constructor() { super(); this.ranges = [24, 140]; this.tops = [14, 30]; this.focus = new THREE.Vector3(); this.fwd = new THREE.Vector3(1, 0, 0); this.nearOnly = false; this.farOnly = false; this._skipFar = false; this._skipNear = false; }
-  // cada cascada puede redibujarse sola (y en fotogramas distintos): solo se borra y dibuja su mitad del atlas
-  getViewportCount() { return this._skipFar ? 1 : 2; }
-  // con la cercana saltada, su frustum vacío descarta todo antes de procesar vértices
-  getFrustum(i = 0) { return i === 0 && this._skipNear ? _noFrustum : this._frustums[i]; }
+  constructor(renderer) {
+    super(); this.r = renderer; this.ranges = [24, 140]; this.tops = [14, 30]; this.slack = [3, 8]; this.focus = new THREE.Vector3(); this.fwd = new THREE.Vector3(1, 0, 0);
+    this.centers = [new THREE.Vector3(), new THREE.Vector3()]; this.valid = [false, false]; this.plan = null; this.cache = null;
+  }
+  want(i, out) { const k = this.ranges[i] * 0.35; return out.set(this.focus.x + this.fwd.x * k, this.focus.y, this.focus.z + this.fwd.z * k); } // el centro se adelanta hacia donde se mira
+  // prepara la actualización de las cascadas pedidas en este fotograma
+  begin(near, far) {
+    const plan = this.plan = [];
+    if (!this.map) { this.valid[0] = this.valid[1] = false; near = far = true; }
+    let c0 = 9, c1 = -1;
+    for (let i = 0; i < 2; i++) {
+      if (!(i ? far : near)) continue;
+      const w = this.want(i, _c), c = this.centers[i], s = this.slack[i];
+      if (!this.valid[i] || Math.abs(w.x - c.x) > s || Math.abs(w.z - c.z) > s || Math.abs(w.y - c.y) > 2) { c.copy(w); this.valid[i] = true; plan.push({ i, phase: STATIC }, { i, phase: DYNAMIC, save: true }); c0 = Math.min(c0, i); c1 = i; }
+      else plan.push({ i, phase: DYNAMIC, save: false });
+    }
+    // solo se borra la mitad del atlas que se va a rehacer (con recorte de tamaño cero, ninguna)
+    if (this.map) { const m = this.mapSize; this.map.scissorTest = true; if (c1 < 0) this.map.scissor.set(0, 0, 0, 0); else this.map.scissor.set(c0 * m.x, 0, (c1 - c0 + 1) * m.x, m.y); }
+    this.needsUpdate = true;
+  }
+  getViewportCount() { return this.plan ? this.plan.length : 2; }
+  getCamera(f = 0) { return this._cameras[this.plan ? this.plan[f].i : f]; }
+  getViewport(f = 0) { return this._viewports[this.plan ? this.plan[f].i : f]; }
+  // three.js lo pide justo antes de dibujar cada parte, con el mapa ya enlazado: aquí se guarda o se recupera lo estático
+  getFrustum(f = 0) {
+    if (!this.plan) return this._frustums[f];
+    const p = this.plan[f], fr = this._frustums[p.i]; fr.phase = p.phase;
+    this.r.state.setScissorTest(false);
+    if (p.phase === DYNAMIC) this.copy(p.i, p.save);
+    if (f === this.plan.length - 1) this.plan = null;
+    return fr;
+  }
+  copy(i, save) {
+    const gl = this.r.getContext(), st = this.r.state, W = this.map.width, H = this.map.height, fb = this.r.properties.get(this.map).__webglFramebuffer;
+    let c = this.cache;
+    if (!c || c.W !== W || c.H !== H) {
+      this.freeCache(); c = this.cache = { W, H, fb: gl.createFramebuffer(), rb: gl.createRenderbuffer() };
+      gl.bindRenderbuffer(gl.RENDERBUFFER, c.rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, W, H); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+      st.bindFramebuffer(gl.FRAMEBUFFER, c.fb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, c.rb);
+    }
+    st.bindFramebuffer(gl.READ_FRAMEBUFFER, save ? fb : c.fb); st.bindFramebuffer(gl.DRAW_FRAMEBUFFER, save ? c.fb : fb);
+    const w = this.mapSize.x, x = i * w; gl.blitFramebuffer(x, 0, x + w, H, x, 0, x + w, H, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    st.bindFramebuffer(gl.READ_FRAMEBUFFER, null); st.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  }
+  freeCache() { const c = this.cache; if (!c) return; const gl = this.r.getContext(); gl.deleteFramebuffer(c.fb); gl.deleteRenderbuffer(c.rb); this.cache = null; }
   updateMatrices(light) {
-    this._skipFar = false; this._skipNear = false;
-    const near = this.nearOnly, farO = this.farOnly && !near && !!this.map; this.nearOnly = this.farOnly = false;
-    if (this.map) { this.map.scissorTest = near || farO; this.map.scissor.set(farO ? this.mapSize.x : 0, 0, this.mapSize.x, this.mapSize.y); }
     const inset = Math.min(0.25, (Math.ceil(this.radius) + 1) / this.mapSize.x);
     for (let i = 0; i < 2; i++) this._viewports[i].set(i + inset, inset, 1 - 2 * inset, 1 - 2 * inset);
     const res = this.mapSize.x * (1 - 2 * inset);
     _ld.setFromMatrixPosition(light.matrixWorld).negate().normalize();
     _lom.lookAt(_c.set(0, 0, 0), _ld, _v.set(0, 1, 0)); _inv.copy(_lom).transpose();
-    this._skipNear = farO;
-    for (let i = farO ? 1 : 0; i < (near ? 1 : 2); i++) {
-      const R = this.ranges[i], top = this.tops[i];
-      // el centro se adelanta un poco hacia donde se mira: más sombra útil delante que detrás
-      const cx = this.focus.x + this.fwd.x * R * 0.35, cz = this.focus.z + this.fwd.z * R * 0.35, cy = this.focus.y;
-      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity, lx = 0, ly = 0;
+    for (const p of this.plan || []) {
+      if (p.phase !== STATIC) continue;
+      const i = p.i, R = this.ranges[i], top = this.tops[i], C = this.centers[i];
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       for (let k = 0; k < 8; k++) {
         _v.set(((k & 1) ? R : -R), (k & 2) ? top : -4, ((k & 4) ? R : -R)).applyMatrix4(_inv);
         x0 = Math.min(x0, _v.x); x1 = Math.max(x1, _v.x); y0 = Math.min(y0, _v.y); y1 = Math.max(y1, _v.y); z0 = Math.min(z0, _v.z); z1 = Math.max(z1, _v.z);
       }
-      _c.set(cx, cy, cz).applyMatrix4(_inv);
+      _c.copy(C).applyMatrix4(_inv);
       const hx = (x1 - x0) * 0.5, hy = (y1 - y0) * 0.5, tx = 2 * hx / res, ty = 2 * hy / res;
-      lx = Math.round((_c.x + (x0 + x1) * 0.5) / tx) * tx; ly = Math.round((_c.y + (y0 + y1) * 0.5) / ty) * ty;
+      const lx = Math.round((_c.x + (x0 + x1) * 0.5) / tx) * tx, ly = Math.round((_c.y + (y0 + y1) * 0.5) / ty) * ty;
       // el plano cercano se aleja hacia el sol para que tejados y árboles fuera de la caja sigan proyectando sombra
       const zTop = _c.z + z1 + 160;
       const cam = this._cameras[i];
@@ -77,8 +118,16 @@ class FitSunShadow extends SunLightShadow {
 function installAtmosphere(sunDir) {
   const S = THREE.ShaderChunk, f = (v) => v.toFixed(4);
   const sun = `vec3(${f(sunDir.x)}, ${f(sunDir.y)}, ${f(sunDir.z)})`;
-  S.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth; varying vec3 vFogWP;\n#endif';
-  S.fog_vertex = '#ifdef USE_FOG\n vFogDepth = - mvPosition.z; vFogWP = cameraPosition + transpose(mat3(viewMatrix)) * mvPosition.xyz;\n#endif';
+  const noise = `float atmH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+    float atmN(vec2 p) { vec2 i = floor(p), q = fract(p); q = q * q * (3.0 - 2.0 * q);
+      return mix(mix(atmH(i), atmH(i + vec2(1, 0)), q.x), mix(atmH(i + vec2(0, 1)), atmH(i + vec2(1, 1)), q.x), q.y); }`;
+  // sombra de las nubes: manchas de decenas de metros, así que se calcula por vértice (por píxel eran ocho valores de ruido)
+  S.fog_pars_vertex = `#ifdef USE_FOG
+    varying float vFogDepth, vCloud; varying vec3 vFogWP;
+    ${noise}
+    float cloudShade(vec3 wp) { vec2 p = wp.xz * 0.011 + vec2(3.1, 7.7); float n = atmN(p) * 0.65 + atmN(p * 2.3) * 0.35; return mix(0.42, 1.0, smoothstep(0.38, 0.62, n)); }
+  #endif`;
+  S.fog_vertex = '#ifdef USE_FOG\n vFogDepth = - mvPosition.z; vFogWP = cameraPosition + transpose(mat3(viewMatrix)) * mvPosition.xyz; vCloud = cloudShade(vFogWP);\n#endif';
   S.fog_pars_fragment = `#ifdef USE_FOG
     uniform vec3 fogColor; varying float vFogDepth; varying vec3 vFogWP;
     #ifdef FOG_EXP2
@@ -86,10 +135,8 @@ function installAtmosphere(sunDir) {
     #else
       uniform float fogNear; uniform float fogFar;
     #endif
-    float atmH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-    float atmN(vec2 p) { vec2 i = floor(p), q = fract(p); q = q * q * (3.0 - 2.0 * q);
-      return mix(mix(atmH(i), atmH(i + vec2(1, 0)), q.x), mix(atmH(i + vec2(0, 1)), atmH(i + vec2(1, 1)), q.x), q.y); }
-    float cloudShade(vec3 wp) { vec2 p = wp.xz * 0.011 + vec2(3.1, 7.7); float n = atmN(p) * 0.65 + atmN(p * 2.3) * 0.35; return mix(0.42, 1.0, smoothstep(0.38, 0.62, n)); }
+    ${noise}
+    varying float vCloud;
   #endif`;
   S.fog_fragment = `#ifdef USE_FOG
     #ifdef FOG_EXP2
@@ -127,9 +174,9 @@ function installAtmosphere(sunDir) {
 ` + S.shadowmap_pars_fragment.slice(b);
   }
   const SL = 'getSunLightInfo( sunLight, directLight );';
-  if (S.lights_fragment_begin.includes(SL)) S.lights_fragment_begin = S.lights_fragment_begin.replace(SL, SL + '\n #ifdef USE_FOG\n directLight.color *= cloudShade(vFogWP);\n #endif');
+  if (S.lights_fragment_begin.includes(SL)) S.lights_fragment_begin = S.lights_fragment_begin.replace(SL, SL + '\n #ifdef USE_FOG\n directLight.color *= vCloud;\n #endif');
   const L = 'getDirectionalLightInfo( directionalLight, directLight );';
-  if (S.lights_fragment_begin.includes(L)) S.lights_fragment_begin = S.lights_fragment_begin.replace(L, L + '\n #ifdef USE_FOG\n directLight.color *= cloudShade(vFogWP);\n #endif');
+  if (S.lights_fragment_begin.includes(L)) S.lights_fragment_begin = S.lights_fragment_begin.replace(L, L + '\n #ifdef USE_FOG\n directLight.color *= vCloud;\n #endif');
 }
 
 // rayos de sol a media resolución (en cada eje): lo brillante cerca del sol se difumina en dirección radial
@@ -235,17 +282,17 @@ export class Engine {
   // cielo físico al atardecer, luz solar y entorno para reflejos
   setupSky(opts = {}) {
     const s = this.scene;
-    const sky = this.sky = new Sky(); sky.scale.setScalar(4000); sky.renderOrder = 2;
+    const sky = new Sky(); sky.scale.setScalar(4000);
     // el disco solar del cielo llega a valores enormes: sin tope, el resplandor (bloom) lavaba media pantalla al mirar hacia el sol
-    sky.material.fragmentShader = sky.material.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'gl_FragColor = vec4( min( texColor, vec3( 2.4 ) ), 1.0 );'); // por debajo del umbral del resplandor (2.6) // el último de los opacos: solo se calcula donde no hay nada delante
+    sky.material.fragmentShader = sky.material.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'gl_FragColor = vec4( min( texColor, vec3( 2.4 ) ), 1.0 );'); // por debajo del umbral del resplandor (2.6)
     const u = sky.material.uniforms;
-    if (u.cloudCoverage) { u.cloudCoverage.value = 0.45; u.cloudDensity.value = 0.55; u.cloudElevation.value = 0.55; }
+    if (u.cloudCoverage) u.cloudCoverage.value = 0; // las nubes las pone sky.js
     u.turbidity.value = opts.turbidity ?? 4.5; u.rayleigh.value = opts.rayleigh ?? 2.0; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.86;
     const elev = THREE.MathUtils.degToRad(opts.elev ?? 13), az = THREE.MathUtils.degToRad(opts.az ?? 235);
     this.sunDir = new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - elev, az);
     u.sunPosition.value.copy(this.sunDir);
     installAtmosphere(this.sunDir);
-    s.add(sky);
+    s.add(this.sky = bakeSky(this.renderer, sky, this.sunDir, opts.size || 1024));
     // entorno (IBL) generado a partir del propio cielo
     const pm = new THREE.PMREMGenerator(this.renderer);
     const envScene = new THREE.Scene(); const sky2 = new Sky(); sky2.scale.setScalar(1000); sky2.material.uniforms.sunPosition.value.copy(this.sunDir);
@@ -260,7 +307,7 @@ export class Engine {
     pm.dispose();
     // sol con sombras en cascada (ver FitSunShadow); la luz brilla desde su posición hacia el origen
     const sun = this.sun = new SunLight(0xffd6aa, 2.3);
-    sun.shadow = new FitSunShadow();
+    sun.shadow = new FitSunShadow(this.renderer);
     sun.castShadow = true; sun.shadow.bias = -0.00012; sun.shadow.normalBias = 0.03;
     sun.position.copy(this.sunDir).multiplyScalar(100);
     s.add(sun);
@@ -304,40 +351,11 @@ export class Engine {
     this.buildComposer(); this.resize();
   }
   buildComposer() {
-    // al cambiar de calidad se liberan también los búferes de cada efecto (antes solo los del compositor: fuga de memoria de GPU)
-    if (this.composer) { for (const p of this.composer.passes) if (p.dispose) p.dispose(); this.composer.dispose(); }
-    const q = this.q, r = this.renderer;
-    // multimuestreo (MSAA) en la escena: bordes limpios y, con alfa a cobertura, hojas e hierba sin dientes de sierra
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: q.msaa || 0 });
-    const c = this.composer = new EffectComposer(r, rt);
-    c.addPass(new RenderPass(this.scene, this.camera));
-    if (q.ao) {
-      const ao = this.ao = new GTAOPass(this.scene, this.camera, 1, 1);
-      ao.updateGtaoMaterial({ radius: 0.55, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12 });
-      ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
-      ao.blendIntensity = 0.95;
-      // la hierba, las hojas y las partículas no entran en el pase de normales (saldrían como placas opacas)
-      ao._overrideVisibility = function () {
-        const cache = this._visibilityCache;
-        this.scene.traverseVisible(o => {
-          const m = o.material;
-          if (o.isPoints || o.isLine || o.isSprite || (m && !Array.isArray(m) && (m.transparent || m.alphaTest > 0)) || o.userData.noAO) { o.visible = false; cache.push(o); }
-        });
-      };
-      // siempre a media resolución: a resolución completa costaba un 20 % del fotograma en ultra sin diferencia visible
-      { const ss = ao.setSize.bind(ao); ao.setSize = (w, h) => ss(Math.max(1, w >> 1), Math.max(1, h >> 1)); }
-      c.addPass(ao);
-    } else this.ao = null;
-    // resplandor solo en lo muy brillante (fuego, sol, fogonazos) y de radio corto: no vela la imagen
-    if (q.bloom) { this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.2, 0.22, 2.6); c.addPass(this.bloom);
-      // tope a lo que entra en el resplandor: un brillo de sol en un charco no puede convertirse en una mancha enorme
-      const hp = this.bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('gl_FragColor = mix( outputColor, texel, alpha );', 'gl_FragColor = min( mix( outputColor, texel, alpha ), vec4( 4.0 ) );'); hp.needsUpdate = true; }
-    c.addPass(new OutputPass());
-    // el suavizado va antes de la gradación: la nitidez y el grano se aplican sobre la imagen ya suavizada
-    if (q.smaa) c.addPass(new SMAAPass());
+    // al cambiar de calidad se liberan también los búferes de cada efecto
+    if (this.composer) this.composer.dispose();
+    const q = this.q;
     this.grade = new ShaderPass(GradeShader); this.grade.uniforms.rays.value = q.rays || 0;
-    if (q.rays) c.addPass(new RaysPass(this.grade));
-    c.addPass(this.grade);
+    this.composer = new Pipeline(this.renderer, this.scene, this.camera, q, this.grade, q.rays ? new RaysPass(this.grade) : null);
     if (this.dust) { this.dust.visible = !!q.dust; this.dust.geometry.setDrawRange(0, Math.round(600 * (q.dust || 0))); }
   }
   // la pantalla (y el arma en primera persona) va a resolución de salida; la escena, a resolución interna,
@@ -394,14 +412,10 @@ export class Engine {
       // la cercana cada N fotogramas; la lejana cada 2N, pero en un fotograma distinto de la cercana (si N > 1):
       // así ningún fotograma carga con las dos y el ritmo es regular (sin tirones alternos)
       const per = (this.q.shadowEvery || 1) + (this.detailCut || 0), f = this.frame;
-      const jump = !sh.map || sh.focus.distanceToSquared(sh._farAt || _farAt0) > 100;
+      const jump = !sh.map || sh.want(1, _sp).distanceToSquared(sh.centers[1]) > 900; // reaparición: se rehace todo ya
       let near = f % per === 0, far = per > 1 ? f % (2 * per) === 1 : f % 2 === 0;
       if (jump) near = far = true;
-      if (near || far) {
-        sh.needsUpdate = true;
-        sh.nearOnly = sh._skipFar = near && !far; sh.farOnly = far && !near;
-        if (far) (sh._farAt = sh._farAt || new THREE.Vector3()).copy(sh.focus);
-      }
+      if (near || far) sh.begin(near, far); else sh.needsUpdate = false;
     }
     const g = this.grade;
     if (g && this.sunDir) {
@@ -413,7 +427,6 @@ export class Engine {
     }
     if (g) { g.uniforms.time.value = (g.uniforms.time.value + dt * 7.3) % 100; g.uniforms.hurt.value = fx.hurt || 0; g.uniforms.flash.value = fx.flash || 0; }
     if (this.dust && this.dust.visible) { const u = this.dust.material.uniforms; u.uT.value += dt; u.uPx.value = this.scenePr || 1; }
-    if (this.sky && this.sky.material.uniforms.time) this.sky.material.uniforms.time.value += dt;
     this.composer.render(dt);
     if (fx.viewmodel) {
       const r = this.renderer; r.autoClear = false; r.clearDepth();
@@ -422,5 +435,4 @@ export class Engine {
     }
   }
 }
-const _sp = new THREE.Vector3(), _farAt0 = new THREE.Vector3(1e9, 0, 0);
-const _noFrustum = new THREE.Frustum(); for (const pl of _noFrustum.planes) pl.set(new THREE.Vector3(0, 0, 1), -1e9); // nada lo cruza
+const _sp = new THREE.Vector3();

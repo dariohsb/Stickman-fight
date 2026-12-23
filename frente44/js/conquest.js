@@ -57,9 +57,9 @@ export class Conquest {
     // las 5 banderas se dibujan juntas: mástiles en una sola malla, telas como instancias (color por bandera)
     // y anillos en una malla con color por vértice: 3 llamadas de dibujo en vez de 15 (y 2 de sombra en vez de 10)
     const pts = this.points, rings = [];
-    const poles = new THREE.Mesh(mergeGeometries(pts.map(p => poleG.clone().translate(p.x, p.y, p.z))), poleM); poles.castShadow = true; poleG.dispose();
+    const poles = new THREE.Mesh(mergeGeometries(pts.map(p => poleG.clone().translate(p.x, p.y, p.z))), poleM); poles.castShadow = true;  poleG.dispose();
     const flags = this.flags = new THREE.InstancedMesh(flagG, new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide }), pts.length);
-    flags.castShadow = true; flags.frustumCulled = false;
+    flags.castShadow = true; flags.intersectsFrustum = (f) => f.phase !== 1;
     pts.forEach((p, i) => {
       p.col = C3.none.clone(); p.fi = i; flags.setColorAt(i, p.col);
       // anillo en el suelo que marca la zona (se ve de cerca, sin ocupar pantalla)

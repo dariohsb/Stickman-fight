@@ -16,7 +16,7 @@ export const Input = {
     addEventListener('contextmenu', e => { if (this.locked) e.preventDefault(); });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === canvas; if (!this.locked) this.mouse.fill(false); onLockChange && onLockChange(this.locked); });
   },
-  lock(canvas) { try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { canvas.requestPointerLock(); } catch (e) { } }); } catch (e) { try { canvas.requestPointerLock(); } catch (e2) { } } },
+  lock(canvas) { try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }); } catch (e) { try { canvas.requestPointerLock(); } catch (e2) { } } },
   // ---- táctil: joystick flotante a la izquierda, mirar arrastrando a la derecha (o sobre el botón de fuego), botones ----
   initTouch(root, onLook) {
     this.touch = true;
