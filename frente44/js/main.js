@@ -13,14 +13,14 @@ import { Input } from './input.js';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'frente44.settings';
-const DEF = { fpsCap: 'auto', quality: 'alta', sens: 1, touchSens: 1, touchAds: 0.85, btnSize: 1, btnOpacity: 1, aimAssist: 'normal', autoFire: false, autoVault: true, aimHold: false, layout: {}, vibrate: true, dynRes: true, prio: 'nitidez', film: false, fov: 72, vol: 0.8, invert: false, fps: false, shake: true, diff: 'veterano', loadout: 'fusilero' };
-function loadSettings() { try { const s = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; if (typeof s.aimAssist === 'boolean') s.aimAssist = s.aimAssist ? 'normal' : 'off'; return s; } catch (e) { return { ...DEF }; } }
+const DEF = { fpsCap: 'auto', quality: 'alta', sens: 1, touchSens: 1, touchAds: 0.85, btnSize: 1, btnOpacity: 1, aimAssist: 'normal', autoFire: false, autoVault: true, aimHold: false, layout: {}, vibrate: true, dynRes: true, prio: 'equilibrio', v: 2, film: false, fov: 72, vol: 0.8, invert: false, fps: false, shake: true, diff: 'veterano', loadout: 'fusilero' };
+function loadSettings() { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'), s = { ...DEF, ...o }; if (!o.v && s.prio === 'nitidez') s.prio = 'equilibrio'; /* el valor de fábrica anterior sacrificaba fotogramas */ s.v = 2; if (typeof s.aimAssist === 'boolean') s.aimAssist = s.aimAssist ? 'normal' : 'off'; return s; } catch (e) { return { ...DEF }; } }
 function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { } }
 const isTouch = matchMedia('(pointer: coarse)').matches && 'ontouchstart' in window;
 
 const app = window.APP = { settings: loadSettings(), state: 'loading', Input_endFrame: () => Input.endFrame(), _I: Input };
 let firstRun = true; try { firstRun = !localStorage.getItem(KEY); } catch (e) { }
-if (isTouch && firstRun) { app.settings.quality = 'media'; app.settings.prio = 'equilibrio'; }
+if (isTouch && firstRun) { app.settings.quality = 'media'; }
 if (isTouch) document.body.classList.add('touch');
 document.documentElement.style.setProperty('--bs', app.settings.btnSize);
 
@@ -250,7 +250,7 @@ function loop(now) {
   let cap = fpsCap(); if (isTouch && app.state === 'menu' && !app.bench) cap = cap ? Math.min(cap, 30) : 30; // el menú no necesita más
   if (cap) { const iv = 1000 / cap; if (now < (app.nextT || 0) - 2.5) return; app.nextT = (app.nextT || now) + iv; if (app.nextT < now - iv) app.nextT = now + iv; }
   app.engine.frameTarget = cap ? Math.max(1000 / cap, 16.7) : 16.7;
-  const e = app.engine; let dt = Math.min(0.05, (now - app.last) / 1000); app.last = now;
+  const e = app.engine; const raw = (now - app.last) / 1000; let dt = Math.min(0.05, raw); app.last = now;
   if (app.bench) { if (app.state === 'menu') bench(dt); else app.bench = null; }
   const L = app.level; L.windU.value += dt;
   let fx = { hurt: 0, flash: 0, viewmodel: false };
@@ -258,7 +258,7 @@ function loop(now) {
   // si se empieza o se sigue en vertical (p. ej. iPhone, que no bloquea la orientación), se pausa enseguida
   if (app.state === 'playing' && portrait()) { if (!app.portraitT) app.portraitT = now; else if (now - app.portraitT > 700) { pause(); document.body.classList.add('needRotate'); } } else app.portraitT = 0;
   const cp = e.camera.position, gd = e.grassDist; if (L.grassFar) L.grassFar.value = gd; if (L.updateGrass) L.updateGrass(cp, gd);
-  if (app.state === 'playing' || app.state === 'menu') e.adapt(dt);
+  if (app.state === 'playing' || app.state === 'menu') e.adapt(raw);
   if (app.state === 'playing' && app.game) {
     app.game.update(dt);
     const g = app.game; fx.hurt = Math.max(g.hurtFlash, (1 - g.p.hp / 100) * 0.8); fx.flash = g.flash; fx.viewmodel = !g.p.dead; fx.sunVis = g.sunVis;

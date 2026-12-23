@@ -32,8 +32,8 @@ import { SunLightShadow } from 'three/addons/lights/SunLightShadow.js';
 export const QUALITY = {
   baja: { name: 'Baja', shadowEvery: 3, pr: 1, outPr: 1.5, tex: 1024, cascades: [18, 80], minScale: 0.6, shadow: 1024, msaa: 0, ao: false, bloom: false, smaa: true, grass: 0, trees: 0.5, particles: 0.5, aniso: 4, groundAniso: 2 },
   media: { name: 'Media', rays: 0.8, dust: 0.6, shadowEvery: 2, pr: 1.5, outPr: 2, tex: 1024, cascades: [22, 100], minScale: 0.6, shadow: 1536, msaa: 4, ao: false, bloom: false, smaa: false, grass: 40000, trees: 0.8, particles: 0.8, aniso: 4, groundAniso: 4 },
-  alta: { name: 'Alta', rays: 1, dust: 1, shadowEvery: 2, pr: 1.75, outPr: 2, tex: 1024, cascades: [24, 120], minScale: 0.7, shadow: 2048, msaa: 4, ao: true, bloom: true, smaa: false, grass: 90000, trees: 1, particles: 1, aniso: 8, groundAniso: 8 },
-  ultra: { name: 'Ultra', rays: 1, dust: 1, shadowEvery: 1, pr: 2, outPr: 2, tex: 2048, cascades: [26, 150], minScale: 0.75, shadow: 3072, msaa: 4, ao: true, bloom: true, smaa: false, grass: 150000, trees: 1, particles: 1, aniso: 16, groundAniso: 16 }
+  alta: { name: 'Alta', rays: 1, dust: 1, shadowEvery: 2, pr: 1.75, outPr: 2, tex: 1024, cascades: [24, 120], minScale: 0.7, shadow: 2048, msaa: 4, ao: true, bloom: true, smaa: false, grass: 90000, trees: 1, particles: 1, aniso: 8, groundAniso: 4 },
+  ultra: { name: 'Ultra', rays: 1, dust: 1, shadowEvery: 1, pr: 2, outPr: 2, tex: 2048, cascades: [26, 150], minScale: 0.75, shadow: 3072, msaa: 4, ao: true, bloom: true, smaa: false, grass: 150000, trees: 1, particles: 1, aniso: 16, groundAniso: 8 }
 };
 
 // sombras del sol en dos cascadas: una muy nítida alrededor del jugador y otra amplia para lo lejano.
@@ -170,6 +170,16 @@ function installAtmosphere(sunDir) {
     const a = S.shadowmap_pars_fragment.indexOf('\t\tfloat getSunShadow('), e0 = S.shadowmap_pars_fragment.indexOf('return shadow;\n\t\t}', a), b = e0 > 0 ? e0 + 'return shadow;\n\t\t}'.length : -1;
     if (a > 0 && b > a) S.shadowmap_pars_fragment = S.shadowmap_pars_fragment.slice(0, a) + `
     #if defined( SHADOWMAP_TYPE_PCF )
+    // cascada lejana: dos lecturas (cada una ya promedia 2x2) en vez de cinco; a esa distancia la penumbra no se distingue
+    float getShadowFar( sampler2DShadow shadowMap, vec2 size, float intensity, float bias, float radius, vec4 c ) {
+      c.xyz /= c.w; c.z += bias; if ( c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0 ) return 1.0;
+      vec2 o = vec2( 0.45, 0.6 ) / size;
+      return mix( 1.0, ( texture( shadowMap, vec3( c.xy + o, c.z ) ) + texture( shadowMap, vec3( c.xy - o, c.z ) ) ) * 0.5, intensity );
+    }
+    #else
+    #define getShadowFar getShadow
+    #endif
+    #if defined( SHADOWMAP_TYPE_PCF )
     float getSunShadow( sampler2DShadow shadowMap, SunLightShadow sl, int shadowIndex ) {
     #else
     float getSunShadow( sampler2D shadowMap, SunLightShadow sl, int shadowIndex ) {
@@ -181,11 +191,15 @@ function installAtmosphere(sunDir) {
       float w = ( p0.z > 1.0 ) ? 1.0 : 1.0 - smoothstep( 0.02, 0.09, e );
       float s0 = 1.0, s1 = 1.0;
       if ( w < 1.0 ) s0 = getShadow( shadowMap, sl.shadowMapSize, sl.shadowIntensity, sl.shadowBias, sl.shadowRadius, c0 );
-      if ( w > 0.0 ) s1 = getShadow( shadowMap, sl.shadowMapSize, sl.shadowIntensity, sl.shadowBias * 1.6, sl.shadowRadius * 0.8, sunShadowMatrix[ o + 1 ] * wp );
+      if ( w > 0.0 ) s1 = getShadowFar( shadowMap, sl.shadowMapSize, sl.shadowIntensity, sl.shadowBias * 1.6, sl.shadowRadius * 0.8, sunShadowMatrix[ o + 1 ] * wp );
       return mix( s0, s1, w );
     }
 ` + S.shadowmap_pars_fragment.slice(b);
   }
+  // penumbra: cuatro lecturas en cuadrícula girada (cada una ya promedia 2x2) en vez de cinco repartidas con ruido, senos y
+  // cosenos por píxel: más barato y sin grano
+  S.shadowmap_pars_fragment = S.shadowmap_pars_fragment.replace(/vec2 radius = shadowRadius \* texelSize;\s*float phi = interleaved[^;]*;\s*shadow = \(\s*texture\( shadowMap[\s\S]*?\) \* 0\.2;/g, `vec2 sr = shadowRadius * 0.62 * texelSize; vec2 sa = vec2( 0.92, 0.38 ) * sr, sb = vec2( - 0.38, 0.92 ) * sr;
+      shadow = ( texture( shadowMap, vec3( shadowCoord.xy + sa, shadowCoord.z ) ) + texture( shadowMap, vec3( shadowCoord.xy - sa, shadowCoord.z ) ) + texture( shadowMap, vec3( shadowCoord.xy + sb, shadowCoord.z ) ) + texture( shadowMap, vec3( shadowCoord.xy - sb, shadowCoord.z ) ) ) * 0.25;`);
   const SL = 'getSunLightInfo( sunLight, directLight );';
   if (S.lights_fragment_begin.includes(SL)) S.lights_fragment_begin = S.lights_fragment_begin.replace(SL, SL + '\n #ifdef USE_FOG\n directLight.color *= vCloud;\n #endif');
   const L = 'getDirectionalLightInfo( directionalLight, directLight );';
@@ -223,10 +237,10 @@ class RaysPass extends Pass {
 }
 // gradación de color final: viñeta, grano de película, leve aberración y tinte cálido
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, tRays: { value: null }, useRays: { value: 0 }, sunUV: { value: new THREE.Vector2(-9, -9) }, sunAmt: { value: 0 }, aspect: { value: 1.6 }, rays: { value: 1 }, rayAmt: { value: 0 }, texel: { value: new THREE.Vector2(1 / 1024, 1 / 576) }, sharp: { value: 0.3 }, time: { value: 0 }, vig: { value: 0.35 }, grain: { value: 0 }, hurt: { value: 0 }, flash: { value: 0 }, sat: { value: 1.3 }, ca: { value: 0.0006 } },
+  uniforms: { tDiffuse: { value: null }, tRays: { value: null }, useRays: { value: 0 }, sunUV: { value: new THREE.Vector2(-9, -9) }, sunAmt: { value: 0 }, aspect: { value: 1.6 }, rays: { value: 1 }, rayAmt: { value: 0 }, texel: { value: new THREE.Vector2(1 / 1024, 1 / 576) }, sharp: { value: 0.3 }, upK: { value: 1 }, time: { value: 0 }, vig: { value: 0.35 }, grain: { value: 0 }, hurt: { value: 0 }, flash: { value: 0 }, sat: { value: 1.3 }, ca: { value: 0.0006 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse, tRays; uniform float useRays; uniform vec2 sunUV; uniform float sunAmt, rayAmt, aspect, rays, sharp; uniform vec2 texel; uniform float time, vig, grain, hurt, flash, sat, ca; varying vec2 vUv;
+    uniform sampler2D tDiffuse, tRays; uniform float useRays, upK; uniform vec2 sunUV; uniform float sunAmt, rayAmt, aspect, rays, sharp; uniform vec2 texel; uniform float time, vig, grain, hurt, flash, sat, ca; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
     // Catmull-Rom en 5 lecturas bilineales (se omiten las esquinas, de peso casi nulo)
     vec3 upscale(vec2 uv) {
@@ -242,7 +256,7 @@ const GradeShader = {
       vec2 d = vUv - 0.5; float r = length(d);
       // reescalado: la escena se dibuja a resolución interna y aquí se reconstruye a la de la pantalla
       // con un filtro bicúbico Catmull-Rom (bordes definidos en vez del emborronado bilineal)
-      vec3 c = upscale(vUv);
+      vec3 c = upK > 0.5 ? upscale(vUv) : texture2D(tDiffuse, vUv).rgb; // a la misma resolución no hay nada que reconstruir
       // nitidez adaptativa por contraste (tipo RCAS): realza el detalle fino sin halos ni puntos oscuros
       vec3 nN = texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb, nS = texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb;
       vec3 nE = texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb, nW = texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb;
@@ -375,6 +389,7 @@ export class Engine {
     this.grade = new ShaderPass(GradeShader); this.grade.uniforms.rays.value = q.rays || 0;
     this.composer = new Pipeline(this.renderer, this.scene, this.camera, q, this.grade, q.rays ? new RaysPass(this.grade) : null);
     if (this.dust) { this.dust.visible = !!q.dust; this.dust.geometry.setDrawRange(0, Math.round(600 * (q.dust || 0))); }
+    this.applyCut();
   }
   // la pantalla (y el arma en primera persona) va a resolución de salida; la escena, a resolución interna,
   // que el último pase reescala con filtro bicúbico y nitidez adaptativa
@@ -391,7 +406,7 @@ export class Engine {
       const iw = Math.max(1, Math.floor(w * sp)), ih = Math.max(1, Math.floor(h * sp));
       this.grade.uniforms.texel.value.set(1 / iw, 1 / ih);
       // cuanto más se amplía la imagen interna, más nitidez se recupera
-      const up = out / sp;
+      const up = out / sp; this.grade.uniforms.upK.value = up > 1.01 ? 1 : 0;
       this.grade.uniforms.sharp.value = Math.min(1, 0.3 + Math.max(0, up - 1) * 0.6);
       this.grade.uniforms.grain.value = this.film ? 0.022 : 0;
       this.grade.uniforms.ca.value = 0.0006;
@@ -405,23 +420,37 @@ export class Engine {
     this.camera.getWorldDirection(_sp); _sp.y = 0; if (_sp.lengthSq() > 1e-4) sh.fwd.copy(_sp.normalize());
   }
   // resolución dinámica: baja la resolución interna si no se llega a ~50 fps y la recupera con margen
+  // Si va muy justo, salta de golpe al nivel que toca en vez de bajar escalón a escalón durante segundos; y si al subir la
+  // calidad vuelve a quedarse corto, espera cada vez más antes de reintentarlo (sin vaivenes ni tirones al redimensionar)
   adapt(dt) {
-    if (!this.dynRes) { if (this.resScale !== 1 || this.detailCut) { this.resScale = 1; this.detailCut = 0; this.resize(); } return; }
-    this.ftAvg += (dt * 1000 - this.ftAvg) * 0.05; this.adaptT += dt;
-    if (this.adaptT < 1.5) return;
-    // prioridad: «nitidez» apenas baja la resolución y recorta antes otros detalles; «fluidez» la baja más
-    const pri = this.priority || 'equilibrio';
-    const min = pri === 'nitidez' ? Math.max(0.85, this.q.minScale || 0.6) : pri === 'fluidez' ? Math.max(0.5, (this.q.minScale || 0.6) - 0.15) : (this.q.minScale || 0.6);
+    if (!this.dynRes) { if (this.resScale !== 1 || this.detailCut) { this.resScale = 1; this.detailCut = 0; this.applyCut(); this.resize(); } return; }
+    if (dt < 0.25) { this.ftSum = (this.ftSum || 0) + dt * 1000; this.ftN = (this.ftN || 0) + 1; } // un parón suelto (cambio de pestaña) no cuenta
+    this.adaptT += dt; this.sinceUp = (this.sinceUp || 0) + dt;
+    if (this.adaptT < 1 || this.ftN < 12) return;
+    const pri = this.priority || 'equilibrio', q0 = this.q.minScale || 0.6;
+    const min = pri === 'nitidez' ? Math.max(0.85, q0) : pri === 'fluidez' ? Math.max(0.5, q0 - 0.15) : q0, floor = pri === 'nitidez' ? 0.7 : 0.5;
+    const ft = this.ftAvg = this.ftSum / this.ftN, tgt = this.frameTarget || 16.7, r = ft / tgt; this.ftSum = this.ftN = 0; // con límite de 30 fps el objetivo es 33 ms
     let s = this.resScale, d = this.detailCut || 0;
-    // primero se recortan detalles poco visibles (sombras menos frecuentes, hierba más cerca); la resolución es lo último
-    const tgt = this.frameTarget || 16.7; // con límite de 30 fps el objetivo es 33 ms, no 16,7
-    if (this.ftAvg > tgt * 1.26) { if (d < 1) d = 1; else if (pri === 'nitidez' && d < 2) d = 2; else if (s > min) s = Math.max(min, s - 0.08); else if (d < 2) d = 2; else return; }
-    else if (this.ftAvg < tgt * 1.055 && this.adaptT > 4) { if (pri === 'nitidez' && s < 1) s = Math.min(1, s + 0.05); else if (d >= 2) d = 1; else if (s < 1) s = Math.min(1, s + 0.05); else if (d > 0) d = 0; else return; }
-    else return;
-    this.adaptT = 0; this.detailCut = d;
+    // primero se recortan detalles poco visibles (sombras menos frecuentes, hierba más cerca); luego la resolución
+    if (r > 1.26) {
+      if (this.sinceUp < 8) this.upWait = Math.min(60, (this.upWait || 4) * 2);
+      if (r > 1.7) { d = Math.max(d + 1, 2); s = Math.max(min, s * Math.max(0.7, 1.1 / Math.sqrt(r))); if (this.resScale <= min + 0.01) d = 3; if (this.detailCut >= 3) s = Math.max(floor, Math.min(s, this.resScale - 0.1)); }
+      else if (d < 1) d = 1; else if (pri === 'nitidez' && d < 2) d = 2; else if (s > min + 0.001) s = Math.max(min, s - 0.08); else if (d < 3) d++; else if (s > floor) s = Math.max(floor, s - 0.08); else { this.adaptT = 0; return; }
+      d = Math.min(3, d);
+    } else if (r < 1.055 && this.adaptT > 1 && this.sinceUp > (this.upWait || 4) && this.sinceDown > (this.upWait || 4)) {
+      if (s < min - 0.001) s = Math.min(min, s + 0.05); else if (d >= 3) d = 2; else if (pri === 'nitidez' && s < 1) s = Math.min(1, s + 0.05); else if (d >= 2) d = 1; else if (s < 1) s = Math.min(1, s + 0.05); else if (d > 0) d = 0; else { this.adaptT = 0; return; }
+      this.sinceUp = 0;
+    } else { this.sinceDown = (this.sinceDown || 0) + this.adaptT; this.adaptT = 0; return; }
+    if (r > 1.26) this.sinceDown = 0; else this.sinceDown += this.adaptT;
+    this.adaptT = 0; this.detailCut = d; this.applyCut();
     if (Math.abs(s - this.resScale) > 0.01) { this.resScale = s; this.resize(); }
   }
-  get grassDist() { return [105, 75, 50][this.detailCut || 0]; }
+  // nivel 3: ahorro máximo (sin oclusión, rayos ni polvo, y la mitad de muestras de suavizado)
+  applyCut() {
+    const lite = (this.detailCut || 0) >= 3; if (this.composer) this.composer.setLite(lite);
+    if (this.grade) this.grade.uniforms.rays.value = lite ? 0 : this.q.rays || 0; if (this.dust) this.dust.visible = !!this.q.dust && !lite;
+  }
+  get grassDist() { return [105, 75, 50, 40][this.detailCut || 0]; }
   render(dt, fx) {
     this.frame++;
     // la sombra del sol se redibuja cada N fotogramas y una sola vez por fotograma (el pase de oclusión no la repite)
@@ -445,7 +474,7 @@ export class Engine {
     }
     if (g) { g.uniforms.time.value = (g.uniforms.time.value + dt * 7.3) % 100; g.uniforms.hurt.value = fx.hurt || 0; g.uniforms.flash.value = fx.flash || 0; }
     if (this.dust && this.dust.visible) { const u = this.dust.material.uniforms; u.uT.value += dt; u.uPx.value = this.scenePr || 1; }
-    this.composer.render(dt);
+    this.composer.render(dt, fx.viewmodel && this.vmMask ? { mask: this.vmMask, scene: this.vmScene, cam: this.vmCam } : null);
     if (fx.viewmodel) {
       const r = this.renderer; r.autoClear = false; r.clearDepth();
       // el arma se dibuja directamente con su propio mapeo de tonos

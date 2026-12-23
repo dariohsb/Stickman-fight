@@ -113,7 +113,9 @@ export class Pipeline {
           c = sRGBTransferOETF(vec4(AgXToneMapping(c), 1.0)).rgb;
           gl_FragColor = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0, 1.0); // tramado: sin bandas en el cielo
         }` });
-    this.fsq = new FullScreenQuad(this.mat);
+    this.fsq = new FullScreenQuad(this.mat); this.msaa = q.msaa || 0; this.lite = false;
+    this.mask = new THREE.ShaderMaterial({ colorWrite: false, uniforms: { k: { value: 0 } }, fragmentShader: 'void main(){ gl_FragColor = vec4(0.0); }',
+      vertexShader: 'uniform float k; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.0); p.xyz -= normalize(normalMatrix * normal) * k * max(-p.z, 0.0); gl_Position = projectionMatrix * p; gl_Position.z = -0.9999 * gl_Position.w; }' });
   }
   setPixelRatio(p) { this.pr = p; }
   setSize(w, h) {
@@ -122,10 +124,23 @@ export class Pipeline {
     if (this.ao) this.ao.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1)); // a media resolución: sin diferencia visible
     if (this.bloom) this.bloom.setSize(w, h); if (this.smaa) this.smaa.setSize(w, h); if (this.rays) this.rays.setSize(w, h);
   }
-  render(dt) {
+  // modo de ahorro (equipos que no llegan ni con la resolución mínima): sin oclusión y con la mitad de muestras
+  setLite(on) {
+    if (this.lite === on) return; this.lite = on; this.mat.uniforms.aoK.value = on ? 0 : 0.95;
+    const n = on ? Math.min(2, this.msaa) : this.msaa; if (this.readBuffer.samples !== n) { this.readBuffer.dispose(); this.readBuffer.samples = n; }
+  }
+  render(dt, vm) {
     const r = this.r; let t = this.out;
-    r.setRenderTarget(this.readBuffer); r.render(this.scene, this.camera);
-    if (this.ao) this.ao.render(r, this.camera);
+    r.setRenderTarget(this.readBuffer);
+    if (vm) {
+      // el arma tapa buena parte de la pantalla: su silueta (encogida unos píxeles, para que no asome en el borde) se
+      // marca antes en la profundidad y la GPU no llega a sombrear nada de lo que queda detrás
+      const u = this.mask.uniforms; u.k.value = 4 * 2 * Math.tan(vm.cam.fov * Math.PI / 360) / this.readBuffer.height;
+      vm.mask.material = this.mask; r.clear(); r.autoClear = false;
+      const kids = vm.mask.parent.children; for (const c of kids) c.visible = c === vm.mask; r.render(vm.scene, vm.cam); for (const c of kids) c.visible = c !== vm.mask;
+      r.render(this.scene, this.camera); r.autoClear = true;
+    } else r.render(this.scene, this.camera);
+    if (this.ao && !this.lite) this.ao.render(r, this.camera);
     if (this.bloom) this.bloom.draw(r, this.readBuffer.texture);
     this.mat.uniforms.toneMappingExposure.value = r.toneMappingExposure;
     r.setRenderTarget(t); this.fsq.render(r);
@@ -134,7 +149,7 @@ export class Pipeline {
     this.grade.renderToScreen = true; this.grade.render(r, null, t);
   }
   dispose() {
-    for (const x of [this.readBuffer, this.out, this.out2, this.ao, this.bloom, this.smaa, this.rays, this.grade, this.mat, this.fsq]) if (x && x.dispose) x.dispose();
+    for (const x of [this.readBuffer, this.out, this.out2, this.ao, this.bloom, this.smaa, this.rays, this.grade, this.mat, this.mask, this.fsq]) if (x && x.dispose) x.dispose();
     if (this.bloom) this.bloom.materialHighPassFilter.dispose();
   }
 }

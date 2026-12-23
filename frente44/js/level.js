@@ -39,9 +39,10 @@ function detailMap(sh, k = 4.7, amt = 0.4, tex = null) {
   const t = tex; sh.uniforms.dAvgInv = { value: t && t.userData.avgL ? 1 / t.userData.avgL : 0 };
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float dAvgInv;').replace('#include <map_fragment>', `#include <map_fragment>
     #ifdef USE_MAP
-    { float dz = length(vViewPosition); float df = (1.0 - smoothstep(3.0, 16.0, dz)) * ${amt.toFixed(2)};
-      if (df > 0.003) { vec2 du = vMapUv * ${k.toFixed(2)} + vec2(0.37, 0.61);
-        float dl = dot(texture2D(map, du).rgb, vec3(0.3, 0.55, 0.15));
+    { float dz = length(vViewPosition); float df = (1.0 - smoothstep(3.0, 13.0, dz)) * ${amt.toFixed(2)};
+      vec2 dgx = dFdx(vMapUv), dgy = dFdy(vMapUv); // nivel de mipmap a mano: es un matiz suave y no merece filtrado anisótropo
+      if (df > 0.01) { vec2 du = vMapUv * ${k.toFixed(2)} + vec2(0.37, 0.61);
+        float dl = dot(textureLod(map, du, 0.5 * log2(max(1e-12, min(dot(dgx, dgx), dot(dgy, dgy)) * 0.4 + max(dot(dgx, dgx), dot(dgy, dgy)) * 0.6)) + log2(${k.toFixed(2)} * float(textureSize(map, 0).x))).rgb, vec3(0.3, 0.55, 0.15));
         float ia = dAvgInv > 0.0 ? dAvgInv : 1.0 / max(dot(textureLod(map, du, 12.0).rgb, vec3(0.3, 0.55, 0.15)), 0.02);
         diffuseColor.rgb *= mix(1.0, clamp(dl * ia, 0.55, 1.5), df); } }
     #endif`);
@@ -59,7 +60,7 @@ function mipAlpha(sh, size = 512, k = 0.3) {
 // vértice, y por píxel solo quedan la textura, la sombra (una lectura, ya filtrada por la tarjeta) y la mezcla.
 // normal: expresión GLSL de la normal en espacio de cámara
 function foliageLight(sh, k, normal, size, mipK) {
-  const C = THREE.ShaderChunk, tap = /shadow = \(\s*texture\( shadowMap[\s\S]*?\) \* 0\.2;/;
+  const C = THREE.ShaderChunk, tap = /shadow = \( texture\( shadowMap[\s\S]*?\* 0\.25;/;
   const fog = C.fog_fragment.replace('gl_FragColor.rgb = mix(gl_FragColor.rgb, fCol, fogFactor);', 'vFogC = vec4(fCol, fogFactor);').replace('gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);', 'vFogC = vec4(fogColor, fogFactor);');
   sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
     varying vec3 vSunL, vAmbL; varying vec4 vFogC; uniform vec3 fogColor; uniform float fogDensity; uniform samplerCube envMap; uniform mat3 envMapRotation; uniform float envMapIntensity;
@@ -83,7 +84,7 @@ function foliageLight(sh, k, normal, size, mipK) {
     #include <color_pars_fragment>
     #include <alphatest_pars_fragment>
     #include <lights_pars_begin>
-    ${C.shadowmap_pars_fragment.replace(tap, 'shadow = texture( shadowMap, shadowCoord.xyz );').replace(/float phi = interleaved[^;]*;/, '')}
+    ${C.shadowmap_pars_fragment.replace(tap, 'shadow = texture( shadowMap, shadowCoord.xyz );').replace(/return mix\( 1\.0, \( texture\( shadowMap, vec3\( c\.xy \+ o[\s\S]*?intensity \);/, 'return mix( 1.0, texture( shadowMap, c.xyz ), intensity );')}
     void main() {
       vec4 diffuseColor = texture2D(map, vMapUv);
       { vec2 mdx = dFdx(vMapUv * ${size}.0), mdy = dFdy(vMapUv * ${size}.0); float ml = max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))); diffuseColor.a *= 1.0 + ml * ${mipK}; }
@@ -224,13 +225,13 @@ export function buildLevel(engine, T, q) {
         diffuseColor *= cT;
         diffuseColor.rgb *= (1.0 - wet * 0.3 - pud * 0.3) * vAO;
         // detalle fino de cerca (granos de tierra, briznas, juntas de los adoquines)
-        { float dz = length(vViewPosition); float df = (1.0 - smoothstep(2.5, 14.0, dz)) * 0.45 * (1.0 - pud);
-          if (df > 0.003) { vec2 dA = vW * 1.37 + 0.31, dC = vW * 1.13 + 0.77, gxD = gx * 1.37, gyD = gy * 1.37;
+        { float dz = length(vViewPosition); float df = (1.0 - smoothstep(2.5, 12.0, dz)) * 0.45 * (1.0 - pud);
+          if (df > 0.01) { vec2 dA = vW * 1.37 + 0.31, dC = vW * 1.13 + 0.77; float a2 = dot(gx, gx), b2 = dot(gy, gy), ld = 0.5 * log2(max(1e-12, min(a2, b2) * 0.4 + max(a2, b2) * 0.6)) + log2(1.37 * float(textureSize(map, 0).x)); // sin filtrado anisótropo: es un matiz
             vec3 L = vec3(0.3, 0.55, 0.15); float dl = 0.0;
-            if (hA) dl += dot(texture2D(map, dA).rgb, L) * avgL.x * w.x;
-            if (hB) dl += dot(texture2D(mapB, dA).rgb, L) * avgL.y * w.y;
+            if (hA) dl += dot(textureLod(map, dA, ld).rgb, L) * avgL.x * w.x;
+            if (hB) dl += dot(textureLod(mapB, dA, ld).rgb, L) * avgL.y * w.y;
             // en los adoquines el detalle es grano de tierra (la propia textura repetiría juntas dentro de cada piedra)
-            if (hC) dl += dot(texture2D(mapB, dC).rgb, L) * avgL.y * w.z;
+            if (hC) dl += dot(textureLod(mapB, dC, ld).rgb, L) * avgL.y * w.z;
             diffuseColor.rgb *= mix(1.0, clamp(dl, 0.55, 1.5), df); } }`)
       // normal y rugosidad salen de la misma lectura (la rugosidad va en el alfa del mapa de normales)
       .replace('#include <roughnessmap_fragment>', `vec4 nT = vec4(0.0);
@@ -1017,7 +1018,7 @@ export function buildLevel(engine, T, q) {
     info.updateGrass = (p, gd) => {
       for (const g of info.grass) {
         const dx = Math.max(0, Math.abs(g.x - p.x) - CS / 2), dz = Math.max(0, Math.abs(g.z - p.z) - CS / 2), d = Math.sqrt(dx * dx + dz * dz);
-        g.mesh.visible = d < gd * 0.9; g.mesh.count = Math.ceil(g.n * (1 + (GMIN - 1) * ss(12, 55, d)));
+        g.mesh.visible = d < gd * 0.9; g.mesh.geometry.setDrawRange(0, d > 26 ? 12 : 18); /* a lo lejos, dos planos por mata bastan */ g.mesh.count = Math.ceil(g.n * (1 + (GMIN - 1) * ss(12, 55, d)));
       }
     };
   }

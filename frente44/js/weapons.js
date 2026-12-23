@@ -49,6 +49,12 @@ function finish(L, mats) {
   for (const k of ['metal', 'dark']) L[k] = L[k].map(x => { const box = x.type === 'RoundedBoxGeometry' || x instanceof RoundedBoxGeometry; return wearCol(gunUV(x.index ? x.toNonIndexed() : x), box); });
   const grp = new THREE.Group();
   for (const k in L) if (L[k].length) { const g = mergeGeometries(L[k].map(x => x.index ? x.toNonIndexed() : x)); const m = new THREE.Mesh(g, mats[k]); grp.add(m); }
+  // silueta para descartar de antemano lo que el arma tapa (ver Pipeline.render): solo las piezas gruesas, que se pueden encoger
+  const sz = new THREE.Vector3(), thick = Object.values(L).flat().filter(x => { x.computeBoundingBox(); x.boundingBox.getSize(sz); return Math.min(sz.x, sz.y, sz.z) > 0.026; });
+  if (thick.length) {
+    const g = mergeGeometries(thick.map(x => { const y = x.index ? x.toNonIndexed() : x, o = new THREE.BufferGeometry(); o.setAttribute('position', y.attributes.position); o.setAttribute('normal', y.attributes.normal); return o; }));
+    const m = grp.userData.mask = new THREE.Mesh(g, new THREE.MeshBasicMaterial()); m.visible = false; m.frustumCulled = false; grp.add(m);
+  }
   return grp;
 }
 // culata con perfil (extrusión lateral)
@@ -211,7 +217,7 @@ export class ViewModel {
   }
   set(key) {
     if (this.key === key) return; if (this.cur) this.root.remove(this.cur.model);
-    this.key = key; this.cur = this.models[key]; if (this.cur) this.root.add(this.cur.model); this.switchK = 1;
+    this.key = key; this.cur = this.models[key]; this.e.vmMask = this.cur && this.cur.model.userData.mask; if (this.cur) this.root.add(this.cur.model); this.switchK = 1;
   }
   fire(def) { this.kick = 1; this.kickRot = 1 + Math.random() * 0.3; this.flash.intensity = 4; this.flashT = 0.05; if (def.mode === 'bolt') this.boltT = 0; }
   reload(dur) { this.reloadT = 0; this.reloadDur = dur; }
