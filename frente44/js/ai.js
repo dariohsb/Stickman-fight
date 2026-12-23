@@ -9,7 +9,7 @@ let SEQ = 0;
 export class Bot {
   constructor(game, o) {
     this.g = game; this.id = SEQ++; this.team = o.team; this.role = o.role || 'rifle';
-    this.weapon = o.weapon || (this.team === 'axis' ? (this.role === 'smg' ? 'mp40' : this.role === 'mg' ? 'mg42' : 'kar98') : (this.role === 'smg' ? 'thompson' : 'garand'));
+    this.weapon = o.weapon || (this.team === 'axis' ? (this.role === 'smg' ? 'mp40' : this.role === 'mg' ? 'mg42' : 'kar98') : (this.role === 'smg' ? 'thompson' : this.role === 'mg' ? 'bar' : this.role === 'sniper' ? 'spring' : 'garand'));
     this.def = WEAPONS[this.weapon];
     this.pos = new THREE.Vector3(o.x, o.y ?? game.world.heightAt(o.x, o.z), o.z);
     this.vel = new THREE.Vector3(); this.yaw = o.yaw ?? 0; this.pitch = 0; this.hp = this.maxHp = o.hp || 100; this.alive = true;
@@ -79,7 +79,7 @@ export class Bot {
     const w = this.g.world, cands = w.coversNear(this.pos.x, this.pos.z, maxR).filter(c => !c.taken || c.taken === this);
     const center = prefer || this.pos;
     // no la más cercana sin más: cuentan también la distancia de tiro del arma, los compañeros apiñados y otros enemigos conocidos
-    const g = this.g, ideal = this.role === 'smg' ? 13 : 26, foes = g.bots;
+    const g = this.g, ideal = this.role === 'smg' ? 13 : this.role === 'sniper' ? 45 : 26, foes = g.bots;
     for (const c of cands) {
       let s = Math.hypot(c.x - center.x, c.z - center.z); const td = Math.hypot(threat.x - c.x, threat.z - c.z); s += Math.abs(td - ideal) * 0.18; if (c === this.badCover) s += 12;
       for (const o of foes) { if (!o.alive || o === this) continue; const dx = o.pos.x - c.x, dz = o.pos.z - c.z, d2 = dx * dx + dz * dz; if (o.team === this.team) { if (d2 < 9) s += 5; } else if (d2 < 900 && o !== this.target && dx * -c.nx + dz * -c.nz < 0) s += 4; }
@@ -249,6 +249,8 @@ export class Bot {
         // disparar
         if (aim && T && this.seeing) {
           this.aimT += dt;
+          // el destello de la mira delata al tirador antes de que dispare
+          if (this.role === 'sniper' && T.isPlayer && dist > 18 && (this.glintT = (this.glintT || 0) - dt) <= 0) { this.glintT = 0.45; const q = this.eye(_e); g.fx.glow.emit({ x: q.x + dx / dist * 0.4, y: q.y, z: q.z + dz / dist * 0.4, max: 0.4, s0: 0.9 + dist * 0.028, s1: 0.1, r: 14, g: 13, b: 11, a: 1, fade: 3, fin: 0.2 }); }
           const tp = T.aimPoint(_t), e = this.eye(_e);
           lookPitch = Math.atan2(tp.y - e.y, Math.hypot(tp.x - e.x, tp.z - e.z));
           if (Math.abs(angD(this.yaw, lookYaw)) < 0.35) this.shoot(dt, T, dist);

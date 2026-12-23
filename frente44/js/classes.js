@@ -15,16 +15,17 @@ export function rankOf(xp) {
   const lo = RANKS[i][1], next = RANKS[i + 1];
   return { i, name: RANKS[i][0], next: next ? next[0] : null, left: next ? next[1] - xp : 0, k: next ? (xp - lo) / (next[1] - lo) : 1 };
 }
-const KEY = 'frente44.servicio', ZERO = { xp: 0, games: 0, wins: 0, kills: 0, best: 0, streak: 0 };
+const KEY = 'frente44.servicio', ZERO = { xp: 0, games: 0, wins: 0, kills: 0, best: 0, streak: 0, wave: 0 };
 export const Record = {
   load() { const r = { ...ZERO }; try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in ZERO) if (Number.isFinite(o[k]) && o[k] >= 0) r[k] = o[k]; } catch (e) { } return r; },
   // suma una partida y devuelve lo que ha cambiado
   add(g) {
-    const r = this.load(), before = rankOf(r.xp), best = r.best;
+    const r = this.load(), before = rankOf(r.xp), best = r.best, wave = r.wave;
     r.xp += g.xp; r.kills += g.kills; r.streak = Math.max(r.streak, g.streak || 0);
     if (!g.left) { r.games++; if (g.win) r.wins++; } // (una partida abandonada suma experiencia, pero no cuenta como jugada)
+    if (g.waves) r.wave = Math.max(r.wave, g.waves);
     if (g.battle) r.best = Math.max(r.best, g.pts);
     try { localStorage.setItem(KEY, JSON.stringify(r)); } catch (e) { }
-    const now = rankOf(r.xp); return { xp: g.xp, rank: now, up: now.i > before.i, record: !!g.battle && g.pts > best && best > 0 };
+    const now = rankOf(r.xp); return { xp: g.xp, rank: now, up: now.i > before.i, record: (!!g.battle && g.pts > best && best > 0) || (g.waves > wave && wave > 0) };
   }
 };

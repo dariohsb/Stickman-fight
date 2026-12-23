@@ -118,12 +118,12 @@ function prewarm() {
 // lo ganado en la partida pasa a la hoja de servicio (una sola vez, también si se abandona)
 function bank(g, win, left) {
   if (!g || g.banked) return null; g.banked = true;
-  const c = g.cq, pts = c ? c.me.pts : g.p.stats.kills * 100 + g.p.stats.heads * 25, xp = Math.round(pts + (left ? 0 : win ? 1000 : 300));
-  return xp > 0 ? Record.add({ xp, pts, kills: c ? c.me.k : g.p.stats.kills, streak: c ? c.bestStreak : 0, battle: !!c, win, left }) : null;
+  const c = g.bf, pts = c ? c.me.pts : g.p.stats.kills * 100 + g.p.stats.heads * 25, xp = Math.round(pts + (left ? 0 : win ? 1000 : 300));
+  return xp > 0 ? Record.add({ xp, pts, kills: c ? c.me.k : g.p.stats.kills, streak: c ? c.bestStreak : 0, battle: !!g.cq, waves: g.sv ? g.sv.result().waves : 0, win, left }) : null;
 }
 function showService() {
   const r = Record.load(), k = rankOf(r.xp), n = (v) => v.toLocaleString('es');
-  $('#service').innerHTML = `<b>${k.name}</b><i><u style="width:${Math.round(k.k * 100)}%"></u></i><span>${k.next ? `${n(k.left)} puntos para ${k.next}` : 'Rango máximo'}</span>` + (r.games ? `<small>${n(r.games)} ${r.games === 1 ? 'partida' : 'partidas'} · ${n(r.wins)} ${r.wins === 1 ? 'victoria' : 'victorias'} · ${n(r.kills)} bajas${r.best ? ' · récord ' + n(r.best) : ''}</small>` : '');
+  $('#service').innerHTML = `<b>${k.name}</b><i><u style="width:${Math.round(k.k * 100)}%"></u></i><span>${k.next ? `${n(k.left)} puntos para ${k.next}` : 'Rango máximo'}</span>` + (r.games ? `<small>${n(r.games)} ${r.games === 1 ? 'partida' : 'partidas'} · ${n(r.wins)} ${r.wins === 1 ? 'victoria' : 'victorias'} · ${n(r.kills)} bajas${r.best ? ' · récord ' + n(r.best) : ''}${r.wave ? ' · ' + n(r.wave) + (r.wave === 1 ? ' oleada' : ' oleadas') : ''}</small>` : '');
 }
 function endService(b) {
   $('#endRank').hidden = !b; if (!b) return; const k = b.rank;
@@ -166,6 +166,7 @@ app.endMission = (r) => {
     app.state = 'end'; $('#pause').hidden = true; document.body.classList.remove('playing', 'paused', 'needRotate'); Input.resetTouch(); if (document.pointerLockElement) document.exitPointerLock();
     $('#end').hidden = false; $('#touch').hidden = true; app.hud.show(false); endService(svc);
     if (r.mode === 'conquest') return endBattle(r);
+    if (r.mode === 'survival') return endDefense(r);
     $('#endTitle').textContent = r.win ? 'Misión cumplida' : 'Caído en combate';
     $('#endText').textContent = r.win ? 'Los planos de defensa llegan al mando aliado. Le Mesnil-Sauveur es libre.' : 'La operación tendrá que esperar. Inténtalo de nuevo.';
     const m = Math.floor(r.time / 60), s = Math.floor(r.time % 60);
@@ -182,13 +183,21 @@ function endBattle(r) {
   $('#endStats').innerHTML = [['Puntuación', c.pts], ['Puesto en tu bando', `${c.rank}.º de ${c.of}`], ['Bajas / muertes', `${c.kills} / ${c.deaths}`], ['Refuerzos', `${c.tickets.ally} – ${c.tickets.axis}`], ['Mejor soldado', `${best} · ${c.best.pts}`], ['Capturas / medallas', `${c.captured} / ${c.medals}`], ['Mejor racha', c.streak], ['Precisión · tiempo', `${r.acc} % · ${m}:${String(s).padStart(2, '0')}`]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   $('#end').classList.toggle('win', r.win);
 }
-// el mismo panel de preparación sirve para los dos modos
+// resultados de la última defensa
+function endDefense(r) {
+  const s = r.sv, t = `${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, '0')}`;
+  $('#endTitle').textContent = s.waves === 1 ? 'Una oleada superada' : s.waves ? `${s.waves} oleadas superadas` : 'La plaza ha caído';
+  $('#endText').textContent = s.lost === 'plaza' ? 'El enemigo se ha hecho con la plaza. La próxima vez, no la dejes sola.' : 'Tu escuadra resistió hasta el final en la plaza de Le Mesnil-Sauveur.';
+  $('#endStats').innerHTML = [['Puntuación', s.pts], ['Bajas', s.kills], ['Mejor racha', s.streak], ['Medallas', s.medals], ['Precisión', r.acc + ' %'], ['Tiempo', t]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
+  $('#end').classList.toggle('win', s.waves >= 5);
+}
+// el mismo panel de preparación sirve para los tres modos
 function brief(mode) {
-  app.mode = mode; const cq = mode === 'conquest';
-  $('#briefTitle').textContent = cq ? 'Campo de batalla — Conquista' : 'Operación Amanecer';
-  $('#briefCq').hidden = !cq; $('#briefCamp').hidden = cq;
-  $('#goBtn').textContent = cq ? 'Comenzar batalla' : 'Comenzar misión';
-  $('#restartBtn').textContent = cq ? 'Reiniciar batalla' : 'Reiniciar misión';
+  app.mode = mode; const cq = mode === 'conquest', sv = mode === 'survival';
+  $('#briefTitle').textContent = cq ? 'Campo de batalla — Conquista' : sv ? 'Última defensa' : 'Operación Amanecer';
+  $('#briefCq').hidden = !cq; $('#briefSv').hidden = !sv; $('#briefCamp').hidden = cq || sv;
+  $('#goBtn').textContent = cq ? 'Comenzar batalla' : sv ? 'Comenzar defensa' : 'Comenzar misión';
+  $('#restartBtn').textContent = cq ? 'Reiniciar batalla' : sv ? 'Reiniciar defensa' : 'Reiniciar misión';
   setPanel('brief');
 }
 
@@ -214,6 +223,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
   if (a === 'play') brief('campaign');
   else if (a === 'bf') brief('conquest');
+  else if (a === 'sv') brief('survival');
   else if (a === 'go') startMission();
   else if (a === 'settings') { fillSettings(); setPanel('settings'); app.settingsFrom = app.state; }
   else if (a === 'controls') setPanel('controls');

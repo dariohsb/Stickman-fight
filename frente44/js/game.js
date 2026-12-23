@@ -7,6 +7,7 @@ import { WEAPONS, ViewModel } from './weapons.js';
 import { gunModel, SOLDIER_SCALE, _flashMat } from './soldier.js';
 import { Input } from './input.js';
 import { Conquest } from './conquest.js';
+import { Survival } from './survival.js';
 
 export const DIFFS = {
   recluta: { name: 'Recluta', aiSpread: 0.075, dmgTaken: 0.55, tokens: 1, react: 0.7, reactDelay: 1.5, sight: 0.85 },
@@ -37,7 +38,7 @@ export class Game {
     const self = this;
     // el jugador como "actor" para la IA
     this.player = {
-      isPlayer: true, team: 'ally', p: this.p,
+      isPlayer: true, team: 'ally', get p() { return self.p; }, // (al reaparecer, el jugador es otro objeto)
       get alive() { return !self.p.dead; }, get dead() { return self.p.dead; }, get pos() { return self.p.pos; }, get yaw() { return self.p.yaw; },
       eye(out) { return self.p.eyePos(out); }, aimPoint(out) { self.p.eyePos(out); out.y -= self.p.crouch ? 0.3 : 0.45; return out; }
     };
@@ -46,8 +47,9 @@ export class Game {
     this.sunVis = true; this.sunT = 0;
     this.objective = null;
     // modo: campaña (misión por fases) o campo de batalla (conquista con reaparición)
-    this.mode = o.mode === 'conquest' ? 'conquest' : 'campaign';
-    if (this.mode === 'conquest') { this.phase = 1; this.triggers = []; this.interacts = []; this.cq = new Conquest(this); }
+    this.mode = o.mode === 'conquest' || o.mode === 'survival' ? o.mode : 'campaign';
+    if (this.mode === 'conquest') { this.phase = 1; this.triggers = []; this.interacts = []; this.bf = this.cq = new Conquest(this); }
+    else if (this.mode === 'survival') { this.phase = 1; this.triggers = []; this.interacts = []; this.bf = this.sv = new Survival(this); }
     else this.setupMission();
   }
   get actors() { return [this.player, ...this.bots]; }
@@ -225,7 +227,7 @@ export class Game {
   onKill(b, by, zone, how) {
     if (by.isPlayer) { this.p.stats.kills++; if (zone === 'head') this.p.stats.heads++; }
     if (b.team === 'ally' && b.name) this.radio(null, b.name + ' ha caído.', true);
-    if (this.cq) this.cq.onKill(b, by, zone, how);
+    if (this.bf) this.bf.onKill(b, by, zone, how);
     // deja su arma en el suelo
     const key = b.weapon === 'mg42' ? null : b.weapon;
     if (key) this.dropWeapon(key, b.pos.x + Math.cos(b.yaw) * 0.6, b.pos.z + Math.sin(b.yaw) * 0.6, Math.floor(WEAPONS[key].mag * (1 + Math.random() * 1.5)));
@@ -312,7 +314,7 @@ export class Game {
     this.squad.update(dt);
     for (const b of this.bots) b.update(dt);
     // retirar cadáveres antiguos lejanos
-    if (this.cq) this.cq.update(dt);
+    if (this.bf) this.bf.update(dt);
     else for (let i = this.bots.length - 1; i >= 0; i--) { const b = this.bots[i]; if (!b.alive && b.deadT > 30 && b.pos.distanceTo(this.p.pos) > 40) { b.dispose(); this.bots.splice(i, 1); } }
     this.updateGrenades(dt);
     // interacción y recogida
@@ -376,17 +378,17 @@ export class Game {
     this.flash = Math.max(0, this.flash - dt * 1.2);
     this.hud.update(this, dt);
   }
-  playerDied() { if (this.cq) return this.cq.playerDied(); this.radio(null, 'Has caído.', true); this.later(2.2, () => this.finish(false)); this.vm.root.visible = false; }
+  playerDied() { if (this.bf) return this.bf.playerDied(); this.radio(null, 'Has caído.', true); this.later(2.2, () => this.finish(false)); this.vm.root.visible = false; }
   finish(win) {
     if (this.ended || this.disposed) return; this.ended = true;
     const s = this.p.stats;
-    this.app.endMission({ mode: this.mode, cq: this.cq && this.cq.result(), win, time: this.time, kills: s.kills, heads: s.heads, acc: s.shots ? Math.round(s.hits / s.shots * 100) : 0, allies: this.bots.filter(b => b.team === 'ally' && b.alive).length, diff: this.diff.name });
+    this.app.endMission({ mode: this.mode, cq: this.cq && this.cq.result(), sv: this.sv && this.sv.result(), win, time: this.time, kills: s.kills, heads: s.heads, acc: s.shots ? Math.round(s.hits / s.shots * 100) : 0, allies: this.bots.filter(b => b.team === 'ally' && b.alive).length, diff: this.diff.name });
   }
   dispose() {
     this.disposed = true; this.timers.length = 0;
     for (const b of this.bots) b.dispose(); for (const g of this.grenades) this.scene.remove(g.m); for (const p of this.pickups) this.scene.remove(p.m);
     if (this.docsMesh) this.scene.remove(this.docsMesh);
-    if (this.cq) this.cq.dispose();
+    if (this.bf) this.bf.dispose();
     this.vm.root.visible = true;
   }
 }

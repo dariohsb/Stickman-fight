@@ -6,6 +6,12 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const COL = { ally: '#6aa0ea', axis: '#e0705c', none: '#d9d2c0' };
 
+// puntos ganados, bajo la mira
+export function popScore(why, n, medal) {
+  const el = $('#pops'), d = document.createElement('div'); d.innerHTML = `<b>+${n}</b> ${esc(why)}`; if (medal) d.className = 'medal';
+  el.appendChild(d); while (el.children.length > 4) el.firstChild.remove();
+  setTimeout(() => d.remove(), 2200);
+}
 export class BattleUI {
   constructor(cq) {
     this.cq = cq; this.g = cq.g; this.app = cq.g.app;
@@ -43,12 +49,8 @@ export class BattleUI {
     setTimeout(() => d.classList.add('out'), 6000); setTimeout(() => d.remove(), 6600);
   }
   // ---------- puntos ganados (bajo la mira) ----------
-  score(why, n) {
-    const d = document.createElement('div'); d.innerHTML = `<b>+${n}</b> ${esc(why)}`;
-    this.popEl.appendChild(d); while (this.popEl.children.length > 4) this.popEl.firstChild.remove();
-    setTimeout(() => d.remove(), 2200);
-  }
-  medal(why, n) { this.score(why, n); this.popEl.lastChild.classList.add('medal'); }
+  score(why, n) { popScore(why, n); }
+  medal(why, n) { popScore(why, n, true); }
   // ---------- clasificación ----------
   renderBoard() {
     const b = this.cq.board();

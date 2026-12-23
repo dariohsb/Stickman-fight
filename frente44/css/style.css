@@ -236,3 +236,10 @@ body.cq #endStats{grid-template-columns:repeat(4,1fr)}
 @media (max-height:500px){.pick .opt b{font-size:13px}.pick .opt small{font-size:11px;line-height:1.25}#endRank{margin-bottom:6px}}
 @media (max-height:640px){#spList{grid-template-columns:1fr 1fr;gap:4px}#spList button small{display:none}}
 @media (max-height:500px){.pick .p3 small{display:none}#service{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:min(290px,40vw);padding:10px 12px;background:rgba(15,13,9,.6)}}
+
+/* última defensa */
+#sv{position:absolute;top:calc(max(12px,env(safe-area-inset-top)) + 38px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;font-family:var(--f);text-shadow:0 1px 3px #000c;white-space:nowrap}
+#sv[hidden]{display:none}#sv div{display:flex;gap:14px;align-items:baseline;font-size:14px;letter-spacing:.06em}#sv b{font-size:19px;font-weight:600;color:var(--gold)}#sv em{font-style:normal}
+#sv i{width:220px;height:5px;background:rgba(0,0,0,.45)}#sv u{display:block;height:100%}#sv.low i{animation:tkLow .6s infinite alternate}
+@media (pointer:coarse){#sv{top:calc(max(10px,env(safe-area-inset-top)) + 28px)}#sv b{font-size:15px}#sv div{font-size:12px;gap:9px}#sv i{width:160px}}
+@media (max-height:500px){#menu .panel[data-p=main] nav{display:grid;grid-template-columns:1fr 1fr;width:min(520px,92vw)}#menu [data-p=main] nav .big{grid-column:1/-1}#menu [data-p=main]{max-width:560px}}

@@ -143,7 +143,7 @@ export class Player {
     }
     // culatazo: interrumpe la recarga y siempre está disponible
     if ((Input.hit('KeyV') || Input.hit('Melee')) && this.meleeT <= 0 && g.vm.throwT < 0) { this.meleeT = 0.62; this.fireT = Math.max(this.fireT, 0.55); this.reloadT = 0; g.vm.reloadT = -1; g.vm.meleeT = 0; g.audio.swing(); g.later(0.13, () => { if (!this.dead && !g.ended) g.melee(this); }); return; }
-    if (Input.hit('KeyT') || Input.hit('Strike')) g.cq && g.cq.callStrike();
+    if (Input.hit('KeyT') || Input.hit('Strike')) g.bf && g.bf.callStrike();
     // cambio de arma
     let sw = -1; if (Input.hit('Digit1')) sw = 0; if (Input.hit('Digit2')) sw = 1; if (Input.wheel || Input.hit('Swap')) sw = (this.cur + 1) % this.slots.length;
     if (sw >= 0 && sw !== this.cur && sw < this.slots.length) { this.cur = sw; this.reloadT = 0; this.fireT = 0.45; g.vm.set(this.weapon.key); g.audio.click(0, 0.2, 900); }

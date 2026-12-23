@@ -17,6 +17,7 @@ export class HUD {
     this.useBtn = $('#useBtn'); this.useT = this.useBtn.querySelector('span'); this.useB = this.useBtn.querySelector('i'); this.tGren = $('#tGren'); this.bCrouch = $('.b-crouch');
     this.cq = $('#cq'); this.tkA = $('#tkA'); this.tkX = $('#tkX'); this.cqPts = $('#cqPts'); this.cqCap = $('#cqCap'); this.cqCapT = $('#cqCap span'); this.cqCapB = $('#cqCap u');
     this.scope = $('#scope'); this.strike = $('#strike'); this.bMelee = $('.b-melee'); this.bStrike = $('.b-strike'); this.nearT = 0;
+    this.sv = $('#sv'); this.svW = $('#sv b'); this.svN = $('#sv span'); this.svL = $('#sv em'); this.svB = $('#sv u');
     this.hitT = 0; this.dirs = []; this.frames = 0; this.fpsT = 0;
     this._v = new THREE.Vector3();
   }
@@ -54,12 +55,12 @@ export class HUD {
     if (this.scope.hidden === p.scoped) this.scope.hidden = !p.scoped;
     // botones que solo aparecen cuando sirven: culatazo (enemigo pegado) y artillería (racha conseguida)
     if ((this.nearT -= dt) <= 0) { this.nearT = 0.12; let n = false; for (const b of g.bots) if (b.alive && b.team !== 'ally' && Math.abs(b.pos.x - p.pos.x) < 3 && Math.abs(b.pos.z - p.pos.z) < 3) { n = true; break; } this.bMelee.classList.toggle('avail', n); }
-    const cs = g.cq, rdy = !!(cs && cs.strike && !p.dead); this.bStrike.classList.toggle('avail', rdy);
-    const st = !cs || p.dead ? '' : rdy ? 'Artillería lista' : cs.recon > 0 ? 'Reconocimiento · ' + Math.ceil(cs.recon) + ' s' : cs.streak > 1 ? 'Racha: ' + cs.streak : '';
+    const cs = g.bf, rdy = !!(cs && cs.strike && !p.dead); this.bStrike.classList.toggle('avail', rdy);
+    const st = !cs || p.dead ? '' : rdy ? 'Artillería lista' : cs.recon > 2 ? 'Reconocimiento · ' + Math.ceil(cs.recon) + ' s' : cs.streak > 1 ? 'Racha: ' + cs.streak : '';
     if (this.strike.hidden === !!st) this.strike.hidden = !st; T(this.strike, st); this.strike.classList.toggle('rdy', rdy);
     // brújula
     this.compass(g);
-    this.conquest(g);
+    this.conquest(g); this.survival(g);
     // marcador del objetivo
     const o = g.objective && g.objective.target;
     if (o && !g.ended) {
@@ -101,11 +102,18 @@ export class HUD {
     } else if (!this.cqCap.hidden) this.cqCap.hidden = true;
     this.tkA.classList.toggle('low', cq.tickets.ally <= 30); this.tkX.classList.toggle('low', cq.tickets.axis <= 30);
   }
+  // última defensa: oleada, enemigos que quedan (o cuenta atrás), vidas y dominio de la plaza
+  survival(g) {
+    const s = g.sv; if (!s) { if (!this.sv.hidden) this.sv.hidden = true; return; }
+    if (this.sv.hidden) this.sv.hidden = false;
+    T(this.svW, s.fighting ? 'Oleada ' + s.wave : 'Oleada ' + (s.wave + 1) + ' en ' + Math.max(0, Math.ceil(s.breakT)) + ' s'); T(this.svN, s.fighting ? 'Quedan ' + s.left : s.supplies ? 'Suministros listos' : 'Reabastecido'); T(this.svL, 'Vidas ' + (s.lives + (g.p.dead ? 0 : 1)));
+    S(this.svB, 'width', Math.round(s.hold * 100) + '%'); S(this.svB, 'background', s.hold < 0.4 ? '#d8644f' : '#6aa0ea'); this.sv.classList.toggle('low', s.zone.n.axis > s.zone.n.ally);
+  }
   compass(g) {
     const c = this.cx, W = this.cmp.width, H = this.cmp.height, yaw = g.p.yaw, fov = 1.9;
     // solo se redibuja si cambia la orientación, la posición (marca del objetivo) o el objetivo
     const ob = g.objective && g.objective.target, key = (yaw * 600 | 0) + ',' + (ob ? (Math.atan2(ob.z - g.p.pos.z, ob.x - g.p.pos.x) * 600 | 0) : 'x');
-    const rec = g.cq && g.cq.recon > 0; if (key === this._ck && !rec && !this._rec) return; this._ck = key; this._rec = rec;
+    const rec = g.bf && g.bf.recon > 0; if (key === this._ck && !rec && !this._rec) return; this._ck = key; this._rec = rec;
     c.clearRect(0, 0, W, H);
     const pts = [['E', 0], ['SE', Math.PI / 4], ['S', Math.PI / 2], ['SO', Math.PI * 0.75], ['O', Math.PI], ['NO', -Math.PI * 0.75], ['N', -Math.PI / 2], ['NE', -Math.PI / 4]];
     c.textAlign = 'center'; c.font = '600 13px Oswald, sans-serif';

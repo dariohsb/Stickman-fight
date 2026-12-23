@@ -30,6 +30,7 @@
     <p class="sub">Normandía · Junio de 1944</p>
     <nav>
       <button data-act="bf" class="big">Campo de batalla</button>
+      <button data-act="sv">Última defensa</button>
       <button data-act="play">Campaña</button>
       <button data-act="settings">Ajustes</button>
       <button data-act="controls">Controles</button>
@@ -40,6 +41,7 @@
   <div class="panel wide" data-p="brief" hidden>
     <h2 id="briefTitle">Operación Amanecer</h2>
     <p class="brief" id="briefCq" hidden><b>Conquista.</b> Aliados contra alemanes por el control de Le Mesnil-Sauveur. Hay cinco puntos (A–E): quédate en uno para capturarlo. El bando que controla más puntos va restando refuerzos al otro, y cada baja también cuesta uno. Si caes, reapareces en el punto propio más adelantado. Gana quien deje al enemigo sin refuerzos. Con 3 bajas seguidas ves al enemigo en la brújula; con 5 puedes pedir artillería. Tus compañeros llevan un rombo azul sobre la cabeza.</p>
+    <p class="brief" id="briefSv" hidden><b>Resiste.</b> Tu escuadra defiende la plaza de oleadas cada vez mayores: primero fusileros, luego tiradores, ametralladoras y artillería. Entre oleadas, coge munición de las cajas. Tienes tres vidas. También pierdes si el enemigo se queda con la plaza, así que no te alejes.</p>
     <p class="brief" id="briefCamp">Al amanecer, tu escuadra debe tomar el pueblo de <b>Le Mesnil-Sauveur</b>. Despeja el puesto avanzado, avanza por la calle principal, inutiliza el cañón antiaéreo de la plaza, recupera los planos de defensa del puesto de mando, resiste el contraataque y llega al punto de extracción del este.</p>
     <div class="cols pick">
       <fieldset class="p4"><legend>Clase</legend>
@@ -91,7 +93,7 @@
       <div><kbd>Clic izq.</kbd>Disparar</div><div><kbd>Clic der.</kbd>Mirar por el arma</div>
       <div><kbd>Mayús</kbd>Correr</div><div><kbd>C</kbd>Agacharse</div>
       <div><kbd>Espacio</kbd>Saltar o saltar cobertura</div><div><kbd>Q</kbd> <kbd>E</kbd>Asomarse</div>
-      <div><kbd>V</kbd>Culatazo</div><div><kbd>T</kbd>Pedir artillería (racha de 5)</div>
+      <div><kbd>V</kbd>Culatazo</div><div><kbd>T</kbd>Pedir artillería (con racha)</div>
       <div><kbd>R</kbd>Recargar</div><div><kbd>G</kbd>Lanzar granada</div>
       <div><kbd>1</kbd> <kbd>2</kbd> <kbd>Rueda</kbd>Cambiar arma</div><div><kbd>F</kbd>Usar o recoger arma</div>
       <div><kbd>Esc</kbd>Pausa</div><div><kbd>Tab</kbd>Clasificación (campo de batalla)</div>
@@ -101,7 +103,7 @@
       <p><b>Mirar:</b> desliza en la mitad derecha. Mantén pulsado el botón de fuego y arrástralo para disparar y corregir la puntería a la vez; con el fusil, mantenerlo repite el disparo. También puedes mirar arrastrando desde los demás botones.</p>
       <p><b>Mira:</b> tócala para apuntar y otra vez para dejar de apuntar. Con la asistencia activada, la mira se centra en el enemigo cercano y lo acompaña.</p>
       <p><b>A tu medida:</b> en Ajustes puedes mover, agrandar u ocultar cada botón, y activar el disparo automático.</p>
-      <p><b>Culatazo y artillería:</b> sus botones aparecen solos: el culatazo, con un enemigo pegado a ti; la artillería, tras 5 bajas sin caer.</p>
+      <p><b>Culatazo y artillería:</b> sus botones aparecen solos: el culatazo, con un enemigo pegado a ti; la artillería, tras una buena racha de bajas sin caer.</p>
       <p><b>Usar:</b> aparece un botón grande cuando hay algo que coger o accionar.</p>
     </div>
     <p class="note">Consejos: agáchate tras muros y sacos para que no te alcancen. La salud se recupera si dejas de recibir daño. Los disparos a la cabeza hacen mucho más daño. Recoge armas y munición de los caídos con F.</p>
@@ -111,6 +113,7 @@
 
 <div id="hud" hidden>
   <div id="cq" hidden><b id="tkA" class="tA"></b><div id="cqPts"></div><b id="tkX" class="tX"></b><div id="cqCap" hidden><span></span><i><u></u></i></div></div>
+  <div id="sv" hidden><div><b></b><span></span><em></em></div><i><u></u></i></div>
   <div id="feed"></div>
   <div id="pops"></div>
   <div id="board" hidden></div>
