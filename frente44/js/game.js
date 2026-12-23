@@ -1,6 +1,7 @@
 // Partida: combate, granadas, recogida de armas, misión por fases y HUD
 import * as THREE from 'three';
 import { Player } from './player.js';
+import { Squad } from './squad.js';
 import { Bot } from './ai.js';
 import { WEAPONS, ViewModel } from './weapons.js';
 import { gunModel, SOLDIER_SCALE, _flashMat } from './soldier.js';
@@ -8,9 +9,9 @@ import { Input } from './input.js';
 import { Conquest } from './conquest.js';
 
 export const DIFFS = {
-  recluta: { name: 'Recluta', aiSpread: 0.075, dmgTaken: 0.55, react: 0.7, reactDelay: 1.5, sight: 0.85 },
-  veterano: { name: 'Veterano', aiSpread: 0.05, dmgTaken: 1, react: 1, reactDelay: 1, sight: 1 },
-  leyenda: { name: 'Leyenda', aiSpread: 0.034, dmgTaken: 1.5, react: 1.35, reactDelay: 0.7, sight: 1.15 }
+  recluta: { name: 'Recluta', aiSpread: 0.075, dmgTaken: 0.55, tokens: 1, react: 0.7, reactDelay: 1.5, sight: 0.85 },
+  veterano: { name: 'Veterano', aiSpread: 0.05, dmgTaken: 1, tokens: 2, react: 1, reactDelay: 1, sight: 1 },
+  leyenda: { name: 'Leyenda', aiSpread: 0.034, dmgTaken: 1.5, tokens: 4, react: 1.35, reactDelay: 0.7, sight: 1.15 }
 };
 const TAU = Math.PI * 2;
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
@@ -29,7 +30,7 @@ export class Game {
     this.app = app; this.engine = app.engine; this.scene = app.engine.scene; this.level = app.level; this.world = app.level.world;
     this.fx = app.fx; this.audio = app.audio; this.settings = app.settings; this.hud = app.hud;
     this.diff = DIFFS[o.diff] || DIFFS.veterano; this.time = 0; this.lastShotT = -9;
-    this.bots = []; this.grenades = []; this.pickups = []; this.timers = []; this.hurtFlash = 0; this.shake = 0; this.flash = 0;
+    this.squad = new Squad(this); this.bots = []; this.grenades = []; this.pickups = []; this.timers = []; this.hurtFlash = 0; this.shake = 0; this.flash = 0;
     this.vm = app.vm; this.vm.set(o.loadout[0]);
     const sx = -122, sz = this.level.roadZ(-122) + 3;
     this.p = new Player(this, sx, sz, o.loadout); this.p.yaw = 0;
@@ -131,11 +132,13 @@ export class Game {
   setObjective(title, text, target) { this.objective = { title, text, target }; this.hud.objective(this.objective); this.audio.click(0, 0.15, 700); }
   radio(who, text, enemy) { this.hud.radio(who, text, enemy); }
   alertNear(p, team, r, threatPos) { for (const b of this.bots) if (b.alive && b.team === team && b.state !== 'combat' && b.pos.distanceTo(p) < r) b.hear(p, r, threatPos); }
-  noise(p, r) { for (const b of this.bots) if (b.alive && b.team === 'axis' && b.state === 'idle' && b.pos.distanceTo(p) < r) { b.state = 'suspicious'; b.lookAt = p.clone(); b.aware = Math.max(b.aware, 0.5); } }
+  noise(p, r) { for (const b of this.bots) if (b.alive && b.team === 'axis' && b.state === 'idle' && b.pos.distanceTo(p) < r) { b.suspect(p); b.aware = Math.max(b.aware, 0.5); } }
   grenadeOk(team) { if (this.time < this.grenadeTeamT[team]) return false; this.grenadeTeamT[team] = this.time + 7; return true; }
   // ---------------- combate ----------------
   playerFire(p, d) {
     const e = p.eyePos(_v.clone()), f = p.forward(_v2.clone());
+    // ayuda táctil: una bala que iba a pasar rozando se corrige un poco hacia el cuerpo
+    const as = p.aid ? p.assistT : null; if (as && as.b.alive && Math.hypot(as.dy, as.dp) < as.size * (1 + 0.8 * p.aid)) f.lerp(as.b.aimPoint(new THREE.Vector3()).sub(e).normalize(), Math.min(0.7, 0.45 * p.aid)).normalize();
     const s = p.spread(), dir = f.clone();
     // dispersión en cono
     const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * s; const up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3().crossVectors(f, up).normalize(), u2 = new THREE.Vector3().crossVectors(right, f);
@@ -264,7 +267,7 @@ export class Game {
       const gy = this.world.heightAt(g.pos.x, g.pos.z); if (g.pos.y < gy + 0.04) { g.pos.y = gy + 0.04; g.vel.y = Math.abs(g.vel.y) * 0.3; g.vel.x *= 0.6; g.vel.z *= 0.6; }
       g.m.position.copy(g.pos); g.m.rotation.x += g.spin.x * dt * Math.min(1, g.vel.length() / 3); g.m.rotation.z += g.spin.y * dt * Math.min(1, g.vel.length() / 3);
       // la IA huye de las granadas
-      for (const b of this.bots) if (b.alive && !b.static && b.pos.distanceTo(g.pos) < 6 && !b.fleeing) { b.fleeing = true; const a = Math.atan2(b.pos.z - g.pos.z, b.pos.x - g.pos.x); b.goTo(b.pos.x + Math.cos(a) * 8, b.pos.z + Math.sin(a) * 8); this.later(3, () => b.fleeing = false); }
+      for (const b of this.bots) if (b.alive && b.fleeT <= 0 && b.pos.distanceTo(g.pos) < 6.5 && g.fuse < (b.react ??= 2 + Math.random() * 1.4)) b.flee(g.pos);
     }
   }
   explode(p, big = 1, owner) {
@@ -291,6 +294,7 @@ export class Game {
     this.time += dt;
     if (this.timers.length) { const due = []; this.timers = this.timers.filter(x => (x.t -= dt) > 0 || (due.push(x), false)); for (const x of due) x.fn(); }
     this.p.update(dt);
+    this.squad.update(dt);
     for (const b of this.bots) b.update(dt);
     // retirar cadáveres antiguos lejanos
     if (this.cq) this.cq.update(dt);

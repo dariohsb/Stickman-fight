@@ -64,10 +64,17 @@
       <label class="set"><span>Sensibilidad <em id="vSens"></em></span><input id="sSens" type="range" min="0.2" max="3" step="0.05"></label>
       <label class="set"><span>Campo de visión <em id="vFov"></em></span><input id="sFov" type="range" min="60" max="95" step="1"></label>
       <label class="set"><span>Volumen <em id="vVol"></em></span><input id="sVol" type="range" min="0" max="1" step="0.05"></label>
+      <section class="touchSet"><h3>Controles táctiles</h3>
+      <button type="button" data-act="layout">Colocar los botones a mi gusto</button><p id="layNote" class="note" hidden>Gira el móvil en horizontal para colocar los botones.</p>
+      <label class="set"><span>Ayuda al apuntar</span><select id="sAssist"><option value="off">Ninguna</option><option value="suave">Suave</option><option value="normal">Normal</option><option value="fuerte">Fuerte</option></select></label>
+      <label class="chk"><input id="sAuto" type="checkbox"> Disparo automático al tener un enemigo en la mira</label>
+      <label class="chk"><input id="sHold" type="checkbox"> Apuntar solo mientras mantengo el botón de mira</label>
+      <label class="chk"><input id="sVault" type="checkbox"> Saltar obstáculos bajos solo, al correr</label>
       <label class="set"><span>Sensibilidad táctil <em id="vTouch"></em></span><input id="sTouch" type="range" min="0.3" max="3" step="0.05"></label>
+      <label class="set"><span>Sensibilidad con la mira <em id="vAds"></em></span><input id="sAds" type="range" min="0.3" max="1.8" step="0.05"></label>
       <label class="set"><span>Tamaño de los botones <em id="vBtn"></em></span><input id="sBtn" type="range" min="0.75" max="1.4" step="0.05"></label>
-      <label class="chk"><input id="sAssist" type="checkbox"> Asistencia de apuntado (táctil)</label>
-      <label class="chk"><input id="sVibe" type="checkbox"> Vibración (táctil)</label>
+      <label class="set"><span>Opacidad de los botones <em id="vOpac"></em></span><input id="sOpac" type="range" min="0.25" max="1" step="0.05"></label>
+      <label class="chk"><input id="sVibe" type="checkbox"> Vibración</label></section>
       <label class="chk"><input id="sInvert" type="checkbox"> Invertir eje vertical</label>
       <label class="chk"><input id="sShake" type="checkbox"> Temblor de cámara</label>
       <label class="chk"><input id="sFps" type="checkbox"> Mostrar FPS</label>
@@ -86,9 +93,10 @@
       <div><kbd>Esc</kbd>Pausa</div><div><kbd>Tab</kbd>Clasificación (campo de batalla)</div>
     </div>
     <div class="touchHelp">
-      <p><b>Moverse:</b> toca y arrastra en la mitad izquierda; empuja el joystick hasta el borde para correr.</p>
-      <p><b>Mirar:</b> desliza en la mitad derecha. Mantén pulsado el botón de fuego y arrástralo para disparar y corregir la puntería a la vez.</p>
-      <p><b>Mira:</b> tócala para apuntar y otra vez para dejar de apuntar. Con la asistencia activada, la mira se centra en el enemigo cercano.</p>
+      <p><b>Moverse:</b> toca y arrastra en la mitad izquierda; empuja el joystick hasta el borde para correr. Si sigues deslizando hacia arriba, la carrera queda fijada y puedes soltar el dedo.</p>
+      <p><b>Mirar:</b> desliza en la mitad derecha. Mantén pulsado el botón de fuego y arrástralo para disparar y corregir la puntería a la vez; con el fusil, mantenerlo repite el disparo. También puedes mirar arrastrando desde los demás botones.</p>
+      <p><b>Mira:</b> tócala para apuntar y otra vez para dejar de apuntar. Con la asistencia activada, la mira se centra en el enemigo cercano y lo acompaña.</p>
+      <p><b>A tu medida:</b> en Ajustes puedes mover, agrandar u ocultar cada botón, y activar el disparo automático.</p>
       <p><b>Usar:</b> aparece un botón grande cuando hay algo que coger o accionar.</p>
     </div>
     <p class="note">Consejos: agáchate tras muros y sacos para que no te alcancen. La salud se recupera si dejas de recibir daño. Los disparos a la cabeza hacen mucho más daño. Recoge armas y munición de los caídos con F.</p>
@@ -120,13 +128,14 @@
   <button id="pauseBtn" data-k="Pause" aria-label="Pausa">❚❚</button>
   <button class="tbtn b-board" data-k="Board" aria-label="Clasificación">☰</button>
   <button class="tbtn b-swap" data-k="Swap" aria-label="Cambiar de arma">Arma</button>
-  <button class="tbtn b-fireL" data-k="Fire" data-look="1" aria-label="Disparar">Fuego</button>
+  <button class="tbtn b-fireL" data-k="Fire" data-look="1" aria-label="Disparar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>
   <button class="tbtn b-fire" data-k="Fire" data-look="1" aria-label="Disparar (arrastra para apuntar)"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M20 3v9M20 28v9M3 20h9M28 20h9" stroke="currentColor" stroke-width="2.5"/></svg></button>
-  <button class="tbtn b-aim" data-k="Aim" data-toggle="1" aria-label="Apuntar con la mira">Mira</button>
-  <button class="tbtn b-jump" data-k="Space" aria-label="Saltar">Saltar</button>
-  <button class="tbtn b-crouch" data-k="KeyC" aria-label="Agacharse">Agach.</button>
-  <button class="tbtn b-reload" data-k="Reload" aria-label="Recargar">Recarg.</button>
-  <button class="tbtn b-gren" data-k="Grenade" aria-label="Lanzar granada">Gran.<b id="tGren">4</b></button>
+  <button class="tbtn b-aim" data-k="Aim" data-toggle="1" data-look="2" aria-label="Apuntar con la mira"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12v9M3 12h6M15 12h6"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></button>
+  <button class="tbtn b-jump" data-k="Space" data-look="2" aria-label="Saltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l7-7 7 7M5 19l7-7 7 7"/></svg></button>
+  <button class="tbtn b-crouch" data-k="KeyC" data-look="2" aria-label="Agacharse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="15" cy="5" r="2.2"/><path d="M14 9l-5 3 5 3-1 6M9 12l-3 5H3M14 10l5 3"/></svg></button>
+  <button class="tbtn b-reload" data-k="Reload" data-look="2" aria-label="Recargar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/></svg></button>
+  <button class="tbtn b-gren" data-k="Grenade" data-look="2" aria-label="Lanzar granada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="11" cy="14.5" rx="5.5" ry="6.5"/><path d="M9 8V5h4v3M13 5h4l2 5M6 13h10M7 17.5h8M11 8v13"/></svg><b id="tGren">4</b></button>
+  <div id="editBar" hidden><b id="editName"></b><button data-ed="minus" aria-label="Más pequeño">−</button><button data-ed="plus" aria-label="Más grande">+</button><button data-ed="hide">Ocultar</button><button data-ed="reset">Restablecer</button><button data-ed="done" class="ok">Hecho</button><small>Arrastra cada botón a donde te quede cómodo</small></div>
   <button class="tbtn b-use" id="useBtn" data-k="Use" hidden><span></span><i></i></button>
 </div>
 

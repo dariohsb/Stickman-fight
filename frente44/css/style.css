@@ -114,7 +114,7 @@ select{font:inherit;padding:6px 10px;background:#25221a;color:var(--paper);borde
 
 /* táctil: joystick flotante a la izquierda, botones en arco alrededor del fuego a la derecha */
 body{-webkit-touch-callout:none}
-#touch{position:fixed;inset:0;z-index:12;--bs:1;--r:max(14px,env(safe-area-inset-right));--b:max(14px,env(safe-area-inset-bottom));--l:max(14px,env(safe-area-inset-left))}
+#touch{position:fixed;inset:0;z-index:12;--r:max(14px,env(safe-area-inset-right));--b:max(14px,env(safe-area-inset-bottom));--l:max(14px,env(safe-area-inset-left))}
 #touch .stick{position:absolute;left:calc(var(--l) + 104px);top:calc(100% - var(--b) - 118px);width:128px;height:128px;margin:-64px 0 0 -64px;pointer-events:none;border-radius:50%;border:2px solid rgba(233,223,196,.28);background:radial-gradient(circle,rgba(0,0,0,.05),rgba(0,0,0,.25));opacity:.55;transition:opacity .15s}
 #touch .stick.on{opacity:1}
 #touch .stick i{position:absolute;left:37px;top:37px;will-change:transform;width:54px;height:54px;border-radius:50%;background:rgba(233,223,196,.4);box-shadow:0 2px 8px rgba(0,0,0,.4)}
@@ -142,6 +142,16 @@ body{-webkit-touch-callout:none}
 body.touch .touchHelp{display:block}
 body.touch #prompt{display:none!important}
 body.touch #cross{transform:scale(1.15)}
+#cross.hot i,#cross.hot::after{background:#ff6a4a}
+.touchSet{display:none}body.touch .touchSet{display:block;margin:14px 0;padding:4px 14px 10px;border-left:3px solid var(--gold);background:rgba(232,196,106,.05)}
+.touchSet h3{font-family:var(--f);font-size:16px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin:8px 0 10px;font-weight:normal}.touchSet>button{width:100%;margin-bottom:4px}
+.touchSet>button,#editBar button{font-family:var(--f);letter-spacing:.06em;color:var(--paper);background:rgba(233,223,196,.1);border:1px solid rgba(233,223,196,.35);min-height:46px}#editBar button.ok{background:var(--gold);color:#1a160c;border-color:var(--gold)}
+.tbtn{opacity:var(--to,1)}.tbtn svg{width:52%;height:52%;pointer-events:none}.tbtn.off{display:none}
+#touch .stick.lock{border-color:var(--gold);opacity:1}#touch .stick.lock span{opacity:1}#touch .stick.lock span::after{content:" fijo"}
+#touch.editing{z-index:80;background:rgba(14,13,9,.94)}#touch.editing .stick,#touch.editing #pauseBtn,#touch.editing .b-board,#touch.editing .b-use{display:none!important}
+#touch.editing .tbtn{touch-action:none;border-style:dashed}#touch.editing .tbtn.off{display:flex;opacity:.25}#touch.editing .tbtn.sel{border:2px solid var(--gold);box-shadow:0 0 0 4px rgba(232,196,106,.25)}
+#editBar{position:absolute;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;align-items:center;max-width:62vw}#editBar[hidden]{display:none}
+#editBar b{font-family:var(--f);color:var(--gold);width:100%;text-align:center;font-weight:normal;letter-spacing:.06em}#editBar button{min-width:44px;min-height:44px;padding:0 12px;font-size:14px;width:auto;margin:0}#editBar button:disabled{opacity:.35}#editBar small{width:100%;text-align:center;opacity:.75;font-size:13px}
 @media (pointer:coarse){#cmpWrap{width:min(300px,36vw)}#obj{max-width:34vw}#obj b{font-size:14px}#obj span{font-size:12px}#wpn{bottom:auto;top:max(66px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right))}.am{font-size:30px}.am small{font-size:16px}#wName{font-size:12px}.gr{display:none}#hp{bottom:auto;top:max(118px,calc(env(safe-area-inset-top) + 104px));left:max(18px,env(safe-area-inset-left));width:min(180px,30vw)}#radio{bottom:auto;top:20%}#radio .line{font-size:14px}nav button{min-height:52px}}
 @media (pointer:coarse) and (max-height:420px){.panel.wide{padding:16px 20px}h2{font-size:24px;margin-bottom:.3em}.brief{font-size:14px;margin-bottom:10px}.opt span{padding:7px 12px}.opt small{font-size:12px}nav.row{margin-top:10px;position:sticky;bottom:-16px;padding:8px 0;background:linear-gradient(transparent,rgba(20,18,12,.95) 30%)}.brief{line-height:1.45}.set{padding:6px 0}.chk{padding:6px 0}}
 @media (max-width:640px){.cols,.keys{grid-template-columns:1fr}#menu{padding-left:0;justify-content:center;background:rgba(15,13,9,.6)}#endStats{grid-template-columns:repeat(2,1fr)}.panel.wide{padding:20px}}

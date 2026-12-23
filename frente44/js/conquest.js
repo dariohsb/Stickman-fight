@@ -118,7 +118,10 @@ export class Conquest {
     const cand = this.points.map(p => {
       const d = Math.hypot(p.x - b.pos.x, p.z - b.pos.z);
       const w = p.owner === team ? (p.contested || p.n[enemy] > 0 ? 2.2 : 0.25) : p.owner === enemy ? 1 : 1.4;
-      return { p, w: w / (1 + d / 40) };
+      // reparto: no todos al mismo punto, y algo más de ayuda donde está el jugador
+      let n = 0; for (const o of this.g.bots) if (o !== b && o.alive && o.team === team && o.obj === p) n++;
+      const help = team === 'ally' && Math.hypot(p.x - this.g.p.pos.x, p.z - this.g.p.pos.z) < p.r + 12 ? 1.5 : 1;
+      return { p, w: w * help / (1 + d / 40) / (1 + n * 0.35) };
     });
     let r = Math.random() * cand.reduce((s, c) => s + c.w, 0), pick = cand[0].p;
     for (const c of cand) { r -= c.w; if (r <= 0) { pick = c.p; break; } }

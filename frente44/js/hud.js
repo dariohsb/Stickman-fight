@@ -46,6 +46,7 @@ export class HUD {
     // mira: separación según la dispersión
     const sp = p.spread(), px = sp / (cam.fov * Math.PI / 180) * innerHeight;
     S(this.cross, '--gap', Math.max(4, px).toFixed(1) + 'px');
+    this.cross.classList.toggle('hot', !!(p.assistT && p.assistT.ang < p.assistT.size * 1.3));
     S(this.cross, 'opacity', p.ads || p.sprint || p.reloadT > 0 ? '0' : '0.9');
     this.hitT -= dt; S(this.hitm, 'opacity', Math.max(0, this.hitT / 0.22).toFixed(2));
     // brújula

@@ -3,6 +3,10 @@ import * as THREE from 'three';
 import { Input } from './input.js';
 import { WEAPONS } from './weapons.js';
 
+// fuerza de la ayuda al apuntar en táctil (true/false: ajustes guardados de versiones anteriores)
+const AID = { off: 0, suave: 0.6, normal: 1, fuerte: 1.5, true: 1, false: 0 };
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ACTIVE = () => Input.move.x || Input.move.y || Input.mdx || Input.mdy;
 const EYE = 1.62, EYE_C = 1.06, R = 0.32;
 export class Player {
   constructor(game, x, z, loadout) {
@@ -25,10 +29,16 @@ export class Player {
     const g = this.g, w = g.world, S = g.settings;
     if (this.dead) return;
     // mirar
-    let sens = (Input.touch ? (S.touchSens || 1) * 0.0042 : (S.sens || 1) * 0.0022) * (this.ads ? 1 / this.def.zoom : 1);
-    const as = Input.touch && S.aimAssist !== false ? this.assist(dt) : null;
-    if (as) sens *= 1 - 0.5 * (1 - as.ang / 0.14); // frena la mirada sobre un enemigo
-    this.yaw += Input.mdx * sens; this.pitch -= Input.mdy * sens * (S.invert ? -1 : 1);
+    const wantAim = Input.mouse[2] || Input.down('Aim'), wantFire = Input.mouse[0] || Input.down('Fire');
+    let sens = (Input.touch ? (S.touchSens || 1) * 0.0042 : (S.sens || 1) * 0.0022) * (this.ads ? (Input.touch ? S.touchAds ?? 0.85 : 1) / this.def.zoom : 1);
+    const A = this.aid = Input.touch ? AID[S.aimAssist] ?? 1 : 0, as = Input.touch && (A || S.autoFire) ? this.assist(dt) : null;
+    if (as && A) {
+      sens *= 1 - Math.min(0.6, 0.45 * A) * clamp01(1 - (as.ang - as.size) / 0.09); // frena la mirada cerca de un enemigo
+      // y la mira lo acompaña en parte cuando él, o tú, os movéis de lado
+      if (as.track && as.ang < as.size * 3 + 0.02 && (ACTIVE() || wantFire || this.ads)) { const k = Math.min(0.85, 0.5 * A); this.yaw += as.wy * k; this.pitch += as.wp * k; as.dy -= as.wy * k; as.dp -= as.wp * k; }
+    }
+    this.yaw += Input.mdx * sens; this.pitch -= Input.mdy * sens * (Input.touch ? 0.85 : 1) * (S.invert ? -1 : 1);
+    if (as) { as.dy -= Input.mdx * sens; as.dp += Input.mdy * sens * 0.85 * (S.invert ? -1 : 1); }
     // el retroceso sube el arma en unas centésimas, no de golpe
     const rk = Math.min(1, dt * 28), rp = this.recoilP * rk, ry = this.recoilY * rk;
     this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch + rp)); this.yaw += ry;
@@ -40,8 +50,9 @@ export class Player {
     const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
     if (Input.hit('KeyC') || Input.hit('ControlLeft')) this.crouch = !this.crouch;
     const moving = ml > 0.1;
-    this.sprint = (Input.down('ShiftLeft') || Input.down('ShiftRight')) && mz > 0.3 && !this.ads && this.stamina > 0.05 && this.reloadT <= 0;
+    this.sprint = (Input.down('ShiftLeft') || Input.down('ShiftRight')) && mz > 0.3 && !wantAim && !wantFire && this.fireT < 0.25 && !this.tired && this.reloadT <= 0; // apuntar o disparar corta la carrera al instante
     if (this.sprint && this.crouch) this.crouch = false;
+    if (this.stamina < 0.03) this.tired = true; else if (this.stamina > 0.25) this.tired = false;
     if (this.sprint) this.stamina = Math.max(0, this.stamina - dt * 0.16); else this.stamina = Math.min(1, this.stamina + dt * 0.12);
     let speed = this.crouch ? 1.75 : this.sprint ? 6.4 : 3.6;
     if (this.ads) speed *= 0.55;
@@ -55,11 +66,13 @@ export class Player {
     this.lean += (tl - this.lean) * Math.min(1, dt * 9);
     if (this.lean) { const e = this.eyePos(_v); const side = _v2.set(-sy * Math.sign(this.lean), 0, cy * Math.sign(this.lean)); if (w.raycast(_v3.set(this.pos.x, e.y, this.pos.z), side, Math.abs(this.lean) * 0.38 + 0.15)) this.lean *= 0.5; }
     // salto / saltar por encima de obstáculos bajos
-    if (Input.hit('Space') && this.onGround) {
-      const f = _v.set(cy, 0, sy); let top = -1;
+    // (en táctil, corriendo contra un obstáculo bajo se salta solo)
+    const auto = Input.touch && S.autoVault !== false && this.sprint && this.vaultT < 0 && mz > 0.7;
+    if ((Input.hit('Space') || auto) && this.onGround) {
+      let top = -1;
       for (const b of w.boxesNear(this.pos.x + cy * 0.8, this.pos.z + sy * 0.8, 0.5)) { const px = this.pos.x + cy * 0.75, pz = this.pos.z + sy * 0.75; if (px > b.min.x - 0.3 && px < b.max.x + 0.3 && pz > b.min.z - 0.3 && pz < b.max.z + 0.3 && b.max.y - this.pos.y < 1.25 && b.max.y - this.pos.y > 0.4) top = Math.max(top, b.max.y); }
       if (top > 0) { this.vaultT = 0; this.vaultFrom = this.pos.clone(); this.vaultTo = new THREE.Vector3(this.pos.x + cy * 1.6, top, this.pos.z + sy * 1.6); this.vel.set(0, 0, 0); g.audio.step('dirt', true); }
-      else { this.vel.y = 4.2; this.onGround = false; }
+      else if (!auto) { this.vel.y = 4.2; this.onGround = false; }
       if (this.crouch) this.crouch = false;
     }
     const ox = this.pos.x, oz = this.pos.z;
@@ -92,32 +105,41 @@ export class Player {
     this.weaponLogic(dt);
   }
   surface() { const w = this.g.world; for (const b of w.boxesNear(this.pos.x, this.pos.z, 0.3)) if (Math.abs(b.max.y - this.pos.y) < 0.05 && this.pos.x > b.min.x && this.pos.x < b.max.x && this.pos.z > b.min.z && this.pos.z < b.max.z) return b.mat; const r = Math.abs(this.pos.z - this.g.level.roadZ(this.pos.x)); return r < 3.5 && this.pos.x > -49 && this.pos.x < 57 ? 'stone' : 'dirt'; }
-  // enemigo más cercano a la mira (en ángulo) y visible; se recalcula cada pocos fotogramas
+  // enemigo más cercano a la mira (en ángulo) y visible: se elige cada 80 ms, pero sus ángulos se calculan en cada
+  // fotograma (con ángulos atrasados la ayuda daba tironcitos)
   assist(dt) {
-    this.assistCD = (this.assistCD || 0) - dt;
-    if (this.assistCD > 0) return this.assistT;
-    this.assistCD = 0.08; this.assistT = null;
-    const g = this.g, e = this.eyePos(_v); let best = null, ba = 0.14;
-    for (const b of g.bots) {
-      if (!b.alive || b.team === 'ally') continue;
-      const tp = b.aimPoint(_v2), dx = tp.x - e.x, dz = tp.z - e.z, dist = Math.hypot(dx, dz); if (dist > 70 || dist < 1) continue;
-      const dy = Math.atan2(dz, dx) - this.yaw, yawD = Math.atan2(Math.sin(dy), Math.cos(dy)), pD = Math.atan2(tp.y - e.y, dist) - this.pitch;
-      const ang = Math.hypot(yawD, pD); if (ang >= ba) continue;
-      if (!g.world.los(e, tp)) continue;
-      ba = ang; best = { ang, dy: yawD, dp: pD };
+    const g = this.g, e = this.eyePos(_v); this.assistCD = (this.assistCD || 0) - dt;
+    if (this.assistCD <= 0) {
+      this.assistCD = 0.08; const old = this.assistT && this.assistT.b; let best = null, ba = 0.15;
+      for (const b of g.bots) {
+        if (!b.alive || b.team === 'ally') continue;
+        const tp = b.aimPoint(_v2), dx = tp.x - e.x, dz = tp.z - e.z, dist = Math.hypot(dx, dz); if (dist > 90 || dist < 1) continue;
+        const size = 0.36 / dist, ang = Math.hypot(wrap(Math.atan2(dz, dx) - this.yaw), Math.atan2(tp.y - e.y, dist) - this.pitch) - size - (b === old ? 0.02 : 0); if (ang >= ba) continue;
+        if (!g.world.los(e, tp)) continue;
+        ba = ang; best = b;
+      }
+      this.focus = best;
+      if (!best) this.assistT = null; else if (best !== old) this.assistT = { b: best };
     }
-    return (this.assistT = best);
+    const as = this.assistT; if (!as) return null; if (!as.b.alive) return (this.assistT = this.focus = null);
+    const tp = as.b.aimPoint(_v2), dx = tp.x - e.x, dz = tp.z - e.z, dist = Math.hypot(dx, dz), by = Math.atan2(dz, dx), bp = Math.atan2(tp.y - e.y, dist);
+    as.track = as.by !== undefined; if (as.track) { as.wy = wrap(by - as.by); as.wp = bp - as.bp; if (Math.abs(as.wy) > 0.1) as.wy = as.wp = 0; }
+    as.by = by; as.bp = bp; as.dist = dist; as.size = 0.36 / dist; as.dy = wrap(by - this.yaw); as.dp = bp - this.pitch; as.ang = Math.hypot(as.dy, as.dp);
+    return as;
   }
   weaponLogic(dt) {
     const g = this.g, wp = this.weapon, d = this.def;
-    this.fireT -= dt; this.bolt -= dt;
+    this.fireT -= dt; this.bolt -= dt; this.shotAge = (this.shotAge ?? 9) + dt;
     const wasAds = this.ads;
     this.ads = (Input.mouse[2] || Input.down('Aim')) && !this.sprint && this.reloadT <= 0 && this.g.vm.throwT < 0;
     // asistencia táctil: al empezar a apuntar, la mira se centra en el enemigo cercano; luego lo sigue suavemente
     const as = this.assistT;
-    if (as && this.ads && Input.touch && g.settings.aimAssist !== false) {
-      const k = !wasAds ? 0.75 : Math.min(1, dt * 2.2);
-      this.yaw += as.dy * k; this.pitch += as.dp * k; as.dy *= 1 - k; as.dp *= 1 - k;
+    if (this.ads && !wasAds) this.snapT = 0.16; else this.snapT = (this.snapT || 0) - dt;
+    if (as && this.aid) {
+      // al apuntar se centra en un par de décimas (no de golpe); disparando sin apuntar tira muy poco
+      let k = this.ads ? (this.snapT > 0 ? dt * 13 : dt * 2.2) * this.aid : Input.down('Fire') && as.ang < 0.08 ? dt * 1.3 * this.aid : 0;
+      if (Input.mdx * as.dy < 0 && Math.abs(Input.mdx) > 2) k *= 0.15; // el jugador se está yendo a otro sitio: no se le pelea
+      k = Math.min(0.8, k); this.yaw += as.dy * k; this.pitch += as.dp * k; as.dy *= 1 - k; as.dp *= 1 - k;
     }
     // cambio de arma
     let sw = -1; if (Input.hit('Digit1')) sw = 0; if (Input.hit('Digit2')) sw = 1; if (Input.wheel || Input.hit('Swap')) sw = (this.cur + 1) % this.slots.length;
@@ -127,11 +149,18 @@ export class Player {
     if ((Input.hit('KeyR') || Input.hit('Reload')) && wp.ammo < d.mag && wp.reserve > 0) return this.startReload();
     // granada
     if ((Input.hit('KeyG') || Input.hit('Grenade')) && this.grenades > 0 && g.vm.throwT < 0) { this.grenades--; g.vm.throwT = 0; this.fireT = 0.7; g.later(0.26, () => { if (!this.dead) g.throwGrenade(this, 'player'); }); return; }
-    const trig = Input.mouse[0] || Input.down('Fire'), trigHit = Input.mhit[0] || Input.hit('Fire');
-    const want = d.mode === 'auto' ? trig : trigHit;
+    const press = Input.mhit[0] || Input.hit('Fire'); let trig = Input.mouse[0] || Input.down('Fire');
+    // un toque que llega un instante antes de poder disparar no se pierde
+    this.bufT = press ? 0.16 : (this.bufT || 0) - dt; const trigHit = press || (this.bufT > 0 && wp.ammo > 0);
+    // disparo automático (opcional): con la mira sobre un enemigo a tiro
+    const on = as && Input.touch && g.settings.autoFire && Math.hypot(as.dy, as.dp) < as.size * 0.95 && as.dist < (this.ads ? 75 : d.mode === 'auto' ? 32 : 24);
+    this.autoT = on ? (this.autoT || 0) + dt : 0; const autoF = this.autoT > 0.12 && !this.sprint && wp.ammo > 0; if (autoF) trig = true;
+    // en táctil, mantener pulsado repite también con las armas semiautomáticas, a ritmo cómodo
+    const rep = Input.touch && trig && this.shotAge > (this.ads ? 0.36 : 0.3);
+    const want = d.mode === 'auto' ? trig : trigHit || rep;
     if (want && this.fireT <= 0 && !this.sprint && g.vm.throwT < 0) {
-      if (wp.ammo <= 0) { if (trigHit) { g.audio.click(0, 0.3, 2500); if (wp.reserve > 0) this.startReload(); } return; }
-      wp.ammo--; this.fireT = 60 / d.rpm; if (d.mode === 'bolt') this.fireT = Math.max(this.fireT, 1.0);
+      if (wp.ammo <= 0) { if (press) { g.audio.click(0, 0.3, 2500); if (wp.reserve > 0) this.startReload(); } return; }
+      wp.ammo--; this.bufT = 0; this.shotAge = 0; this.fireT = 60 / d.rpm; if (d.mode === 'bolt') this.fireT = Math.max(this.fireT, 1.0);
       this.stats.shots++;
       g.playerFire(this, d);
       this.recoilP += d.rec[0] * (this.crouch ? 0.7 : 1) * (this.ads ? 0.8 : 1) * (0.8 + Math.random() * 0.4);

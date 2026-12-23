@@ -8,16 +8,17 @@ import { Audio } from './audio.js';
 import { buildViewmodels, ViewModel } from './weapons.js';
 import { Game, DIFFS } from './game.js';
 import { HUD } from './hud.js';
+import { applyLayout, editLayout } from './touchui.js';
 import { Input } from './input.js';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'frente44.settings';
-const DEF = { fpsCap: 'auto', quality: 'alta', sens: 1, touchSens: 1, btnSize: 1, aimAssist: true, vibrate: true, dynRes: true, prio: 'nitidez', film: false, fov: 72, vol: 0.8, invert: false, fps: false, shake: true, diff: 'veterano', loadout: 'fusilero' };
-function loadSettings() { try { return { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { return { ...DEF }; } }
+const DEF = { fpsCap: 'auto', quality: 'alta', sens: 1, touchSens: 1, touchAds: 0.85, btnSize: 1, btnOpacity: 1, aimAssist: 'normal', autoFire: false, autoVault: true, aimHold: false, layout: {}, vibrate: true, dynRes: true, prio: 'nitidez', film: false, fov: 72, vol: 0.8, invert: false, fps: false, shake: true, diff: 'veterano', loadout: 'fusilero' };
+function loadSettings() { try { const s = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; if (typeof s.aimAssist === 'boolean') s.aimAssist = s.aimAssist ? 'normal' : 'off'; return s; } catch (e) { return { ...DEF }; } }
 function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { } }
 const isTouch = matchMedia('(pointer: coarse)').matches && 'ontouchstart' in window;
 
-const app = window.APP = { settings: loadSettings(), state: 'loading', Input_endFrame: () => Input.endFrame() };
+const app = window.APP = { settings: loadSettings(), state: 'loading', Input_endFrame: () => Input.endFrame(), _I: Input };
 let firstRun = true; try { firstRun = !localStorage.getItem(KEY); } catch (e) { }
 if (isTouch && firstRun) { app.settings.quality = 'media'; app.settings.prio = 'equilibrio'; }
 if (isTouch) document.body.classList.add('touch');
@@ -80,7 +81,8 @@ async function boot() {
   // (con la pantalla de reaparición abierta se suelta el ratón a propósito: no es una pausa)
   Input.init(canvas, (locked) => { if (!locked && app.state === 'playing' && !isTouch && !app.spawnOpen) pause(); });
   // mirar en táctil con una ligera aceleración: precisión en gestos lentos, giros rápidos con gestos amplios
-  if (isTouch) Input.initTouch($('#touch'), (dx, dy) => { const v = Math.hypot(dx, dy), a = 1 + Math.min(1.2, Math.max(0, v - 6) * 0.04); Input.mdx += dx * a; Input.mdy += dy * a; });
+  if (isTouch) Input.initTouch($('#touch'), (dx, dy, ms) => { const v = Math.hypot(dx, dy) / ms, a = 1 + Math.min(1.3, Math.max(0, v - 0.4) * 0.65) * (app.game && app.game.p.ads ? 0.35 : 1); Input.mdx += dx * a; Input.mdy += dy * a; });
+  applyLayout(app.settings); Input.opts.aimHold = !!app.settings.aimHold;
   applyPrio(engine, app.settings); engine.setFilm(app.settings.film);
   await step(1, 'Listo');
   $('#loading').hidden = true;
@@ -177,7 +179,7 @@ function brief(mode) {
 function fillSettings() {
   const s = app.settings;
   $('#sQuality').value = s.quality; $('#sFpsCap').value = s.fpsCap || 'auto'; $('#sSens').value = s.sens; $('#sFov').value = s.fov; $('#sVol').value = s.vol;
-  $('#sTouch').value = s.touchSens; $('#sBtn').value = s.btnSize; $('#sAssist').checked = s.aimAssist; $('#sVibe').checked = s.vibrate; $('#sPrio').value = s.dynRes === false ? 'fija' : s.prio; $('#sFilm').checked = !!s.film;
+  $('#sTouch').value = s.touchSens; $('#sBtn').value = s.btnSize; $('#sAssist').value = s.aimAssist; $('#sAds').value = s.touchAds; $('#vAds').textContent = (+s.touchAds).toFixed(2); $('#sOpac').value = s.btnOpacity; $('#vOpac').textContent = Math.round(s.btnOpacity * 100) + ' %'; $('#sAuto').checked = s.autoFire; $('#sVault').checked = s.autoVault; $('#sHold').checked = s.aimHold; $('#sVibe').checked = s.vibrate; $('#sPrio').value = s.dynRes === false ? 'fija' : s.prio; $('#sFilm').checked = !!s.film;
   $('#vTouch').textContent = (+s.touchSens).toFixed(2); $('#vBtn').textContent = Math.round(s.btnSize * 100) + ' %';
   $('#sInvert').checked = s.invert; $('#sFps').checked = s.fps; $('#sShake').checked = s.shake;
   for (const k of ['Sens', 'Fov', 'Vol']) $('#v' + k).textContent = k === 'Vol' ? Math.round($('#s' + k).value * 100) + ' %' : k === 'Fov' ? $('#s' + k).value + '°' : (+$('#s' + k).value).toFixed(2);
@@ -185,8 +187,8 @@ function fillSettings() {
 function readSettings() {
   const s = app.settings, oldQ = s.quality;
   s.quality = $('#sQuality').value; s.fpsCap = $('#sFpsCap').value; s.sens = +$('#sSens').value; s.fov = +$('#sFov').value; s.vol = +$('#sVol').value;
-  s.touchSens = +$('#sTouch').value; s.btnSize = +$('#sBtn').value; s.aimAssist = $('#sAssist').checked; s.vibrate = $('#sVibe').checked; s.prio = $('#sPrio').value; s.dynRes = s.prio !== 'fija'; s.film = $('#sFilm').checked;
-  document.documentElement.style.setProperty('--bs', s.btnSize); applyPrio(app.engine, s); if (app.engine.film !== s.film) app.engine.setFilm(s.film);
+  s.touchSens = +$('#sTouch').value; s.btnSize = +$('#sBtn').value; s.aimAssist = $('#sAssist').value; s.touchAds = +$('#sAds').value; s.btnOpacity = +$('#sOpac').value; s.autoFire = $('#sAuto').checked; s.autoVault = $('#sVault').checked; s.aimHold = Input.opts.aimHold = $('#sHold').checked; s.vibrate = $('#sVibe').checked; s.prio = $('#sPrio').value; s.dynRes = s.prio !== 'fija'; s.film = $('#sFilm').checked;
+  document.documentElement.style.setProperty('--bs', s.btnSize); applyLayout(s); applyPrio(app.engine, s); if (app.engine.film !== s.film) app.engine.setFilm(s.film);
   s.invert = $('#sInvert').checked; s.fps = $('#sFps').checked; s.shake = $('#sShake').checked;
   saveSettings(s); app.audio.setVolume(s.vol);
   if (oldQ !== s.quality) { app.engine.setQuality(s.quality); $('#qNote').hidden = false; }
@@ -204,6 +206,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'quit') { if (app.game) { app.game.dispose(); app.game = null; } app.fx.reset(); showMenu(); }
   else if (a === 'pset') { fillSettings(); $('#pause').hidden = true; $('#menu').hidden = false; setPanel('settings'); app.settingsFrom = 'paused'; }
   else if (a === 'sback') { readSettings(); if (app.settingsFrom === 'paused') { $('#menu').hidden = true; $('#pause').hidden = false; } else setPanel('main'); }
+  else if (a === 'layout') { readSettings(); if (portrait()) { $('#layNote').hidden = false; return; } $('#layNote').hidden = true; editLayout(app, () => saveSettings(app.settings)); }
   else if (a === 'reload') location.reload();
 });
 document.addEventListener('input', (e) => { if (e.target.closest('#settingsForm')) { readSettings(); fillSettings(); } });
