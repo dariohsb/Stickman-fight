@@ -54,28 +54,50 @@ function mipAlpha(sh, size = 512, k = 0.3) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
     { vec2 mdx = dFdx(vMapUv * ${size}.0), mdy = dFdy(vMapUv * ${size}.0); float ml = max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))); diffuseColor.a *= 1.0 + ml * ${k}; }`);
 }
-// luz de hojas y hierba: difusa envolvente más la que atraviesa la hoja (a contraluz se encienden); sin brillo especular,
-// que en hojas mates no se nota y era lo más caro
-function foliageLight(sh, k) {
-  // sombra de una sola lectura (ya filtrada por la tarjeta; entre hojas la penumbra no se distingue) y sin reflejos del cielo
+// luz de hojas y hierba: difusa más la que atraviesa la hoja (a contraluz se encienden), sin brillo especular. Dentro de una
+// tarjeta de metro y medio la luz del sol, la del cielo, las de explosiones y la niebla apenas cambian: se calculan por
+// vértice, y por píxel solo quedan la textura, la sombra (una lectura, ya filtrada por la tarjeta) y la mezcla.
+// normal: expresión GLSL de la normal en espacio de cámara
+function foliageLight(sh, k, normal, size, mipK) {
   const C = THREE.ShaderChunk, tap = /shadow = \(\s*texture\( shadowMap[\s\S]*?\) \* 0\.2;/;
-  sh.fragmentShader = sh.fragmentShader
-    .replace('#include <shadowmap_pars_fragment>', C.shadowmap_pars_fragment.replace(tap, 'shadow = texture( shadowMap, shadowCoord.xyz );').replace(/float phi = interleaved[^;]*;/, ''))
-    .replace('#include <lights_fragment_begin>', C.lights_fragment_begin.replace('#ifdef STANDARD', '#if 0'))
-    .replace('#include <lights_fragment_maps>', '#ifdef USE_ENVMAP\n iblIrradiance += getIBLIrradiance( geometryNormal );\n#endif');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
-    void RE_Leaf( const in IncidentLight dl, const in vec3 gp, const in vec3 N, const in vec3 V, const in vec3 cc, const in PhysicalMaterial material, inout ReflectedLight rl ) {
-      float nl = dot(N, dl.direction), fwd = saturate(dot(V, -dl.direction));
-      float t = ${k.toFixed(2)} * (0.35 + saturate(-nl) * 0.5 + fwd * fwd * fwd * 1.6);
-      rl.directDiffuse += dl.color * RECIPROCAL_PI * material.diffuseContribution * (saturate(nl) + t * vec3(1.06, 1.06, 0.66));
+  const fog = C.fog_fragment.replace('gl_FragColor.rgb = mix(gl_FragColor.rgb, fCol, fogFactor);', 'vFogC = vec4(fCol, fogFactor);').replace('gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);', 'vFogC = vec4(fogColor, fogFactor);');
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+    varying vec3 vSunL, vAmbL; varying vec4 vFogC; uniform vec3 fogColor; uniform float fogDensity; uniform samplerCube envMap; uniform mat3 envMapRotation; uniform float envMapIntensity;
+    #include <lights_pars_begin>`)
+    .replace('#include <fog_vertex>', `#include <fog_vertex>
+    {
+    ${fog}
     }
-    void RE_LeafAmb( const in vec3 radiance, const in vec3 irradiance, const in vec3 ccRadiance, const in vec3 gp, const in vec3 N, const in vec3 V, const in vec3 cc, const in PhysicalMaterial material, inout ReflectedLight rl ) {
-      rl.indirectDiffuse += irradiance * RECIPROCAL_PI * material.diffuseContribution * 1.15;
-    }
-    #undef RE_Direct
-    #define RE_Direct RE_Leaf
-    #undef RE_IndirectSpecular
-    #define RE_IndirectSpecular RE_LeafAmb`);
+    { vec3 upV = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, N = ${normal}, V = normalize(-mvPosition.xyz); IncidentLight dl; vSunL = vec3(0.0);
+      vAmbL = textureLod(envMap, envMapRotation * normalize(transpose(mat3(viewMatrix)) * N), 20.0).rgb * envMapIntensity * 1.15;
+      #define LEAF(L) (dl.color * RECIPROCAL_PI * (saturate(dot(N, L)) + ${k.toFixed(2)} * (0.35 + saturate(-dot(N, L)) * 0.5 + pow3(saturate(dot(V, -L))) * 1.6) * vec3(0.98, 1.0, 0.56)))
+      #if NUM_SUN_LIGHTS > 0
+        getSunLightInfo(sunLights[0], dl); vSunL = LEAF(dl.direction) * vCloud;
+      #endif
+      #if NUM_POINT_LIGHTS > 0
+        for (int i = 0; i < NUM_POINT_LIGHTS; i++) { getPointLightInfo(pointLights[i], mvPosition.xyz, dl); if (dl.visible) vAmbL += LEAF(dl.direction); }
+      #endif
+    }`);
+  sh.fragmentShader = `uniform sampler2D map; varying vec2 vMapUv; varying vec3 vSunL, vAmbL; varying vec4 vFogC;
+    #include <common>
+    #include <color_pars_fragment>
+    #include <alphatest_pars_fragment>
+    #include <lights_pars_begin>
+    ${C.shadowmap_pars_fragment.replace(tap, 'shadow = texture( shadowMap, shadowCoord.xyz );').replace(/float phi = interleaved[^;]*;/, '')}
+    void main() {
+      vec4 diffuseColor = texture2D(map, vMapUv);
+      { vec2 mdx = dFdx(vMapUv * ${size}.0), mdy = dFdy(vMapUv * ${size}.0); float ml = max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))); diffuseColor.a *= 1.0 + ml * ${mipK}; }
+      #include <color_fragment>
+      #include <alphatest_fragment>
+      vec3 L = vSunL;
+      #if defined( USE_SHADOWMAP ) && NUM_SUN_LIGHT_SHADOWS > 0
+        if (receiveShadow) { SunLightShadow sl = sunLightShadows[0]; L *= getSunShadow(sunShadowMap[0], sl, 0); }
+      #endif
+      vec3 outgoingLight = mix(diffuseColor.rgb * (L + vAmbL), vFogC.rgb, vFogC.a);
+      #include <opaque_fragment>
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`;
 }
 // ---------- utilidades de geometría ----------
 // coordenadas de textura en metros del mundo, según hacia dónde mira cada cara
@@ -695,10 +717,10 @@ export function buildLevel(engine, T, q) {
 
   // ================= setos (bocage) =================
   // una sola textura y un solo material para todas las hojas; la variedad de tono va por vértice (menos llamadas de dibujo)
-  const leafTx = leafTex(3, [62, 100]);
+  const leafTx = leafTex(3, [72, 102]);
   const leafMat = new THREE.MeshStandardMaterial({ map: leafTx, vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 }); leafMat.userData.wind = true;
   const leafDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafTx, alphaTest: 0.45 });
-  const TINT = [[1, 1, 1], [0.9, 1.0, 0.78], [1.1, 1.03, 0.82]];
+  const TINT = [[0.86, 0.86, 0.9], [0.76, 0.84, 0.72], [0.96, 0.88, 0.74]];
   const cardGeos = [], cardFar = [];
   // tarjeta de hojas. c = [cx, cy, cz, R] centro y radio de la copa: las normales apuntan hacia fuera (la copa se ilumina
   // como un volumen) y el interior y la parte baja se oscurecen (sombra propia)
@@ -710,7 +732,7 @@ export function buildLevel(engine, T, q) {
     for (let i = 0; i < 4; i++) {
       _v.set(p.getX(i) - cc[0], (p.getY(i) - cc[1]) * 1.3, p.getZ(i) - cc[2]);
       const d = Math.min(1.2, _v.length() / cc[3]), up = (p.getY(i) - cc[1]) / cc[3];
-      const ao = Math.max(0.42, Math.min(1.05, 0.38 + d * 0.5 + up * 0.18));
+      const ao = Math.max(0.5, Math.min(1.08, 0.46 + d * 0.42 + up * 0.2));
       _v.normalize(); _v.y += 0.35; _v.normalize(); nr.setXYZ(i, _v.x, _v.y, _v.z);
       col[i * 3] = t[0] * v * ao; col[i * 3 + 1] = t[1] * v * ao; col[i * 3 + 2] = t[2] * v * ao;
     }
@@ -765,16 +787,16 @@ export function buildLevel(engine, T, q) {
     for (let b = 0; b < 4; b++) { const a = R() * 6.28, bl = (1.2 + R() * 1.4) * s; const bg = new THREE.CylinderGeometry(0.04 * s, 0.09 * s, bl, 6); bg.translate(0, bl / 2, 0); bg.rotateZ(0.9 + R() * 0.4); bg.rotateY(a); bg.translate(x, y + h * (0.5 + R() * 0.35), z); worldUV(bg, 0.5); trunkGeos.push(bg); }
     world.addBox({ x: x - r0, y, z: z - r0 }, { x: x + r0, y: y + h, z: z + r0 }, 'wood');
     if (dead) return;
-    const cr = (2.4 + R() * 1.2) * s, cy = y + h * 0.82, k0 = Math.floor(R() * 3);
+    const cr = (2.4 + R() * 1.1) * s, tall = 1.15 + 0.35 * Math.abs(Math.sin(x * 7.3 + z * 3.1)), cy = y + h * 0.78, k0 = Math.floor(R() * 3);
     const n = Math.round(52 * s);
     // copa irregular: varios macizos alrededor del eje en lugar de una sola esfera
     const nC = 3 + Math.floor(R() * 3), cl = [], canopy = [x, cy, z, cr * 1.1];
-    for (let i = 0; i < nC; i++) { const a = i / nC * 6.28 + R() * 0.8, o = cr * (0.25 + R() * 0.45); cl.push([x + Math.cos(a) * o, cy + (R() - 0.35) * cr * 0.7, z + Math.sin(a) * o, cr * (0.5 + R() * 0.25)]); }
-    cl.push([x, cy + cr * 0.35, z, cr * 0.6]);
+    for (let i = 0; i < nC; i++) { const a = i / nC * 6.28 + R() * 0.8, o = cr * (0.25 + R() * 0.45); cl.push([x + Math.cos(a) * o, cy + ((i + R()) / nC - 0.55) * cr * 1.3 * tall, z + Math.sin(a) * o, cr * (0.5 + R() * 0.25)]); }
+    cl.push([x, cy + cr * 0.75 * tall, z, cr * 0.55], [x, cy, z, cr * 0.72]);
     for (let c = 0; c < n; c++) {
-      const C = cl[c % cl.length], u = R() * 6.28, v = Math.acos(2 * R() - 1), rr = C[3] * Math.cbrt(R());
-      const px = C[0] + Math.sin(v) * Math.cos(u) * rr, py = C[1] + Math.cos(v) * rr * 0.8, pz = C[2] + Math.sin(v) * Math.sin(u) * rr;
-      card(px, py, pz, 1.2 + R() * 0.8, (k0 + c) % 3, [(C[0] + canopy[0]) / 2, (C[1] + canopy[1]) / 2 - 0.3, (C[2] + canopy[2]) / 2, (C[3] + canopy[3]) / 2]);
+      const C = cl[c % cl.length], u = R() * 6.28, v = Math.acos(2 * R() - 1), rr = C[3] * Math.sqrt(R());
+      const px = C[0] + Math.sin(v) * Math.cos(u) * rr, py = Math.max(y + 3.1 * Math.min(1, s), C[1] + Math.cos(v) * rr * 0.9), /* nunca a la altura de los ojos: taparían a quien se acerca */ pz = C[2] + Math.sin(v) * Math.sin(u) * rr;
+      card(px, py, pz, 1.45 + R() * 0.85, (k0 + c) % 3, [(C[0] + canopy[0]) / 2, (C[1] + canopy[1]) / 2 - 0.3, (C[2] + canopy[2]) / 2, (C[3] + canopy[3]) / 2]);
     }
     world.addRayGeo(new THREE.SphereGeometry(cr * 0.7, 6, 4).translate(x, cy, z), 'foliage');
   }
@@ -914,8 +936,7 @@ export function buildLevel(engine, T, q) {
   const WIND = 'transformed.x += sin(uWind * 1.7 + position.x * 0.35 + position.y * 0.5) * 0.003 * position.y + sin(uWind * 2.3 + position.z) * 0.04; transformed.z += cos(uWind * 1.3 + position.z * 0.4) * 0.05;';
   leafMat.customProgramCacheKey = () => 'leaf'; leafMat.alphaToCoverage = !!q.msaa;
   leafMat.onBeforeCompile = (sh) => {
-    mipAlpha(sh, 512, 0.65); foliageLight(sh, 0.42); sh.uniforms.uWind = windU;
-    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(normalize(vNormal) * 0.9 + (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz * 0.25);').replace(/faceDirection/g, '1.0').replace('float 1.0 =', 'float faceDir =');
+    foliageLight(sh, 0.36, 'normalize(normalize(vNormal) * 0.9 + upV * 0.25)', 512, 0.65); sh.uniforms.uWind = windU;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind; attribute vec2 off;').replace('#include <begin_vertex>', `#include <begin_vertex>
       { vec3 f = normalize(cameraPosition - position + vec3(0.001, 0.0, 0.001)), rt = normalize(cross(vec3(0.0, 1.0, 0.0), f)), up = cross(f, rt); transformed += rt * off.x + up * off.y; } ${WIND}`);
   };
@@ -948,8 +969,7 @@ export function buildLevel(engine, T, q) {
     const gm = new THREE.MeshStandardMaterial({ map: tuft, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 1, metalness: 0 });
     gm.customProgramCacheKey = () => 'grass';
     gm.onBeforeCompile = (sh) => {
-      mipAlpha(sh, 400, 0.4); foliageLight(sh, 0.34); sh.uniforms.uWind = windU; sh.uniforms.uGrassFar = grassFar;
-      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);');
+      foliageLight(sh, 0.34, 'upV', 400, 0.4); sh.uniforms.uWind = windU; sh.uniforms.uGrassFar = grassFar;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind, uGrassFar; attribute float rank, kind;').replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv.x = (0.01 + vMapUv.x * 0.98 + kind) * 0.5;').replace('#include <begin_vertex>', `#include <begin_vertex>
         vec4 wpg = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float gd = distance(wpg.xz, cameraPosition.xz);
         // ráfagas que recorren el campo más el temblor de cada mata

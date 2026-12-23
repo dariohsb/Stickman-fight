@@ -16,6 +16,18 @@ import { SunLightShadow } from 'three/addons/lights/SunLightShadow.js';
   const P = 'lights_pars_begin', A = 'vec3 lVector = pointLight.position - geometryPosition;';
   THREE.ShaderChunk[P] = THREE.ShaderChunk[P].replace(A, A + ' if ( dot( lVector, lVector ) > pointLight.distance * pointLight.distance ) { light.visible = false; light.color = vec3( 0.0 ); light.direction = vec3( 0.0, 1.0, 0.0 ); return; }'); }
 
+// superficies que dan la espalda al sol o están en sombra: no hace falta ni leer el mapa de sombras ni calcular el brillo
+// (el resultado iba a ser cero igualmente; imagen idéntica). Media calle está siempre en ese caso.
+{ const P = 'lights_physical_pars_fragment', A = 'vec3 irradiance = dotNL * directLight.color;', B = 'const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {\n\tvec3 singleScattering';
+  THREE.ShaderChunk[P] = THREE.ShaderChunk[P].replace(A, A + ' if ( max( irradiance.r, irradiance.g ) <= 0.0 ) return;').replace(B, B.replace('{', '{ if ( irradiance.r + irradiance.g + irradiance.b <= 0.0 ) return;'));
+  // casi todo el escenario es mate y no metálico: se ahorra el reparto de energía metálico y, si la superficie es muy
+  // rugosa, la lectura del reflejo (con rugosidad 1 es, por definición, la misma luz difusa que ya se ha leído)
+  const M = 'computeMultiscattering( material.dfg, material.diffuseColor, material.specularF90, singleScatteringMetallic, multiScatteringMetallic );', E = 'vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );';
+  THREE.ShaderChunk[P] = THREE.ShaderChunk[P].replace(M, 'if ( material.metalness > 0.0 ) ' + M);
+  THREE.ShaderChunk.lights_fragment_maps = THREE.ShaderChunk.lights_fragment_maps.replace(E, '#if defined( STANDARD )\n\t\tvec3 iblRadiance = material.roughness > 0.9 ? iblIrradiance * RECIPROCAL_PI : getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );\n\t#else\n\t\t' + E + '\n\t#endif');
+  const k = 'lights_fragment_begin'; THREE.ShaderChunk[k] = THREE.ShaderChunk[k].replace('( directLight.visible && receiveShadow ) ? getSunShadow', '( directLight.visible && receiveShadow && SUN_FACING ) ? getSunShadow')
+    .replace(/^/, '#ifndef SUN_FACING\n#define SUN_FACING ( dot( geometryNormal, directLight.direction ) > 0.0 )\n#endif\n'); }
+
 // calidad: sombras, oclusión ambiental, hierba, resolución
 export const QUALITY = {
   baja: { name: 'Baja', shadowEvery: 3, pr: 1, outPr: 1.5, tex: 1024, cascades: [18, 80], minScale: 0.6, shadow: 1024, msaa: 0, ao: false, bloom: false, smaa: true, grass: 0, trees: 0.5, particles: 0.5, aniso: 4, groundAniso: 2 },
@@ -243,7 +255,7 @@ const GradeShader = {
       float l = dot(c, vec3(0.299,0.587,0.114));
       c = mix(vec3(l), c, sat - hurt * 0.5);
       // contraste suave y tonos partidos: sombras hacia el azul, luces hacia el dorado
-      c = max(c - 0.018, 0.0) * 1.018; c = mix(c, c * c * (3.0 - 2.0 * c), 0.62);
+      c = max(c - 0.018, 0.0) * 1.018; c = mix(c, c * c * (3.0 - 2.0 * c), 0.55);
       { float lt = smoothstep(0.05, 0.75, l); c *= mix(vec3(0.975, 1.0, 1.04), vec3(1.035, 1.0, 0.945), lt); }
       // resplandor del sol y reflejos de la lente
       if (sunAmt > 0.001 || rayAmt > 0.001) {
@@ -309,7 +321,7 @@ export class Engine {
     // frente a una luz hemisférica aparte, que costaba ~12 % del fotograma
     const gr = new THREE.Mesh(new THREE.CircleGeometry(900, 16), new THREE.MeshBasicMaterial({ color: 0xb89c72 })); gr.rotation.x = -Math.PI / 2; gr.position.y = -5; envScene.add(gr);
     this.envRT = pm.fromScene(envScene, 0.02);
-    s.environment = this.envRT.texture; s.environmentIntensity = 0.52;
+    s.environment = this.envRT.texture; s.environmentIntensity = 0.66;
     pm.dispose();
     // sol con sombras en cascada (ver FitSunShadow); la luz brilla desde su posición hacia el origen
     const sun = this.sun = new SunLight(0xffcf9c, 3.1);

@@ -30,8 +30,23 @@ function gunUV(g) {
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
 }
+// el arma se dibuja directamente en pantalla, sin pasar por la gradación final: la misma curva (contraste, saturación y
+// tonos partidos) se aplica en su sombreador; sin ella salía desvaída y rosada, como de plástico
+export function gradeVM(m, wear) {
+  if (m.userData.graded) return m; m.userData.graded = true;
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `
+      { vec3 c = gl_FragColor.rgb; float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, 1.3); c = max(c - 0.018, 0.0) * 1.018; c = mix(c, c * c * (3.0 - 2.0 * c), 0.5);
+        c *= mix(vec3(0.975, 1.0, 1.04), vec3(1.035, 1.0, 0.945), smoothstep(0.05, 0.75, l)); gl_FragColor.rgb = c; }`);
+    // aristas gastadas: el acero asoma pulido donde más roza la mano
+    if (wear) sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n { float e = smoothstep(1.05, 1.5, vColor.r) * smoothstep(0.2, 0.42, dot(texture2D(map, vMapUv * 3.0).rgb, vec3(0.5))); roughnessFactor = mix(roughnessFactor, 0.3, e); }');
+  };
+  m.customProgramCacheKey = () => 'vm' + (wear ? 'w' : ''); return m;
+}
+const wearCol = (g, on) => { const n = g.attributes.normal, c = new Float32Array(n.count * 3).fill(1); if (on) for (let i = 0; i < n.count; i++) { const m = Math.max(Math.abs(n.getX(i)), Math.abs(n.getY(i)), Math.abs(n.getZ(i))); const v = m < 0.93 ? 1.75 : 1; c[i * 3] = v; c[i * 3 + 1] = v; c[i * 3 + 2] = v * 1.02; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
 function finish(L, mats) {
   L.wood = L.wood.map(x => gunUV(x.index ? x.toNonIndexed() : x));
+  for (const k of ['metal', 'dark']) L[k] = L[k].map(x => { const box = x.type === 'RoundedBoxGeometry' || x instanceof RoundedBoxGeometry; return wearCol(gunUV(x.index ? x.toNonIndexed() : x), box); });
   const grp = new THREE.Group();
   for (const k in L) if (L[k].length) { const g = mergeGeometries(L[k].map(x => x.index ? x.toNonIndexed() : x)); const m = new THREE.Mesh(g, mats[k]); grp.add(m); }
   return grp;
@@ -88,12 +103,13 @@ export function buildViewmodels(T) {
   const wood = new THREE.MeshStandardMaterial({ map: T.gunWood.map, normalMap: T.gunWood.normalMap, roughnessMap: T.gunWood.roughnessMap, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 1, metalness: 0, envMapIntensity: 0.3, color: 0xc08a6a });
   const mats = {
     // acero fosfatado (gris mate, se ve su forma con cualquier luz) y pavonado (más oscuro y con algo de brillo)
-    wood, metal: new THREE.MeshStandardMaterial({ map: T.metalGrey.map, normalMap: T.metalGrey.normalMap, normalScale: new THREE.Vector2(0.4, 0.4), color: 0x5c6066, roughness: 0.5, metalness: 0.45 }),
-    dark: new THREE.MeshStandardMaterial({ map: T.metalGrey.map, color: 0x3c3f45, roughness: 0.45, metalness: 0.55 }),
+    wood, metal: new THREE.MeshStandardMaterial({ vertexColors: true, map: T.metalGrey.map, normalMap: T.metalGrey.normalMap, normalScale: new THREE.Vector2(0.4, 0.4), color: 0x4c545e, roughness: 0.46, metalness: 0.5 }),
+    dark: new THREE.MeshStandardMaterial({ vertexColors: true, map: T.metalGrey.map, color: 0x343a42, roughness: 0.42, metalness: 0.55 }),
     brass: new THREE.MeshStandardMaterial({ color: 0xc8a050, roughness: 0.3, metalness: 1 }),
     cloth: new THREE.MeshStandardMaterial({ map: T.sack.map, normalMap: T.sack.normalMap, normalScale: new THREE.Vector2(0.35, 0.35), color: 0x8f8a62, roughness: 0.95 }),
     skin: new THREE.MeshStandardMaterial({ color: 0x9c6b4c, roughness: 0.62 })
   };
+  for (const k in mats) gradeVM(mats[k], k === 'metal' || k === 'dark');
   const out = {};
   // ---- M1 Garand ----
   {
@@ -188,7 +204,7 @@ export class ViewModel {
     this.ads = 0; this.sway = new THREE.Vector2(); this.kick = 0; this.kickRot = 0; this.reloadT = -1; this.reloadDur = 1;
     this.switchK = 0; this.sprintK = 0; this.boltT = -1; this.bob = 0; this.throwT = -1;
     // luz de relleno para el arma (escena aparte)
-    const hemi = new THREE.HemisphereLight(0xbfcde0, 0x4a3e2c, 0.9); engine.vmScene.add(hemi);
+    const hemi = new THREE.HemisphereLight(0xbfcde0, 0x5a4e3e, 1.25); engine.vmScene.add(hemi);
     this.sun = new THREE.DirectionalLight(0xffd2a0, 2.2); engine.vmScene.add(this.sun, this.sun.target);
     engine.vmScene.environment = engine.scene.environment; engine.vmScene.environmentIntensity = 0.5;
     this.flash = new THREE.PointLight(0xffb060, 0, 2, 2); this.root.add(this.flash);

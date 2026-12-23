@@ -64,25 +64,24 @@ function bleedTex(c) {
 function ctex(c, srgb = true) { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; return t; }
 // racimo de hojas para copas y setos
 export function leafTex(seed = 1, hue = [70, 95]) {
-  // las hojas se agrupan en racimos iluminados desde arriba (claros arriba, en sombra abajo) y con poca variación
-  // entre hojas vecinas: de cerca se ven hojas sueltas y de lejos la copa se lee por volúmenes, sin ruido de píxeles
-  const N = 512, c = cv(N, N), x = c.getContext('2d'), r = rng(seed);
-  const clumps = [];
-  for (let k = 0; k < 14; k++) { const a = k === 0 ? 0 : r() * Math.PI * 2, d = k === 0 ? 0 : (0.35 + 0.65 * Math.sqrt(r())) * N * 0.28; clumps.push({ x: N / 2 + Math.cos(a) * d, y: N / 2 + Math.sin(a) * d, R: N * (0.13 + r() * 0.06), h: hue[0] + r() * (hue[1] - hue[0]), l: 21 + r() * 7 }); }
-  const leaves = [];
-  for (let k = 0; k < 900; k++) {
-    const cl = clumps[(r() * clumps.length) | 0];
-    const a = r() * Math.PI * 2, d = Math.pow(r(), 0.6) * cl.R, dx = Math.cos(a) * d, dy = Math.sin(a) * d;
-    const up = -dy / cl.R, edge = d / cl.R;
-    const l = cl.l + up * 7.5 - edge * 3 + (r() - 0.5) * 6;
-    leaves.push({ px: cl.x + dx, py: cl.y + dy, s: 8 + r() * 12, rot: r() * Math.PI * 2, h: cl.h + (r() - 0.5) * 10, sat: 36 + r() * 16, l });
+  // ramitas cortas repartidas por la tarjeta y orientadas más o menos hacia fuera: el borde queda desflecado, con huecos
+  // por los que se ve el cielo, y al solaparse muchas tarjetas la copa se lee como follaje y no como bolas recortadas
+  const N = 512, c = cv(N, N), x = c.getContext('2d'), r = rng(seed), leaves = [];
+  const leaf = (px, py, s, rot, h, l) => leaves.push({ px, py, s, rot, h, sat: 32 + r() * 16, l });
+  for (let k = 0; k < 74; k++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * N * 0.31, n = 5 + ((r() * 5) | 0), st = 11 + r() * 4, h = hue[0] + r() * (hue[1] - hue[0]), l0 = 17 + r() * 9, bend = (r() - 0.5) * 1.6;
+    let px = N / 2 + Math.cos(a) * d * (0.9 + 0.2 * Math.sin(a * 3 + 1)), py = N / 2 + Math.sin(a) * d * (0.85 + 0.2 * Math.sin(a * 2)), an = a + (r() - 0.5) * 2.6;
+    for (let i = 0; i < n; i++) {
+      an += bend / n; px += Math.cos(an) * st; py += Math.sin(an) * st; const up = (N / 2 - py) / (N / 2), m = Math.hypot(px - N / 2, py - N / 2); if (m > N * 0.46) break;
+      for (const sd of [-1, 1]) { const s = 9 + r() * 8; leaf(px + Math.cos(an + sd * 1.2) * s * 0.8, py + Math.sin(an + sd * 1.2) * s * 0.8, s, an + Math.PI / 2 + sd * (0.6 + r() * 0.7), h + (r() - 0.5) * 9, l0 + up * 5 + i * 0.5 + (r() - 0.5) * 6); }
+    }
   }
   // de atrás (en sombra) hacia delante (iluminadas)
   leaves.sort((p, q) => p.l - q.l);
   for (const f of leaves) {
     x.save(); x.translate(f.px, f.py); x.rotate(f.rot);
     x.fillStyle = `hsl(${f.h},${f.sat}%,${f.l}%)`;
-    x.beginPath(); x.moveTo(0, -f.s); x.quadraticCurveTo(f.s * 0.7, 0, 0, f.s); x.quadraticCurveTo(-f.s * 0.7, 0, 0, -f.s); x.fill();
+    x.beginPath(); x.moveTo(0, -f.s); x.quadraticCurveTo(f.s * 0.95, 0, 0, f.s); x.quadraticCurveTo(-f.s * 0.95, 0, 0, -f.s); x.fill();
     x.strokeStyle = `hsla(${f.h},40%,${f.l + 8}%,0.45)`; x.lineWidth = 1; x.beginPath(); x.moveTo(0, -f.s * 0.8); x.lineTo(0, f.s * 0.8); x.stroke();
     x.restore();
   }
