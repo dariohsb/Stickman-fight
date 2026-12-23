@@ -145,7 +145,8 @@ function installAtmosphere(sunDir) {
       float fDen = fogDensity * (0.6 + 0.7 * exp(-fH * 0.08));
       float fogFactor = 1.0 - exp(- fDen * fDen * fD * fD);
       float fSun = pow(max(dot(fDir, ${sun}), 0.0), 6.0);
-      vec3 fCol = mix(fogColor, vec3(1.0, 0.78, 0.55), fSun * 0.5);
+      // bruma azulada a lo lejos y dorada hacia el sol: da profundidad y separa los planos
+      vec3 fCol = mix(mix(fogColor, vec3(0.5, 0.62, 0.78), 0.55 * smoothstep(20.0, 260.0, fD)), vec3(1.0, 0.76, 0.5), fSun * 0.65);
       gl_FragColor.rgb = mix(gl_FragColor.rgb, fCol, fogFactor);
     #else
       float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
@@ -210,7 +211,7 @@ class RaysPass extends Pass {
 }
 // gradación de color final: viñeta, grano de película, leve aberración y tinte cálido
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, tRays: { value: null }, useRays: { value: 0 }, sunUV: { value: new THREE.Vector2(-9, -9) }, sunAmt: { value: 0 }, aspect: { value: 1.6 }, rays: { value: 1 }, rayAmt: { value: 0 }, texel: { value: new THREE.Vector2(1 / 1024, 1 / 576) }, sharp: { value: 0.3 }, time: { value: 0 }, vig: { value: 0.35 }, grain: { value: 0 }, hurt: { value: 0 }, flash: { value: 0 }, sat: { value: 0.88 }, ca: { value: 0.0006 } },
+  uniforms: { tDiffuse: { value: null }, tRays: { value: null }, useRays: { value: 0 }, sunUV: { value: new THREE.Vector2(-9, -9) }, sunAmt: { value: 0 }, aspect: { value: 1.6 }, rays: { value: 1 }, rayAmt: { value: 0 }, texel: { value: new THREE.Vector2(1 / 1024, 1 / 576) }, sharp: { value: 0.3 }, time: { value: 0 }, vig: { value: 0.35 }, grain: { value: 0 }, hurt: { value: 0 }, flash: { value: 0 }, sat: { value: 1.3 }, ca: { value: 0.0006 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `
     uniform sampler2D tDiffuse, tRays; uniform float useRays; uniform vec2 sunUV; uniform float sunAmt, rayAmt, aspect, rays, sharp; uniform vec2 texel; uniform float time, vig, grain, hurt, flash, sat, ca; varying vec2 vUv;
@@ -241,7 +242,9 @@ const GradeShader = {
       if (hurt > 0.01) { vec2 o = d * ca * hurt * 6.0; c.r = mix(c.r, texture2D(tDiffuse, vUv + o).r, 0.8); c.b = mix(c.b, texture2D(tDiffuse, vUv - o).b, 0.8); }
       float l = dot(c, vec3(0.299,0.587,0.114));
       c = mix(vec3(l), c, sat - hurt * 0.5);
-      c *= vec3(1.03, 1.0, 0.94);
+      // contraste suave y tonos partidos: sombras hacia el azul, luces hacia el dorado
+      c = max(c - 0.018, 0.0) * 1.018; c = mix(c, c * c * (3.0 - 2.0 * c), 0.62);
+      { float lt = smoothstep(0.05, 0.75, l); c *= mix(vec3(0.975, 1.0, 1.04), vec3(1.035, 1.0, 0.945), lt); }
       // resplandor del sol y reflejos de la lente
       if (sunAmt > 0.001 || rayAmt > 0.001) {
         vec2 sd = (vUv - sunUV) * vec2(aspect, 1.0); float d = length(sd);
@@ -266,9 +269,12 @@ export class Engine {
     this.canvas = canvas;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
     r.outputColorSpace = THREE.SRGBColorSpace;
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.9;
+    r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.15;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
-    this.scene = new THREE.Scene();
+    // para la sombra basta el cuerpo ligero: los soldados cambian de malla solo mientras se dibuja el mapa de sombras
+    { const base = r.shadowMap.render, was = []; this.shadowSwap = new Set();
+      r.shadowMap.render = (...a) => { was.length = 0; for (const m of this.shadowSwap) { was.push(m, m.geometry); m.geometry = m.userData.shadowGeo; } try { base.apply(r.shadowMap, a); } finally { for (let i = 0; i < was.length; i += 2) was[i].geometry = was[i + 1]; } }; }
+    this.scene = new THREE.Scene(); this.scene.userData.shadowSwap = this.shadowSwap;
     this.camera = new THREE.PerspectiveCamera(72, 1, 0.05, 900);
     this.scene.add(this.camera);
     // arma en primera persona: escena aparte encima de todo (no atraviesa paredes)
@@ -303,10 +309,10 @@ export class Engine {
     // frente a una luz hemisférica aparte, que costaba ~12 % del fotograma
     const gr = new THREE.Mesh(new THREE.CircleGeometry(900, 16), new THREE.MeshBasicMaterial({ color: 0xb89c72 })); gr.rotation.x = -Math.PI / 2; gr.position.y = -5; envScene.add(gr);
     this.envRT = pm.fromScene(envScene, 0.02);
-    s.environment = this.envRT.texture; s.environmentIntensity = 0.4;
+    s.environment = this.envRT.texture; s.environmentIntensity = 0.52;
     pm.dispose();
     // sol con sombras en cascada (ver FitSunShadow); la luz brilla desde su posición hacia el origen
-    const sun = this.sun = new SunLight(0xffd6aa, 2.3);
+    const sun = this.sun = new SunLight(0xffcf9c, 3.1);
     sun.shadow = new FitSunShadow(this.renderer);
     sun.castShadow = true; sun.shadow.bias = -0.00012; sun.shadow.normalBias = 0.03;
     sun.position.copy(this.sunDir).multiplyScalar(100);

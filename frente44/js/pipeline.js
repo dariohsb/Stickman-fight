@@ -79,7 +79,7 @@ export class Pipeline {
           #ifdef BLOOM
             c += texture2D(tBloom, vUv).rgb;
           #endif
-          c = sRGBTransferOETF(vec4(ACESFilmicToneMapping(c), 1.0)).rgb;
+          c = sRGBTransferOETF(vec4(AgXToneMapping(c), 1.0)).rgb;
           gl_FragColor = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0, 1.0); // tramado: sin bandas en el cielo
         }` });
     this.fsq = new FullScreenQuad(this.mat);

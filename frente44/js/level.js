@@ -98,7 +98,7 @@ export function buildLevel(engine, T, q) {
   const parts = {}; // material -> geometrías
   const add = (mat, g) => { (parts[mat] || (parts[mat] = [])).push(g.index ? g : g); };
   const UVS = { stone: 0.5, plaster: 0.33, roof: 0.5, wood: 0.5, cobble: 0.33, sack: 1, metalOlive: 0.5, metalGrey: 0.5, metalBurnt: 0.5, bark: 0.5, dirt: 0.25, darkWood: 0.5, bank: 0.25, shutter: 0.5 };
-  const MATKIND = { stone: 'stone', plaster: 'stone', roof: 'stone', wood: 'wood', darkWood: 'wood', shutter: 'wood', cobble: 'stone', sack: 'sand', metalOlive: 'metal', metalGrey: 'metal', metalBurnt: 'metal', bark: 'wood', dirt: 'dirt', bank: 'dirt' };
+  const MATKIND = { trim: 'stone', slate: 'stone', stone: 'stone', plaster: 'stone', roof: 'stone', wood: 'wood', darkWood: 'wood', shutter: 'wood', cobble: 'stone', sack: 'sand', metalOlive: 'metal', metalGrey: 'metal', metalBurnt: 'metal', bark: 'wood', dirt: 'dirt', bank: 'dirt' };
   // caja visible + colisión
   const solid = (mat, x0, y0, z0, x1, y1, z1, o = {}) => {
     // cajas con los extremos al revés salían con las caras invertidas (negras) y con colisión vacía
@@ -195,6 +195,7 @@ export function buildLevel(engine, T, q) {
           cT += cB * w.y;
           // charcos en el barro: más oscuros, lisos y reflejan el cielo
           float pn = atmN(vW * 0.21) * 0.65 + atmN(vW * 0.63 + 5.3) * 0.35, dW = smoothstep(0.55, 0.9, w.y);
+          dW *= smoothstep(0.985, 0.998, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)); // el agua no se queda en las cuestas
           wet = smoothstep(0.5, 0.62, pn) * dW; pud = smoothstep(0.61, 0.69, pn) * dW;
         }
         if (hC) cT += texture2D(mapC, uC) * w.z;
@@ -357,6 +358,21 @@ export function buildLevel(engine, T, q) {
       if (dmg > 0.5 && si === (seed & 3)) ops.push({ a: s.a0 + len * 0.3, w: 1.8, y0: -1, y1: 2.1 + r() * 0.8 });
       const sd = dmg * (0.5 + r() * 0.8) * (si === (seed >> 2 & 3) ? 1.3 : 0.7);
       profs.push(wall(mat, s.axis, s.fixed, s.a0, s.a1, gy, H, th, ops, Math.min(0.95, sd), seed + si * 101));
+      // recercado de piedra (jambas, dintel y alféizar) donde el muro sigue en pie
+      const pf = profs[profs.length - 1], tr = th / 2, T0 = s.out * (tr - 0.02), T1 = s.out * (tr + 0.045);
+      const Tq = (A0, Y0, A1, Y1, ex = 0) => { const lo = s.fixed + T0, hi = s.fixed + T1 + s.out * ex; if (s.axis === 'x') solid('trim', A0, Y0, lo, A1, Y1, hi, { collide: false }); else solid('trim', lo, Y0, A0, hi, Y1, A1, { collide: false }); };
+      for (const p of ops) {
+        if (!p.win && !p.door) continue;
+        let top = 99; for (let i = Math.max(0, Math.floor((p.a - 0.2 - s.a0) / CELL)); i <= Math.min(pf.length - 1, Math.floor((p.a + p.w + 0.2 - s.a0) / CELL)); i++) top = Math.min(top, pf[i] * CELL);
+        if (top < p.y1 + 0.35) continue;
+        const b = p.door ? 0 : p.y0, jw = 0.17;
+        Tq(p.a - jw, b, p.a, p.y1); Tq(p.a + p.w, b, p.a + p.w + jw, p.y1); Tq(p.a - jw - 0.06, p.y1, p.a + p.w + jw + 0.06, p.y1 + 0.24, 0.01);
+        if (p.win) Tq(p.a - jw - 0.06, p.y0 - 0.12, p.a + p.w + jw + 0.06, p.y0, 0.09);
+      }
+      // cornisa bajo el tejado e imposta entre plantas, solo en fachadas enteras
+      { const lowest = Math.min(...pf) * CELL, e0 = s.axis === 'x' ? s.a0 - 0.07 : s.a0 - th, e1 = s.axis === 'x' ? s.a1 + 0.07 : s.a1 + th;
+        if (lowest > H - 0.5) { Tq(e0, H - 0.3, e1, H - 0.12, 0.03); Tq(e0, H - 0.12, e1, H, 0.1); }
+        if (floors > 1 && lowest > 3.6) Tq(e0, 3.02, e1, 3.18, 0); }
       for (const p of ops) if (p.win) {
         windowDeco(s.axis, s.fixed, p.a, p.w, p.y0, p.y1, s.out, th, seed + p.a * 13, dmg);
         if (p.y0 < 2) info.windows.push({ x: s.axis === 'x' ? p.a + p.w / 2 : s.fixed - s.out * 0.7, z: s.axis === 'x' ? s.fixed - s.out * 0.7 : p.a + p.w / 2, nx: s.axis === 'z' ? s.out : 0, nz: s.axis === 'x' ? s.out : 0, house: o });
@@ -396,6 +412,8 @@ export function buildLevel(engine, T, q) {
         deco('roof', plank); g.dispose();
         world.addRayGeo(plank.clone(), 'stone');
       }
+      // cumbrera de tejas
+      for (const [p0, p1] of pieces) { if (roof === 'broken' && p0 > 0) continue; const L = len * (p1 - p0) + ov * 2 * (roof === 'intact' ? 1 : 0.5), mid = (p0 + p1) / 2 * len - len / 2 - (roof === 'intact' ? 0 : ov / 2), g = new THREE.CylinderGeometry(0.15, 0.15, L, 8, 1); g.rotateZ(Math.PI / 2); if (along === 'z') g.rotateY(Math.PI / 2); g.translate(along === 'x' ? cx + mid : cx, H + rise + 0.09, along === 'z' ? cz + mid : cz); deco('roof', g); }
       // vigas del tejado roto
       if (roof === 'broken') for (let k = 0; k < Math.floor(len / 1.2); k++) {
         if (r() < 0.3) continue;
@@ -417,7 +435,7 @@ export function buildLevel(engine, T, q) {
         g.deleteAttribute('uv'); g.computeVertexNormals(); deco(mat, g);
       }
       // chimenea
-      if (r() < 0.7) { const chx = x0 + w * (0.2 + r() * 0.6), chz = z0 + d * (0.25 + r() * 0.5); solid('stone', chx - 0.35, H, chz - 0.35, chx + 0.35, H + rise + 0.9, chz + 0.35, { move: false }); }
+      if (r() < 0.7) { const chx = x0 + w * (0.2 + r() * 0.6), chz = z0 + d * (0.25 + r() * 0.5); solid('stone', chx - 0.35, H, chz - 0.35, chx + 0.35, H + rise + 0.9, chz + 0.35, { move: false }); solid('trim', chx - 0.43, H + rise + 0.72, chz - 0.43, chx + 0.43, H + rise + 0.86, chz + 0.43, { collide: false }); for (const q of [-0.16, 0.16]) { const g = new THREE.CylinderGeometry(0.1, 0.12, 0.36, 10); g.translate(chx + q, H + rise + 1.06, chz); deco('roof', g); } }
     } else {
       // vigas carbonizadas sueltas sobre los muros
       for (let k = 0; k < 3; k++) { const y = H - 0.6 - r() * 1.2; const g = new THREE.BoxGeometry(w * (0.5 + r() * 0.4), 0.18, 0.18); g.rotateZ((r() - 0.5) * 0.5); g.translate(x0 + w / 2, y, z0 + d * (0.25 + k * 0.25)); deco('darkWood', g); }
@@ -478,6 +496,29 @@ export function buildLevel(engine, T, q) {
     wall('stone', 'x', tz0 + tw - th / 2, tx0, tx0 + tw, 0, TH, th, [{ a: tx0 + 1.9, w: 1.2, y0: 11, y1: 13.5 }, { a: tx0 + 1.6, w: 1.6, y0: -1, y1: 2.6 }], 0.2, 913);
     wall('stone', 'z', tx0 + th / 2, tz0 + th, tz0 + tw - th, 0, TH, th, [{ a: tz0 + 1.6, w: 1.2, y0: 11, y1: 13.5 }], 0.1, 915);
     wall('stone', 'z', tx0 + tw - th / 2, tz0 + th, tz0 + tw - th, 0, TH, th, [{ a: tz0 + 1.6, w: 1.2, y0: 11, y1: 13.5 }], 0.3, 917);
+    // contrafuertes con remate inclinado, arcos ojivales, impostas, rosetón, portada y chapitel de pizarra
+    const butt = (cx, cz, dx, dz, h) => { const w = 0.75, d = 0.85, b = new THREE.BoxGeometry(dx ? d : w, h, dx ? w : d); const p = b.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0 && (dx ? p.getX(i) * dx : p.getZ(i) * dz) > 0) p.setY(i, p.getY(i) - 0.95); b.computeVertexNormals(); b.translate(cx + dx * d / 2, h / 2 - 0.1, cz + dz * d / 2); deco('stone', b);
+      solid('trim', cx + (dx ? (dx > 0 ? 0 : -d - 0.06) : -w / 2 - 0.06), 0, cz + (dz ? (dz > 0 ? 0 : -d - 0.06) : -w / 2 - 0.06), cx + (dx ? (dx > 0 ? d + 0.06 : 0) : w / 2 + 0.06), 0.7, cz + (dz ? (dz > 0 ? d + 0.06 : 0) : w / 2 + 0.06), { collide: false });
+      world.addBox({ x: cx - (dx ? (dx < 0 ? d : 0) : w / 2), y: 0, z: cz - (dz ? (dz < 0 ? d : 0) : w / 2) }, { x: cx + (dx ? (dx > 0 ? d : 0) : w / 2), y: h - 0.6, z: cz + (dz ? (dz > 0 ? d : 0) : w / 2) }, 'stone', { cover: true }); };
+    for (let k = 0; k <= 4; k++) { const z = z0 + 0.4 + k * (z1 - z0 - 0.8) / 4; butt(x0, z, -1, 0, 5.4); if (z < z1 - 7) butt(x1, z, 1, 0, 4.2); }
+    // enjutas del arco: rellenan las esquinas altas del hueco con una curva ojival
+    const arch = (axis, fixed, a, w, yTop, rise2, depth) => { for (const m of [0, 1]) { const s = new THREE.Shape(); s.moveTo(0, 0.02); s.lineTo(0, -rise2); s.quadraticCurveTo(w * 0.06, -rise2 * 0.35, w / 2 + 0.01, 0.02); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 6 }); g.translate(0, yTop, -depth / 2);
+      if (m) { g.scale(-1, 1, 1); g.translate(w, 0, 0); const P = g.attributes.position; for (let t = 0; t < P.count; t += 3) { const v = [0, 1, 2].map(q => [P.getX(t + q), P.getY(t + q), P.getZ(t + q)]); P.setXYZ(t + 1, ...v[2]); P.setXYZ(t + 2, ...v[1]); } }
+      if (axis === 'z') { g.rotateY(-Math.PI / 2); g.translate(fixed, 0, a); } else g.translate(a, 0, fixed); g.computeVertexNormals(); deco('stone', g); } };
+    const snap = (a, w, a0) => { const i0 = Math.ceil((a - a0) / CELL - 0.5 + 1e-6), i1 = Math.floor((a + w - a0) / CELL - 0.5 - 1e-6); return [a0 + i0 * CELL, (i1 - i0 + 1) * CELL]; };
+    for (let k = 0; k < 4; k++) { const c = z0 + (k + 0.5) / 4 * (z1 - z0), [a, w] = snap(c - 0.6, 1.2, z0); arch('z', x0 + th / 2, a, w, 6.4, 1.1, th); for (const s of [-1, 1]) solid('trim', x0 - 0.05, 2.5, c + s * 0.72 - 0.12, x0 + 0.05, 6.6, c + s * 0.72 + 0.12, { collide: false }); solid('trim', x0 - 0.12, 2.35, a - 0.3, x0 + 0.1, 2.55, a + w + 0.3, { collide: false }); }
+    { const c = (x0 + x1) / 2, [a, w] = snap(c - 1, 2, x0 + th); arch('x', z1 - th / 2, a, w, 3.6, 1.5, th);
+      for (const s of [-1, 1]) for (let q = 0; q < 3; q++) { const g = new THREE.CylinderGeometry(0.1, 0.1, 3.3, 10); g.translate(a + w / 2 + s * (w / 2 + 0.14 + q * 0.22), 1.65, z1 + 0.26 - q * 0.09); deco('trim', g); }
+      solid('trim', a - 0.75, 3.3, z1 - 0.02, a + w + 0.75, 3.52, z1 + 0.36, { collide: false }); solid('trim', x0 - 0.05, 4.75, z1 - 0.02, x1 - 0.2, 4.95, z1 + 0.14, { collide: false });
+      // rosetón con tracería
+      const rx = a + w / 2, ry = 6.7; for (const [r1, t1] of [[1.25, 0.14], [0.42, 0.07]]) { const g = new THREE.TorusGeometry(r1, t1, 8, 28); g.translate(rx, ry, z1 + 0.05); deco('trim', g); }
+      for (let q = 0; q < 8; q++) { const g = new THREE.BoxGeometry(0.8, 0.09, 0.1); g.translate(0.82, 0, 0); g.rotateZ(q / 8 * 6.283); g.translate(rx, ry, z1 + 0.05); deco('trim', g); }
+      const gl = new THREE.CircleGeometry(1.24, 24); gl.translate(rx, ry, z1 + 0.025); deco('metalBurnt', gl); }
+    { const cx = tx0 + tw / 2, cz = tz0 + tw / 2; for (const y of [4.6, 9.9, 14.1]) { solid('trim', tx0 - 0.1, y, tz0 - 0.1, tx0 + tw + 0.1, y + 0.22, tz0 + 0.12, { collide: false }); solid('trim', tx0 - 0.1, y, tz0 + tw - 0.12, tx0 + tw + 0.1, y + 0.22, tz0 + tw + 0.1, { collide: false }); solid('trim', tx0 - 0.1, y, tz0, tx0 + 0.12, y + 0.22, tz0 + tw, { collide: false }); solid('trim', tx0 + tw - 0.12, y, tz0, tx0 + tw + 0.1, y + 0.22, tz0 + tw, { collide: false }); }
+      const sp = new THREE.ConeGeometry(tw * 0.78, 7.5, 4, 1); sp.rotateY(Math.PI / 4); sp.translate(cx, 14.3 + 3.75, cz); const sn = sp.toNonIndexed(); sn.computeVertexNormals(); deco('slate', sn);
+      solid('metalBurnt', cx - 0.04, 21.7, cz - 0.04, cx + 0.04, 23.2, cz + 0.04, { collide: false }); solid('metalBurnt', cx - 0.4, 22.6, cz - 0.04, cx + 0.4, 22.68, cz + 0.04, { collide: false }); }
+    // pilastras en las esquinas de la torre
+    for (const [px, pz] of [[tx0, tz0], [tx0 + tw, tz0], [tx0, tz0 + tw], [tx0 + tw, tz0 + tw]]) { const ax = px === tx0 ? -0.08 : -0.5, az = pz === tz0 ? -0.08 : -0.5; for (let y = 0; y < 13.6; y += 0.46) { const e = (Math.round(y / 0.46) % 2) * 0.16; solid('trim', px + ax + (ax < -0.2 ? -e : 0), y, pz + az + (az < -0.2 ? -e : 0), px + ax + 0.58 + (ax < -0.2 ? 0 : e), y + 0.44, pz + az + 0.58 + (az < -0.2 ? 0 : e), { collide: false }); } }
     // plataforma del francotirador en la torre
     solid('wood', tx0 + th, 10.9, tz0 + th, tx0 + tw - th, 11.05, tz0 + tw - th, { move: false });
     info.sniperSpot = { x: tx0 + tw / 2, y: 11.05, z: tz0 + tw / 2 };
@@ -662,9 +703,9 @@ export function buildLevel(engine, T, q) {
   // tarjeta de hojas. c = [cx, cy, cz, R] centro y radio de la copa: las normales apuntan hacia fuera (la copa se ilumina
   // como un volumen) y el interior y la parte baja se oscurecen (sombra propia)
   const _v = new THREE.Vector3();
-  function card(x, y, z, s, k, c) {
+  function card(x, y, z, s, k, c, tone = 1) {
     const g = new THREE.PlaneGeometry(s, s); g.rotateX((R() - 0.5) * 1.2); g.rotateY(R() * Math.PI); g.rotateZ((R() - 0.5) * 0.6); g.translate(x, y, z);
-    const t = TINT[k % 3], v = 0.88 + R() * 0.24, col = new Float32Array(12);
+    const t = TINT[k % 3], v = (0.88 + R() * 0.24) * tone, col = new Float32Array(12);
     const cc = c || [x, y - 0.6, z, 1.2], p = g.attributes.position, nr = g.attributes.normal;
     for (let i = 0; i < 4; i++) {
       _v.set(p.getX(i) - cc[0], (p.getY(i) - cc[1]) * 1.3, p.getZ(i) - cc[2]);
@@ -716,9 +757,11 @@ export function buildLevel(engine, T, q) {
   function tree(x, z, s = 1, dead = false) {
     const y = heightAt(x, z), h = (5.5 + R() * 3) * s, r0 = 0.22 * s;
     if (!dead) aoPts.push([x, z, 3.2 * s, 0.3]); aoPts.push([x, z, 0.9 * s, 0.3]);
-    const tr = new THREE.CylinderGeometry(r0 * 0.6, r0, h, 9, 4); const tp = tr.attributes.position;
+    const tr = new THREE.CylinderGeometry(r0 * 0.6, r0, h, 9, 9); const tp = tr.attributes.position;
     for (let i = 0; i < tp.count; i++) { const yy = tp.getY(i) / h + 0.5; tp.setX(i, tp.getX(i) + Math.sin(yy * 3 + x) * 0.15 * yy); }
-    tr.translate(x, y + h / 2, z); worldUV(tr, 0.5); trunkGeos.push(tr);
+    for (let i = 0; i < tp.count; i++) { const yy = (tp.getY(i) / h + 0.5) * h, k = 1 + 1.1 * Math.exp(-yy / 0.28) * (0.75 + 0.25 * Math.sin(Math.atan2(tp.getZ(i), tp.getX(i)) * 3 + x)); tp.setX(i, tp.getX(i) * k); tp.setZ(i, tp.getZ(i) * k); } // raíces
+    { const uv = tr.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, uv.getY(i) * h * 0.45); }
+    tr.computeVertexNormals(); tr.translate(x, y + h / 2 - 0.08, z); trunkGeos.push(tr);
     for (let b = 0; b < 4; b++) { const a = R() * 6.28, bl = (1.2 + R() * 1.4) * s; const bg = new THREE.CylinderGeometry(0.04 * s, 0.09 * s, bl, 6); bg.translate(0, bl / 2, 0); bg.rotateZ(0.9 + R() * 0.4); bg.rotateY(a); bg.translate(x, y + h * (0.5 + R() * 0.35), z); worldUV(bg, 0.5); trunkGeos.push(bg); }
     world.addBox({ x: x - r0, y, z: z - r0 }, { x: x + r0, y: y + h, z: z + r0 }, 'wood');
     if (dead) return;
@@ -742,8 +785,27 @@ export function buildLevel(engine, T, q) {
   for (let i = 0; i < 16 * tq; i++) tree(84 + i * 3 + R() * 2, -64 + R() * 3, 1 + R() * 0.4, R() < 0.15);
   for (let i = 0; i < 10 * tq; i++) tree(-30 + R() * 70, -68 + R() * 10, 0.9 + R() * 0.5);
   tree(14, -10, 0.85, true); tree(-46, -26, 1.1); tree(-20, -30, 1.0); tree(44, -30, 1.1); tree(46, 24, 1.0); tree(-36, 24, 1.1, true);
-  // bosque lejano (silueta en el horizonte)
-  for (let i = 0; i < 90 * tq; i++) { const a = i / (90 * tq) * Math.PI * 2, rx = 165 + R() * 25, rz = 120 + R() * 20; const x = Math.cos(a) * rx, z = Math.sin(a) * rz; if (Math.abs(x) < 145 && Math.abs(z) < 95) continue; tree(x, z, 1.4 + R() * 0.8); }
+  // bosque lejano: masas de copas grandes en varias filas sobre las lomas (pocas tarjetas y muy grandes: cubre el
+  // horizonte con menos triángulos que los árboles sueltos que había) y setos que parten los prados de las laderas
+  const farTree = (x, z, s) => {
+    const y = heightAt(x, z), k0 = Math.floor(R() * 3), c = [x, y + 3.2 * s, z, 3.9 * s];
+    for (let k = 0; k < 9; k++) { const a = R() * 6.28, rr = Math.sqrt(R()) * 2.5 * s, py = y + (1.3 + R() * 4.6) * s; card(x + Math.cos(a) * rr, py, z + Math.sin(a) * rr, (3.1 + R() * 1.3) * s, (k0 + k) % 3, c); }
+  };
+  for (let row = 0; row < 3; row++) { const nF = Math.round((150 - row * 18) * Math.max(0.7, tq)); for (let i = 0; i < nF; i++) {
+    const a = (i + R() * 0.8) / nF * Math.PI * 2, rx = 158 + row * 17 + R() * 9, rz = 110 + row * 15 + R() * 8, x = Math.cos(a) * rx, z = Math.sin(a) * rz;
+    if (vnoise(x * 0.022 + 5, z * 0.022 + 2, 1e6, 31) < 0.4 - row * 0.06) continue; farTree(x, z, 0.95 + R() * 0.65);
+  } }
+  for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28 + 0.35; for (let k = 0; k < 9; k++) { const t = k / 9, rx = 148 + t * 34, rz = 97 + t * 34; farTree(Math.cos(a + t * 0.12) * rx, Math.sin(a + t * 0.12) * rz, 0.42 + R() * 0.2); } }
+
+  // hiedra que trepa por las esquinas de algunas casas en pie
+  { const r = rng(4411); for (const h of houses) { if ((h.ruin || 0) > 0.36 || r() < 0.25) continue; for (let q = 0; q < 2; q++) {
+    const cx = r() < 0.5 ? 0 : 1, cz = r() < 0.5 ? 0 : 1, ax = r() < 0.5, X = h.x0 + cx * h.w, Z = h.z0 + cz * h.d, sx = cx ? 1 : -1, sz = cz ? 1 : -1, top = 2.2 + r() * ((h.floors || 1) * 3 - 1.2), n = Math.round(top * 13);
+    for (let k = 0; k < n; k++) { const t = Math.pow(r(), 1.25), al = r() * (0.72 - t * 0.42), y = 0.15 + t * top, sc = 0.42 + r() * 0.26; const x = ax ? X - sx * al : X + sx * 0.04, z = ax ? Z + sz * 0.04 : Z - sz * al; card(x, y, z, sc, k % 2, [ax ? x : x - sx * 0.8, y - 0.35, ax ? z - sz * 0.8 : z, 1.0], 0.5 + r() * 0.12); }
+  } } }
+  // cascotes y piedras sueltas junto a los muros y al borde de la calle
+  { const r = rng(909); const rock = (x, z, s, m = 'stone') => { const g = new THREE.IcosahedronGeometry(s, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.75 + 0.5 * hash2(Math.round(p.getX(i) * 997 + p.getZ(i) * 313), Math.round(p.getY(i) * 709)); p.setXYZ(i, p.getX(i) * k * 1.2, p.getY(i) * k * 0.62, p.getZ(i) * k); } g.rotateY(r() * 6); g.computeVertexNormals(); g.translate(x, heightAt(x, z) + s * 0.22, z); deco(m, g); };
+    for (const h of houses) { const n = Math.round(7 + (h.ruin || 0) * 34); for (let k = 0; k < n; k++) { const s = r() < 0.5, d = 0.15 + r() * r() * 1.7, e = r() < 0.5; const x = s ? h.x0 + r() * h.w : e ? h.x0 - d : h.x0 + h.w + d, z = s ? (e ? h.z0 - d : h.z0 + h.d + d) : h.z0 + r() * h.d; rock(x, z, 0.04 + r() * r() * 0.17); } }
+    for (let k = 0; k < 90; k++) { const x = -130 + r() * 260, z = roadZ(x) + (r() < 0.5 ? -1 : 1) * (3.2 + r() * 1.6); rock(x, z, 0.04 + r() * 0.09); } }
 
   // caras de canto de los muros que dan a un hueco de verdad: se descartan las que tienen otro bloque de muro pegado
   {
@@ -776,6 +838,8 @@ export function buildLevel(engine, T, q) {
   const MATS = {
     stone: new THREE.MeshStandardMaterial({ ...T.stone, roughness: 1, metalness: 0 }),
     plaster: new THREE.MeshStandardMaterial({ ...T.plaster, color: 0xcfc6b4, roughness: 1, metalness: 0 }),
+    trim: new THREE.MeshStandardMaterial({ ...T.trim, roughness: 1, metalness: 0 }),
+    slate: new THREE.MeshStandardMaterial({ ...T.roof, color: 0x5d7488, roughness: 0.9, metalness: 0 }),
     roof: new THREE.MeshStandardMaterial({ ...T.roof, roughness: 1, metalness: 0 }),
     wood: new THREE.MeshStandardMaterial({ ...T.wood, roughness: 1, metalness: 0 }),
     darkWood: new THREE.MeshStandardMaterial({ ...T.wood, color: 0x5a4a3c, roughness: 1, metalness: 0 }),
@@ -794,7 +858,10 @@ export function buildLevel(engine, T, q) {
     MATS[k].customProgramCacheKey = () => 'wallbase';
     MATS[k].onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWY = (modelMatrix * vec4(position, 1.0)).y;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(0.58, 0.55, 0.5), vec3(1.0), smoothstep(-0.1, 1.1, vWY));');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <color_fragment>', `#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(0.58, 0.55, 0.5), vec3(1.0), smoothstep(-0.1, 1.1, vWY));
+        { float gr = atmN(vFogWP.xz * 0.9 + vWY * 0.35), st = atmN(vec2(dot(vFogWP.xz, vec2(1.0, 1.31)) * 3.1, vWY * 0.22)); // chorreones, manchas y musgo en la base
+          diffuseColor.rgb *= 1.0 - 0.3 * smoothstep(0.5, 0.95, st * 0.7 + gr * 0.45);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.09, 0.115, 0.045) * (0.6 + gr), smoothstep(0.95, 0.0, vWY + gr * 0.9 - 0.1) * 0.55); }`);
       detailMap(sh, 3.9, 0.45, MATS[k].map);
     };
   }
@@ -883,7 +950,7 @@ export function buildLevel(engine, T, q) {
     gm.onBeforeCompile = (sh) => {
       mipAlpha(sh, 400, 0.4); foliageLight(sh, 0.34); sh.uniforms.uWind = windU; sh.uniforms.uGrassFar = grassFar;
       sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);');
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind, uGrassFar; attribute float rank;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind, uGrassFar; attribute float rank, kind;').replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv.x = (0.01 + vMapUv.x * 0.98 + kind) * 0.5;').replace('#include <begin_vertex>', `#include <begin_vertex>
         vec4 wpg = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float gd = distance(wpg.xz, cameraPosition.xz);
         // ráfagas que recorren el campo más el temblor de cada mata
         float gust = sin(uWind * 1.1 + wpg.x * 0.09 + wpg.z * 0.06) * 0.5 + 0.5, sw = (sin(uWind * 2.0 + wpg.x * 0.25 + wpg.z * 0.18) * 0.1 + 0.12 * gust * gust + sin(uWind * 3.7 + wpg.x) * 0.035);
@@ -901,6 +968,7 @@ export function buildLevel(engine, T, q) {
       const x = B.x0 + R() * (B.x1 - B.x0), z = B.z0 + R() * (B.z1 - B.z0);
       const rz = roadZ(x); if (Math.abs(z - rz) < 4.5) continue;
       if (x > -54 && x < 58 && z > -40 && z < 20 && !(x > 30 && x < 58 && z < -25)) { if (R() < 0.85) continue; }
+      if (x > 0.5 && x < 33.5 && z < -2 && z > -38.5) continue; // la plaza está adoquinada
       if (houses.some(h => x > h.x0 - 0.3 && x < h.x0 + h.w + 0.3 && z > h.z0 - 0.3 && z < h.z0 + h.d + 0.3)) continue;
       if (x > 8 && x < 26 && z > -63 && z < -37) continue;
       if (trenchDist(x, z) < 1.8) continue;
@@ -909,8 +977,10 @@ export function buildLevel(engine, T, q) {
       const s = (0.6 + R() * 0.5) * (0.7 + pt * 0.7); P.set(x, heightAt(x, z) - 0.03, z); Q.setFromAxisAngle(S.set(0, 1, 0), R() * 6.28); S.set(s, s * (0.8 + R() * 0.6), s);
       M4.compose(P, Q, S);
       const v = 0.78 + R() * 0.35, dry = Math.min(1, Math.max(0, vnoise(x * 0.05, z * 0.05, 1e6, 9) * 1.6 - 0.5 + (R() - 0.5) * 0.5)); Col.setRGB(v * (0.86 + dry * 0.5), v * (0.95 + dry * 0.08), v * (0.8 - dry * 0.15));
-      const key = Math.floor(x / CS) + ':' + Math.floor(z / CS); let c = cells.get(key); if (!c) cells.set(key, c = { m: [], c: [], x: (Math.floor(x / CS) + 0.5) * CS, z: (Math.floor(z / CS) + 0.5) * CS });
-      c.m.push(M4.clone()); c.c.push(Col.clone());
+      const key = Math.floor(x / CS) + ':' + Math.floor(z / CS); let c = cells.get(key); if (!c) cells.set(key, c = { m: [], c: [], k: [], x: (Math.floor(x / CS) + 0.5) * CS, z: (Math.floor(z / CS) + 0.5) * CS });
+      // flores: corros en los prados y alguna suelta
+      const fl = R() < (vnoise(x * 0.055 + 70, z * 0.055 + 12, 1e6, 41) > 0.6 ? 0.34 : 0.025); if (fl) Col.setScalar(0.95 + R() * 0.25);
+      c.m.push(M4.clone()); c.c.push(Col.clone()); c.k.push(fl ? 1 : 0);
       n++;
     }
     // hierba por zonas de 30 m; dentro de cada una las matas van en orden aleatorio, así que dibujar solo las primeras
@@ -919,6 +989,7 @@ export function buildLevel(engine, T, q) {
     for (const c of cells.values()) {
       const N = c.m.length, g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(tuftG.attributes)) g.setAttribute(k, a); g.setIndex(tuftG.index);
       g.setAttribute('rank', new THREE.InstancedBufferAttribute(Float32Array.from({ length: N }, (_, i) => i / N), 1));
+      g.setAttribute('kind', new THREE.InstancedBufferAttribute(Float32Array.from(c.k), 1));
       const im = new THREE.InstancedMesh(g, gm, N);
       c.m.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, c.c[i]); });
       im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); info.grass.push({ mesh: im, x: c.x, z: c.z, n: N });

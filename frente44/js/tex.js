@@ -24,7 +24,7 @@ function wrap(raw) {
 export function makeTextures(Q = 1024) { const R = genRaw(Q), T = {}; for (const k of Object.keys(R)) T[k] = wrap(R[k]); return T; }
 // en paralelo en varios núcleos (la carga en móvil era sobre todo esto); si los trabajadores fallan, en el hilo principal
 export async function makeTexturesAsync(Q = 1024) {
-  const names = ['stone', 'plaster', 'roof', 'wood', 'grass', 'dirt', 'gunWood', 'cobble', 'sack', 'metalOlive', 'metalGrey', 'metalBurnt', 'bark'];
+  const names = ['stone', 'trim', 'plaster', 'roof', 'wood', 'grass', 'dirt', 'gunWood', 'cobble', 'sack', 'metalOlive', 'metalGrey', 'metalBurnt', 'bark'];
   const cores = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
   if (cores < 2 || typeof Worker === 'undefined') return makeTextures(Q);
   // reparto equilibrado: las grandes cuestan unas 4 veces más
@@ -90,7 +90,7 @@ export function leafTex(seed = 1, hue = [70, 95]) {
 }
 // mata de hierba
 export function grassTuftTex() {
-  const W = 512, H = 256, c = cv(W, H), x = c.getContext('2d'), r = rng(7);
+  const W = 512, H = 256, c = cv(W * 2, H), x = c.getContext('2d'), r = rng(7);
   // césped alto e irregular: briznas repartidas a lo ancho con altura por grupos y bordes ralos y bajos, para que las
   // matas vecinas se fundan en un prado (sin aspecto de recorte cuadrado ni de planta suelta)
   const top = Array.from({ length: 9 }, () => 0.35 + r() * 0.65);
@@ -102,6 +102,21 @@ export function grassTuftTex() {
     g.addColorStop(0, `hsl(${hue},36%,13%)`); g.addColorStop(0.45, `hsl(${hue},38%,21%)`); g.addColorStop(1, dry ? `hsl(48,36%,${40 + r() * 12}%)` : `hsl(${hue - 6},${36 + r() * 14}%,${28 + r() * 13}%)`);
     x.fillStyle = g; x.beginPath(); x.moveTo(bx - w, H); x.quadraticCurveTo(bx + lean * 0.25 - w * 0.5, H - h * 0.6, bx + lean, H - h); x.quadraticCurveTo(bx + lean * 0.25 + w * 0.8, H - h * 0.6, bx + w, H); x.fill();
   }
+  // mitad derecha: mata con flores silvestres (amapolas, margaritas y botones de oro) sobre tallos finos
+  x.save(); x.beginPath(); x.rect(W + 4, 0, W - 8, H); x.clip();
+  for (let k = 0; k < 90; k++) {
+    const bx = W * (1.06 + r() * 0.88), h = H * (0.2 + r() * 0.4), lean = (r() - 0.5) * 34, w = 1.1 + r() * 1.5, hue = 74 + r() * 24, g = x.createLinearGradient(0, H, 0, H - h);
+    g.addColorStop(0, `hsl(${hue},36%,13%)`); g.addColorStop(1, `hsl(${hue - 6},40%,${30 + r() * 12}%)`);
+    x.fillStyle = g; x.beginPath(); x.moveTo(bx - w, H); x.quadraticCurveTo(bx + lean * 0.25, H - h * 0.6, bx + lean, H - h); x.quadraticCurveTo(bx + lean * 0.25 + w, H - h * 0.6, bx + w, H); x.fill();
+  }
+  for (let k = 0; k < 13; k++) {
+    const bx = W * (1.1 + (k + r()) / 15 * 0.8), h = H * (0.42 + r() * 0.46), px = bx + (r() - 0.5) * 30, py = H - h, kind = r();
+    x.strokeStyle = `hsl(${80 + r() * 15},35%,24%)`; x.lineWidth = 2.4; x.beginPath(); x.moveTo(bx, H); x.quadraticCurveTo(bx, H - h * 0.5, px, py); x.stroke();
+    if (kind < 0.55) { const R = 7 + r() * 4; for (let q = 0; q < 5; q++) { const a = q / 5 * 6.28 + r(); x.fillStyle = `hsl(${3 + r() * 8},${70 + r() * 12}%,${26 + r() * 15}%)`; x.beginPath(); x.ellipse(px + Math.cos(a) * R * 0.45, py + Math.sin(a) * R * 0.35, R * 0.75, R * 0.55, a, 0, 6.28); x.fill(); } x.fillStyle = '#1d1712'; x.beginPath(); x.arc(px, py, 2.2, 0, 6.28); x.fill(); }
+    else if (kind < 0.82) { x.fillStyle = '#cfccbf'; for (let q = 0; q < 9; q++) { const a = q / 9 * 6.28; x.beginPath(); x.ellipse(px + Math.cos(a) * 4.6, py + Math.sin(a) * 3.6, 3.3, 1.7, a, 0, 6.28); x.fill(); } x.fillStyle = '#d9a520'; x.beginPath(); x.arc(px, py, 3.6, 0, 6.28); x.fill(); }
+    else { x.fillStyle = `hsl(48,85%,${48 + r() * 10}%)`; x.beginPath(); x.ellipse(px, py, 4.8, 4, 0, 0, 6.28); x.fill(); x.fillStyle = 'hsl(42,85%,38%)'; x.beginPath(); x.arc(px, py + 1, 2.4, 0, 6.28); x.fill(); }
+  }
+  x.restore();
   return bleedTex(c);
 }
 // humo, destello, chispa, impactos

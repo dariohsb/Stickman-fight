@@ -92,19 +92,25 @@ export function genRaw(Q = 1024, only = null) {
     const bulge = mortar ? 0.05 : 0.35 + Math.min(e, 0.25) * 1.6 + (n2 - 0.5) * 0.25;
     o[0] = r; o[1] = g; o[2] = b; o[3] = bulge; o[4] = mortar ? 0.95 : 0.78 + n2 * 0.2;
   }, { normal: 5 });
+  // caliza labrada lisa para recercados, cornisas y molduras: vetas suaves, poros y suciedad
+  _cur = 'trim'; T.trim = build(M, (u, v, o) => {
+    const n = fbm(u, v, 5, 5, 31), f = fbm(u, v, 40, 3, 33), bed = vn2(u * 6, v * 40, 6, 40, 35), pore = vnoise(u * 120, v * 120, 120, 37) > 0.88 ? 1 : 0, st = clamp01((fbm(u, v, 4, 4, 39) - 0.5) * 3);
+    const t = (0.68 + (n - 0.5) * 0.24 + (bed - 0.5) * 0.06 + (f - 0.5) * 0.12) * (1 - st * 0.22) - pore * 0.1;
+    o[0] = t; o[1] = t * 0.94; o[2] = t * 0.82; o[3] = n * 0.5 + f * 0.35 - pore * 0.35; o[4] = 0.84 + f * 0.14;
+  }, { normal: 2.5 });
   // revoque desconchado con piedra debajo y manchas de humedad
   _cur = 'plaster'; T.plaster = build(S, (u, v, o) => {
     const n = fbm(u, v, 4, 6, 41), n2 = fbm(u, v, 16, 4, 43), stain = fbm(u, v, 5, 5, 47), fine = fbm(u, v, 64, 2, 53);
     // desconchones pocos y grandes, de borde irregular (no manchas repartidas por todo el muro)
     const chip = fbm(u, v, 3, 5, 49) * 0.75 + fbm(u, v, 9, 4, 50) * 0.25 + (fbm(u, v, 30, 3, 55) - 0.5) * 0.1;
-    if (chip > 0.7) {
+    if (chip > 0.655) {
       masonry(u, v, 10, 13, tmp2); const id = tmp2[0], e = tmp2[1];
       const t = 0.5 + id * 0.15 + (n2 - 0.5) * 0.2;
       const mo = e < 0.07;
       o[0] = mo ? 0.5 : t * 0.95; o[1] = mo ? 0.48 : t * 0.86; o[2] = mo ? 0.43 : t * 0.72;
       o[3] = mo ? 0.0 : 0.15 + Math.min(e, 0.2); o[4] = 0.9;
     } else {
-      const edge = clamp01((0.7 - chip) * 30);
+      const edge = clamp01((0.655 - chip) * 30);
       // revoque: tono que varía suavemente, grano fino de arena y chorreones verticales de suciedad
       let t = 0.8 + (n - 0.5) * 0.1 + (n2 - 0.5) * 0.05 + (fine - 0.5) * 0.06;
       let r = t * 1.0, g = t * 0.955, b = t * 0.86;
@@ -141,19 +147,18 @@ export function genRaw(Q = 1024, only = null) {
   }, { normal: 3 });
   // hierba de pasto normando
   _cur = 'grass'; T.grass = build(S, (u, v, o) => {
-    // césped: briznas finas y alargadas en varias direcciones (no un moteado), restos secos y algo de trébol
-    const n = fbm(u, v, 6, 5, 81), dry = fbm(u, v, 3, 4, 85), fine = fbm(u, v, 40, 3, 87);
-    const b1 = vn2(u * 300, v * 90, 300, 90, 83), b2 = vn2(u * 110, v * 280, 110, 280, 84), b3 = vn2((u + v) * 170, (u - v) * 60, 170, 60, 86);
-    const blade = Math.max(b1, b2 * 0.95, b3 * 0.9);
-    const d = clamp01((dry - 0.45) * 2.6), clover = clamp01((fbm(u, v, 9, 3, 88) - 0.62) * 5) * (1 - d);
-    let r = mix(0.2, 0.4, d), g = mix(0.34, 0.36, d), b = mix(0.1, 0.15, d);
-    r = mix(r, 0.17, clover * 0.6); g = mix(g, 0.36, clover * 0.6); b = mix(b, 0.13, clover * 0.6);
-    // las puntas de las briznas, más claras; el fondo entre ellas, algo más oscuro (pero no negro)
-    const k = (0.8 + n * 0.3) * (0.84 + blade * 0.3) * (0.95 + (fine - 0.5) * 0.12);
-    const tip = clamp01((blade - 0.72) * 4) * (0.5 + d * 0.5);
-    r = r * k + tip * 0.05; g = g * k + tip * 0.05; b = b * k + tip * 0.02;
-    o[0] = r; o[1] = g; o[2] = b; o[3] = blade * 0.55 + n * 0.3 + fine * 0.15; o[4] = 0.88 + d * 0.08;
-  }, { normal: 1.4 });
+    // césped corto: capas de briznas finas cuya dirección gira poco a poco (sin trama de tejido), restos secos y trébol
+    const n = fbm(u, v, 6, 5, 81), dry = fbm(u, v, 3, 4, 85), fine = fbm(u, v, 72, 3, 87), wx = (fbm(u, v, 7, 3, 82) - 0.5) * 0.09, wy = (fbm(u, v, 7, 3, 80) - 0.5) * 0.09;
+    const b1 = vn2((u + wx) * 340, (v + wy) * 70, 340, 70, 83), b2 = vn2((u + wy) * 80, (v + wx) * 320, 80, 320, 84), b3 = vn2((u + v + wx) * 230, (u - v + wy) * 60, 230, 60, 86), b4 = vn2((u - v + wy) * 230, (u + v + wx) * 60, 230, 60, 89);
+    const m1 = clamp01((fbm(u, v, 14, 2, 78) - 0.38) * 4), m2 = clamp01((fbm(u, v, 14, 2, 79) - 0.38) * 4);
+    const blade = Math.max(mix(b1, b3, m1), mix(b2, b4, m2) * 0.96);
+    const d = clamp01((dry - 0.45) * 2.6), clover = clamp01((fbm(u, v, 9, 3, 88) - 0.62) * 5) * (1 - d), soil = clamp01((0.42 - blade) * 5) * clamp01((fbm(u, v, 5, 3, 90) - 0.42) * 4);
+    let r = mix(0.235, 0.41, d), g = mix(0.33, 0.37, d), b = mix(0.115, 0.17, d);
+    r = mix(r, 0.18, clover * 0.6); g = mix(g, 0.35, clover * 0.6); b = mix(b, 0.13, clover * 0.6);
+    const k = (0.78 + n * 0.32) * (0.72 + blade * 0.46) * (0.94 + (fine - 0.5) * 0.3), tip = clamp01((blade - 0.74) * 4) * (0.4 + d * 0.6);
+    r = mix(r * k + tip * 0.07, 0.2, soil * 0.6); g = mix(g * k + tip * 0.065, 0.165, soil * 0.6); b = mix(b * k + tip * 0.03, 0.11, soil * 0.6);
+    o[0] = r; o[1] = g; o[2] = b; o[3] = blade * 0.5 + n * 0.5 + fine * 0.2; o[4] = 0.9 + d * 0.08;
+  }, { normal: 1.0 });
   // barro y tierra removida
   _cur = 'dirt'; T.dirt = build(S, (u, v, o) => {
     const n = fbm(u, v, 5, 6, 91), n2 = fbm(u, v, 24, 3, 93), peb = vnoise(u * 90, v * 90, 90, 95);
@@ -173,32 +178,29 @@ export function genRaw(Q = 1024, only = null) {
     o[0] = 0.3 * t; o[1] = 0.16 * t; o[2] = 0.08 * t;
     o[3] = ring * 0.15 + fine * 0.05; o[4] = 0.55 + Math.pow(ring, 6) * 0.2 + fine * 0.1;
   }, { normal: 1.2 });
-  // adoquines
+  // adoquines: hiladas de piedras labradas a mano, casi rectangulares, con esquinas redondeadas y tamaños desiguales
   _cur = 'cobble'; T.cobble = build(S, (u, v, o) => {
-    const N = 12; let best = 9, second = 9, bid = 0;
-    const x = u * N, y = v * N, xi = Math.floor(x), yi = Math.floor(y);
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-      const cx = xi + i, cy = yi + j, wx = ((cx % N) + N) % N, wy = ((cy % N) + N) % N;
-      const px = cx + 0.25 + hash(wx, wy, 101) * 0.5, py = cy + 0.25 + hash(wx, wy, 103) * 0.5;
-      const d = Math.hypot((x - px) * 1.15, y - py);
-      if (d < best) { second = best; best = d; bid = hash(wx, wy, 105); } else if (d < second) second = d;
-    }
-    const e = second - best, n = fbm(u, v, 16, 4, 107), dirt = fbm(u, v, 4, 4, 109), pit = fbm(u, v, 48, 3, 111);
-    const joint = e < 0.08;
-    // canto redondeado (perfil de cúpula), no un bisel recto: sin el anillo claro de losa facetada
-    const er = clamp01((e - 0.08) / 0.3), dome = 1 - (1 - er) * (1 - er);
-    // cada piedra con su tono (granito gris, arenisca más cálida, alguna más oscura) y desgaste más claro en lo alto
-    const warm = hash(bid * 977, 3, 113), dark = bid > 0.85 ? 0.78 : 1;
-    let t = (0.4 + bid * 0.12 + (n - 0.5) * 0.1 + (pit - 0.5) * 0.06) * dark * (0.93 + dome * 0.1);
-    let r = t * mix(0.95, 1.05, warm), g = t * mix(0.93, 0.95, warm), b = t * mix(0.9, 0.8, warm);
-    if (joint) {
-      // juntas con tierra y, donde hay humedad, algo de musgo
-      const moss = clamp01((fbm(u, v, 7, 3, 115) - 0.55) * 4);
-      r = mix(0.2, 0.17, moss); g = mix(0.17, 0.22, moss); b = mix(0.13, 0.1, moss);
-    }
-    const dd = clamp01((dirt - 0.5) * 2); r = mix(r, 0.3, dd * 0.4); g = mix(g, 0.25, dd * 0.4); b = mix(b, 0.18, dd * 0.4);
-    o[0] = r; o[1] = g; o[2] = b; o[3] = joint ? e * 1.5 : 0.12 + dome * 0.7 + (pit - 0.5) * 0.08; o[4] = joint ? 1 : 0.7 - dome * 0.12 + n * 0.18;
-  }, { normal: 3.5 });
+    const rows = 18, wob = (vnoise(u * 9, v * 9, 9, 101) - 0.5) * 0.35, wob2 = (vnoise(u * 30, v * 30, 30, 102) - 0.5) * 0.12;
+    const y = v * rows + wob, row = Math.floor(y), rs = ((row % rows) + rows) % rows, fy = y - row;
+    const cols = 11 + Math.floor(hash(rs, 1, 103) * 4), x = u * cols + hash(rs, 2, 103) + wob2, xi = Math.floor(x);
+    // juntas verticales desplazadas al azar: cada piedra tiene su ancho
+    const jt = (k) => k + (hash(((k % cols) + cols) % cols, rs, 104) - 0.5) * 0.42;
+    let c = xi; if (x < jt(xi)) c = xi - 1; else if (x >= jt(xi + 1)) c = xi + 1;
+    const x0 = jt(c), x1 = jt(c + 1), cid = ((c % cols) + cols) % cols, bid = hash(cid, rs, 105), W = (x1 - x0) * rows / cols;
+    const px = ((x - x0) / (x1 - x0) - 0.5) * W, py = fy - 0.5, hw = W / 2 - 0.07, hh = 0.43 - hash(cid, rs, 106) * 0.05, rad = 0.2;
+    // distancia con signo a un rectángulo redondeado
+    const qx = Math.abs(px) - hw + rad, qy = Math.abs(py) - hh + rad, sd = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rad + wob2 * 0.4;
+    const n = fbm(u, v, 16, 4, 107), pit = fbm(u, v, 56, 3, 111), dirt = fbm(u, v, 4, 4, 109), grit = vnoise(u * 220, v * 220, 220, 117);
+    const er = clamp01(-sd / 0.2), dome = 1 - (1 - er) * (1 - er), stone = clamp01(-sd * 22 + 0.5);
+    const tilt = ((hash(cid, rs, 118) - 0.5) * px + (hash(cid, rs, 119) - 0.5) * py) * 0.35, lift = (hash(cid, rs, 120) - 0.5) * 0.12;
+    const warm = hash(bid * 977, 3, 113), dk = bid > 0.88 ? 0.76 : bid < 0.1 ? 1.14 : 1;
+    const t = (0.375 + bid * 0.1 + (n - 0.5) * 0.16 + (pit - 0.5) * 0.14 + (grit - 0.5) * 0.05) * dk * (0.86 + dome * 0.18);
+    let r = t * mix(0.94, 1.08, warm), g = t * mix(0.95, 0.98, warm), b = t * mix(0.97, 0.84, warm);
+    const moss = clamp01((fbm(u, v, 6, 4, 115) - 0.5) * 5), jr = mix(0.25, 0.17, moss) * (0.75 + pit * 0.5), jg = mix(0.215, 0.215, moss) * (0.75 + pit * 0.5), jb = mix(0.165, 0.09, moss) * (0.75 + pit * 0.5);
+    r = mix(jr, r, stone); g = mix(jg, g, stone); b = mix(jb, b, stone);
+    const dd = clamp01((dirt - 0.52) * 2.4) * 0.45; r = mix(r, 0.29, dd); g = mix(g, 0.245, dd); b = mix(b, 0.18, dd);
+    o[0] = r; o[1] = g; o[2] = b; o[3] = mix(0.1 + pit * 0.12, 0.3 + dome * 0.42 + tilt + lift + (pit - 0.5) * 0.16 + (n - 0.5) * 0.1, stone); o[4] = mix(0.98, 0.72 - dome * 0.16 + n * 0.2, stone);
+  }, { normal: 5 });
   // sacos terreros de arpillera
   _cur = 'sack'; T.sack = build(M, (u, v, o) => {
     const w = (Math.sin(u * Math.PI * 2 * 90) * Math.sin(v * Math.PI * 2 * 90)) * 0.5 + 0.5;
@@ -218,13 +220,13 @@ export function genRaw(Q = 1024, only = null) {
   _cur = 'metalOlive'; T.metalOlive = metal([0.24, 0.26, 0.17], 121);
   _cur = 'metalGrey'; T.metalGrey = metal([0.27, 0.28, 0.28], 131);
   _cur = 'metalBurnt'; T.metalBurnt = metal([0.12, 0.1, 0.09], 141);
-  // corteza
+  // corteza: placas alargadas separadas por grietas profundas, con liquen
   _cur = 'bark'; T.bark = build(M, (u, v, o) => {
-    const n = vnoise(u * 18, v * 3, 3, 151) * 0.6 + fbm(u, v, 12, 4, 153) * 0.4;
-    const ridge = Math.abs(n - 0.5) * 2;
-    const t = 0.18 + ridge * 0.18;
-    o[0] = t * 1.0; o[1] = t * 0.88; o[2] = t * 0.72; o[3] = ridge; o[4] = 0.95;
-  }, { normal: 6 });
+    const w = (fbm(u, v, 6, 3, 150) - 0.5) * 0.16, a = vn2((u + w) * 14, v * 4, 14, 4, 151), b1 = vn2((u - w) * 26, v * 7, 26, 7, 152), f = fbm(u, v, 40, 3, 153);
+    const crack = Math.min(Math.abs(a - 0.5) * 3.2, Math.abs(b1 - 0.5) * 4.2 + 0.15), pl = clamp01(crack * 1.5), li = clamp01((fbm(u, v, 5, 4, 155) - 0.56) * 6) * pl;
+    const t = (0.1 + pl * 0.24) * (0.8 + f * 0.4);
+    o[0] = mix(t * 1.0, 0.36, li * 0.5); o[1] = mix(t * 0.86, 0.38, li * 0.5); o[2] = mix(t * 0.7, 0.29, li * 0.5); o[3] = pl * 0.8 + f * 0.25; o[4] = 0.95;
+  }, { normal: 7 });
   _only = null;
   for (const k of Object.keys(T)) if (!T[k]) delete T[k];
   return T;

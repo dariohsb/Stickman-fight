@@ -46,19 +46,38 @@ function stockShape(pts, thick) {
 // manos y mangas: la derecha en la empuñadura, la izquierda bajo el guardamanos
 function arms(P, lh, rh, short) {
   const { L, B, C } = P;
+  // mano que rodea la pieza: palma, cuatro dedos de tres falanges doblados alrededor, nudillos y pulgar
+  const bone = (a, b, r) => { const d = b.clone().sub(a), g = new THREE.CapsuleGeometry(r, d.length(), 4, 9); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); L.skin.push(g); };
   const hand = (x, y, z, grip, left) => {
-    const g = new THREE.SphereGeometry(0.042, 12, 9); g.scale(0.9, 0.8, 1.25); g.translate(x, y, z); L.skin.push(g);
-    for (let f = 0; f < 4; f++) { const fg = new THREE.CapsuleGeometry(0.0105, 0.045, 3, 6); fg.rotateZ(Math.PI / 2); fg.rotateY(left ? 0.2 : -0.2); fg.translate(x + (left ? 0.03 : -0.03) * (grip ? 1 : 0.5), y + 0.01 - f * 0.004, z - 0.035 + f * 0.022); L.skin.push(fg); }
-    const th = new THREE.CapsuleGeometry(0.012, 0.04, 3, 6); th.rotateX(Math.PI / 2.4); th.translate(x + (left ? -0.03 : 0.03), y + 0.025, z - 0.03); L.skin.push(th);
+    const m = left ? -1 : 1, V = (a, b, c) => new THREE.Vector3(x + a * m, y + b, z + c);
+    // dorso y palma
+    const p = new RoundedBoxGeometry(0.034, 0.066, 0.084, 4, 0.016); p.rotateZ(m * (left ? 0.75 : 0.35)); p.translate(x + m * 0.024, y - 0.004, z + 0.004); L.skin.push(p);
+    const heel = new THREE.SphereGeometry(0.03, 12, 9); heel.scale(0.85, 1, 1.15); heel.translate(x + m * 0.02, y - 0.02, z + 0.034); L.skin.push(heel);
+    const R0 = [0.0098, 0.0103, 0.01, 0.0086], len = [0.92, 1, 0.96, 0.8];
+    for (let f = 0; f < 4; f++) {
+      const fz = -0.034 + f * 0.0205, l = len[f], sag = f * 0.0015;
+      // de los nudillos, por debajo de la pieza, hasta asomar por el otro lado
+      const a = V(0.036, 0.012 - sag, fz), b = V(0.03, -0.024 * l - sag, fz - 0.003), c = V(0.002, -0.036 * l - sag, fz - 0.005), d = V(-0.026 * l, -0.02 - sag, fz - 0.004), e = V(-0.031 * l, 0.002 - sag, fz - 0.002);
+      if (left) { bone(b, c, R0[f] * 1.08); bone(c, d, R0[f]); bone(d, e, R0[f] * 0.92); bone(a, b, R0[f] * 1.12); }
+      else { bone(a, b, R0[f] * 1.12); bone(b, c, R0[f] * 1.05); bone(c, d, R0[f] * 0.95); }
+    }
+    bone(V(0.03, 0.012, 0.03), V(0.03, 0.034, 0.004), 0.0125); bone(V(0.03, 0.034, 0.004), V(left ? 0.024 : 0.012, 0.042, -0.024), 0.0108);
   };
-  // antebrazos (manga y puño) hacia la cámara
+  // antebrazos (manga y puño) hacia la cámara: tela con pliegues que se acumulan junto al puño
   const arm = (hx, hy, hz, ex, ey, ez) => {
     const a = new THREE.Vector3(hx, hy, hz), b = new THREE.Vector3(ex, ey, ez), d = b.clone().sub(a), len = d.length();
-    const cuff = new THREE.CylinderGeometry(0.043, 0.046, 0.05, 12); cuff.translate(0, 0.07, 0);
-    const sl = new THREE.CylinderGeometry(0.05, 0.062, len, 14); sl.translate(0, len / 2 + 0.07, 0);
-    const wr = new THREE.CylinderGeometry(0.03, 0.034, 0.08, 10); wr.translate(0, 0.03, 0);
+    const cuff = new THREE.CylinderGeometry(0.0405, 0.043, 0.036, 18, 1); cuff.translate(0, 0.068, 0);
+    const sl = new THREE.CylinderGeometry(0.064, 0.042, len, 26, 30, true); sl.translate(0, len / 2 + 0.076, 0);
+    const p = sl.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const yy = p.getY(i) - 0.076, an = Math.atan2(p.getZ(i), p.getX(i)), near = Math.exp(-yy * 7);
+      const fold = Math.sin(yy * 95 + Math.sin(an * 2 + 1.3) * 2.2 + an) * (0.0012 + near * 0.0032) + Math.sin(yy * 38 - an * 2) * 0.0022 + Math.sin(an * 3 + yy * 20) * 0.0016, k = 1 + (fold + 0.003 * near) / Math.hypot(p.getX(i), p.getZ(i));
+      p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k);
+    }
+    sl.computeVertexNormals(); { const uv = sl.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.6, uv.getY(i) * len * 4.5); }
+    const wr = new THREE.CylinderGeometry(0.031, 0.026, 0.09, 14); wr.translate(0, 0.03, 0);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-    for (const [k, g] of [['cloth', sl], ['dark', cuff], ['skin', wr]]) { g.applyQuaternion(q); g.translate(hx, hy, hz); L[k].push(g); }
+    for (const [k, g] of [['cloth', sl], ['cloth', cuff], ['skin', wr]]) { g.applyQuaternion(q); g.translate(hx, hy, hz); L[k].push(g); }
   };
   hand(rh[0], rh[1], rh[2], true, false); arm(rh[0], rh[1] - 0.01, rh[2] + 0.03, rh[0] + 0.1, rh[1] - 0.2, rh[2] + 0.55);
   hand(lh[0], lh[1], lh[2], true, true); arm(lh[0], lh[1] - 0.02, lh[2] + 0.02, lh[0] - 0.22, lh[1] - 0.24, lh[2] + 0.5);
@@ -66,14 +85,14 @@ function arms(P, lh, rh, short) {
 
 export function buildViewmodels(T) {
   // nogal barnizado (capa de laca con su propio brillo), acero fosfatado y pavonado
-  const wood = new THREE.MeshStandardMaterial({ map: T.gunWood.map, normalMap: T.gunWood.normalMap, roughnessMap: T.gunWood.roughnessMap, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 1, metalness: 0, envMapIntensity: 0.3 });
+  const wood = new THREE.MeshStandardMaterial({ map: T.gunWood.map, normalMap: T.gunWood.normalMap, roughnessMap: T.gunWood.roughnessMap, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 1, metalness: 0, envMapIntensity: 0.3, color: 0xc08a6a });
   const mats = {
     // acero fosfatado (gris mate, se ve su forma con cualquier luz) y pavonado (más oscuro y con algo de brillo)
-    wood, metal: new THREE.MeshStandardMaterial({ map: T.metalGrey.map, normalMap: T.metalGrey.normalMap, normalScale: new THREE.Vector2(0.4, 0.4), color: 0x70747a, roughness: 0.55, metalness: 0.45 }),
+    wood, metal: new THREE.MeshStandardMaterial({ map: T.metalGrey.map, normalMap: T.metalGrey.normalMap, normalScale: new THREE.Vector2(0.4, 0.4), color: 0x5c6066, roughness: 0.5, metalness: 0.45 }),
     dark: new THREE.MeshStandardMaterial({ map: T.metalGrey.map, color: 0x3c3f45, roughness: 0.45, metalness: 0.55 }),
     brass: new THREE.MeshStandardMaterial({ color: 0xc8a050, roughness: 0.3, metalness: 1 }),
-    cloth: new THREE.MeshStandardMaterial({ map: T.sack.map, color: 0x7d7a58, roughness: 0.95 }),
-    skin: new THREE.MeshStandardMaterial({ color: 0xa87a62, roughness: 0.7 })
+    cloth: new THREE.MeshStandardMaterial({ map: T.sack.map, normalMap: T.sack.normalMap, normalScale: new THREE.Vector2(0.35, 0.35), color: 0x8f8a62, roughness: 0.95 }),
+    skin: new THREE.MeshStandardMaterial({ color: 0x9c6b4c, roughness: 0.62 })
   };
   const out = {};
   // ---- M1 Garand ----

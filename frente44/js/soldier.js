@@ -2,6 +2,7 @@
 // cinemática inversa de brazos para sujetar el arma y caída animada al morir
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const U = 0.0268; // 1 unidad del modelo en metros (el modelo mide ~66 u)
 const TAU = Math.PI * 2;
@@ -29,7 +30,9 @@ export function mergeParts(parts) {
   out.computeBoundingSphere();
   return out;
 }
-const Box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+// en el cuerpo (de cerca) las piezas de lona y cuero llevan los cantos redondeados
+const Box = (w, h, d) => { const m = Math.min(w, h, d); return BODY && !LOW && m >= 0.8 ? new RoundedBoxGeometry(w, h, d, 1, m * 0.34) : new THREE.BoxGeometry(w, h, d); };
+let BODY = false;
 // LOW: versión de pocos polígonos para soldados lejanos (mismas piezas y huesos, la mitad de segmentos)
 let LOW = false;
 const lo = (n, min) => LOW ? Math.max(min, Math.round(n * 0.5)) : n;
@@ -39,6 +42,14 @@ const Cyl = (t, b, h, s = 12) => new THREE.CylinderGeometry(t, b, h, lo(s, 5));
 const RX = Math.PI / 2;
 // perfil de revolución [radio, altura] de abajo arriba: formas orgánicas sin aristas
 const Lathe = (prof, seg = 14) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), lo(seg, 6));
+// tela con pliegues: el perfil de revolución se subdivide y se ondula (arrugas en diagonal, más marcadas donde dobla)
+const Cloth = (prof, seg = 16, amp = 0.05, kx = 0) => {
+  if (LOW) return Lathe(prof, seg);
+  const pts = []; for (let i = 0; i < prof.length - 1; i++) { const n = Math.max(1, Math.round(Math.abs(prof[i + 1][1] - prof[i][1]) / 0.9)); for (let k = 0; k < n; k++) { const t = k / n; pts.push([prof[i][0] + (prof[i + 1][0] - prof[i][0]) * t, prof[i][1] + (prof[i + 1][1] - prof[i][1]) * t]); } } pts.push(prof[prof.length - 1]);
+  const g = Lathe(pts, seg), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x); const k = 1 + amp * (Math.sin(y * 1.55 + Math.sin(a * 2 + kx) * 1.7 + a) * 0.6 + Math.sin(y * 0.8 - a * 3 + kx * 2) * 0.5); p.setX(i, x * k); p.setZ(i, z * k); }
+  g.computeVertexNormals(); return g;
+};
 // cabeza: esfera deformada (mandíbula más estrecha, mentón adelantado, sienes planas)
 function headGeo() {
   const g = new THREE.SphereGeometry(6.5, lo(22, 6), lo(16, 5)), p = g.attributes.position;
@@ -73,13 +84,13 @@ function helmetGeo(kind) {
 }
 
 const UNIF = {
-  ally: { tunic: '#6b6646', tunic2: '#5c583c', pants: '#585238', web: '#8c7f5c', boots: '#4a3424', legg: '#9a8d68', helmet: '#3f4430', skin: ['#c4977a', '#b58669', '#a67858', '#74503a'], hair: ['#3a2a1c', '#6b4a2b', '#2a2018', '#9a7044'] },
-  axis: { tunic: '#62655c', tunic2: '#575b52', pants: '#54574f', web: '#1c1a18', boots: '#141312', legg: null, helmet: '#4d514c', skin: ['#c99e80', '#bb8f70', '#ad8262'], hair: ['#5a4630', '#2a2018', '#a07850', '#3a2a1c'] }
+  ally: { tunic: '#5c5538', tunic2: '#504b31', pants: '#4a4530', web: '#6f6645', boots: '#3a281b', legg: '#6d6447', helmet: '#373b29', skin: ['#c4977a', '#b58669', '#a67858', '#74503a'], hair: ['#3a2a1c', '#6b4a2b', '#2a2018', '#9a7044'] },
+  axis: { tunic: '#53584f', tunic2: '#4a4f47', pants: '#484b44', web: '#1c1a18', boots: '#141312', legg: null, helmet: '#4d514c', skin: ['#c99e80', '#bb8f70', '#ad8262'], hair: ['#5a4630', '#2a2018', '#a07850', '#3a2a1c'] }
 };
 const cache = new Map();
 function bodyParts(team, v, low) {
   const key = team + v + (low ? 'L' : ''); let P = cache.get(key); if (P) return P;
-  LOW = !!low; try { P = buildBody(team, v, key); } finally { LOW = false; }
+  LOW = !!low; BODY = true; try { P = buildBody(team, v, key); } finally { LOW = BODY = false; }
   cache.set(key, P); return P;
 }
 function buildBody(team, v, key) {
@@ -90,6 +101,8 @@ function buildBody(team, v, key) {
   const lip = shade(skin, 0.68);
   const pelvis = [
     { g: Lathe([[0.01, 23.6], [6.0, 24.2], [7.2, 26.4], [7.7, 29], [7.4, 31.4], [0.01, 32]]), s: [0.7, 1, 1], c: pants },
+    // faldón de la guerrera por debajo del cinturón
+    { g: Cloth([[8.5, 26.2], [8.35, 28], [8.0, 30.5], [7.5, 32.4]], 20, 0.035, h % 7), s: [0.72, 1, 1], c: cloth, grad: (x, y) => 0.72 + Math.min(1, (32 - y) / 5) * 0.28 },
     { g: Box(11.2, 2.4, 17), t: [0, 32.6, 0], c: web },
     { g: Box(0.8, 2.4, 3), t: [5.8, 32.6, 0], c: team === 'ally' ? '#8a8060' : '#6a6a62' }
   ];
@@ -99,11 +112,12 @@ function buildBody(team, v, key) {
   else { pelvis.push({ g: Cyl(2.6, 2.6, 9, 12), r: [0, 0, 0.2], t: [-6, 26, 3], c: '#4f5642' }); pelvis.push({ g: Box(3, 6, 7), t: [-5.5, 28, -6], c: '#5a5a48' }); }
   const torso = [
     // tronco: cintura, pecho ancho y caída de hombros
-    { g: Lathe([[0.01, -1], [6.8, -1], [7.1, 2], [7.7, 6], [8.7, 10], [9.3, 13.5], [9.2, 16.5], [8.4, 19], [6.4, 21], [3.4, 22.4], [0.01, 22.6]], 18), s: [0.62, 1, 0.92], c: cloth },
+    { g: Cloth([[0.01, -1], [7.0, -1], [7.5, 2], [8.1, 6], [8.9, 10], [9.4, 13.5], [9.3, 16.5], [8.5, 19], [6.6, 21], [3.6, 22.6], [0.01, 22.9]], 22, 0.028, h % 5), s: [0.63, 1, 0.92], c: cloth, grad: (x, y, z) => (0.7 + 0.3 * Math.min(1, Math.max(0, y + 1) / 5)) * (1 - 0.3 * Math.max(0, Math.min(1, (Math.abs(z) - 6.6) / 2)) * (y < 16 ? 1 : 0)) },
     { g: Sph(3.1, 12, 9), s: [1, 0.85, 1], t: [-0.2, 19.4, -8.8], c: cloth },
     { g: Sph(3.1, 12, 9), s: [1, 0.85, 1], t: [-0.2, 19.4, 8.8], c: cloth },
     { g: Lathe([[2.9, 20.5], [2.7, 23], [2.4, 26.5], [0.01, 26.6]], 12), t: [0.3, 0, 0], c: skin },
-    { g: Box(5.5, 2.2, 11.5), t: [2.2, 21.6, 0], c: shade(cloth, 0.85) }, // cuello de la guerrera
+    { g: new THREE.TorusGeometry(3.3, 1.15, lo(8, 4), lo(18, 8)), r: [RX, 0.0, -0.22], t: [0.5, 21.9, 0], s: [1, 1, 1], c: shade(cloth, 0.8) }, // cuello de la guerrera
+    { g: Box(1.1, 4.2, 2.6), r: [0.5, 0, 0.35], t: [4.3, 19.8, 1.9], c: shade(cloth, 0.88) }, { g: Box(1.1, 4.2, 2.6), r: [-0.5, 0, 0.35], t: [4.3, 19.8, -1.9], c: shade(cloth, 0.88) },
     // bolsillos de pecho con solapa
     { g: Box(1, 4, 4), t: [5.6, 12.5, -4.2], c: shade(cloth, 0.9) }, { g: Box(1.2, 1.3, 4.3), t: [5.8, 14.8, -4.2], c: shade(cloth, 0.8) },
     { g: Box(1, 4, 4), t: [5.6, 12.5, 4.2], c: shade(cloth, 0.9) }, { g: Box(1.2, 1.3, 4.3), t: [5.8, 14.8, 4.2], c: shade(cloth, 0.8) },
@@ -111,14 +125,14 @@ function buildBody(team, v, key) {
   ];
   // correajes (tirantes en Y)
   for (const s of [-1, 1]) {
-    torso.push({ g: Box(1.2, 22, 2.2), r: [s * 0.18, 0, 0], t: [5.4, 11, s * 4.6], c: web });
-    torso.push({ g: Box(1.2, 22, 2.2), r: [-s * 0.18, 0, 0], t: [-5.4, 11, s * 3.2], c: web });
+    torso.push({ g: Box(0.9, 17, 1.7), r: [s * 0.1, 0, -0.05], t: [5.55, 9, s * 4.9], c: web }); torso.push({ g: Box(0.9, 7, 1.7), r: [s * 0.12, 0, 0.82], t: [3.6, 19.2, s * 5.3], c: web });
+    torso.push({ g: Box(0.9, 20, 1.7), r: [-s * 0.18, 0, 0], t: [-5.4, 11, s * 3.2], c: web });
   }
   if (team === 'ally') { torso.push({ g: Box(5, 11, 12), t: [-7.2, 12, 0], c: '#7d7354' }); torso.push({ g: Cap(2.6, 10, 3, 8), r: [RX, 0, 0], t: [-7.8, 19, 0], c: '#5d5a44' }); } // mochila y manta
   else torso.push({ g: Box(3.5, 7, 9), t: [-6.5, 13, 0], c: '#3e4034' });
   const head = [
     // cara: cráneo deformado, pómulos, arco de las cejas, nariz y mentón; barba incipiente en la mandíbula
-    { g: headGeo(), t: [0, 6.6, 0], c: skin, grad: (x, y) => (y < 5.2 && x > 1.5 ? 0.9 : 1), gradB: 1.04 },
+    { g: headGeo(), t: [0, 6.6, 0], c: skin, grad: (x, y) => (y < 5.2 && x > 1.5 ? 0.84 : 1) * (y > 7.4 ? 0.62 + 0.38 * Math.max(0, 1 - (y - 7.4) / 1.6) : 1), gradB: 1.04 },
     { g: Sph(4.1, 14, 10), s: [1.05, 0.78, 0.92], t: [1.6, 2.7, 0], c: skin, grad: (x) => (x > 2 ? 0.88 : 0.95), gradB: 1.05 },
     { g: Sph(1.9, 10, 8), s: [0.9, 0.85, 1.15], t: [4.9, 1.2, 0], c: skin, grad: () => 0.9, gradB: 1.05 },
     { g: Cyl(0.55, 1.05, 2.9, 6), r: [0, 0, -0.32], t: [6.35, 5.3, 0], c: skin },
@@ -139,20 +153,21 @@ function buildBody(team, v, key) {
   head.push({ g: helmetGeo(team === 'ally' ? 'm1' : 'ger'), t: [0, 9.2, 0], c: u.helmet });
   for (const s of [-1, 1]) head.push({ g: Box(0.5, 8, 0.6), r: [s * 0.1, 0, 0.15], t: [2.2, 4.5, s * 6.2], c: team === 'ally' ? '#6c6248' : '#1a1816' });
   if (team === 'ally' && (h >> 8) % 3 === 0) head.push({ g: Box(16, 0.4, 16.5), t: [0, 13, 0], s: [1, 1, 1], c: '#4f523a' }); // red del casco
-  const thigh = [{ g: Lathe([[0.01, -15.4], [3.0, -15], [3.3, -12], [3.8, -6], [4.3, -1.5], [3.9, 1], [0.01, 1.8]]), c: pants }];
+  const thigh = [{ g: Cloth([[0.01, -15.4], [3.0, -15], [3.3, -12], [3.8, -6], [4.3, -1.5], [3.9, 1], [0.01, 1.8]], 16, 0.05, 1), c: pants, grad: (x, y, z) => 0.86 + 0.14 * Math.min(1, -y / 8) }];
   const shin = [
-    { g: Lathe([[0.01, -13], [2.6, -12.5], [2.7, -9], [3.3, -4.5], [3.4, -2], [3.1, 0.5], [0.01, 1.3]]), c: pants },
-    { g: Box(8.6, 3.6, 5.6), t: [1.9, -12.8, 0], c: boots },
-    { g: Sph(2.9, 8, 6), s: [1, 0.6, 0.95], t: [5.6, -13.4, 0], c: boots }
+    { g: Cloth([[0.01, -13], [2.6, -12.5], [2.7, -9], [3.3, -4.5], [3.4, -2], [3.1, 0.5], [0.01, 1.3]], 16, 0.06, 3), c: pants },
+    // bota: caña, empeine, puntera redonda y suela
+    { g: Cap(2.55, 4.6, 5, 12), r: [0, 0, RX], s: [1, 1, 1], t: [2.1, -12.7, 0], c: boots }, { g: Sph(2.75, 12, 9), s: [1.15, 0.78, 1], t: [5.3, -13.0, 0], c: boots },
+    { g: Cyl(3.0, 2.8, 3.4, 12), t: [0.1, -11.4, 0], c: boots }, { g: Box(9.6, 0.9, 5.3), t: [2.4, -14.7, 0], c: shade(boots, 0.55) }
   ];
   if (team === 'ally') shin.push({ g: Cyl(3.45, 3.0, 7, 12), t: [0, -8.5, 0], c: u.legg });
   else shin.push({ g: Cyl(3.55, 3.2, 10, 14), t: [0, -7.5, 0], c: boots });
-  const upper = [{ g: Lathe([[0.01, -12], [2.4, -11.4], [2.6, -8], [2.85, -3], [2.8, 0], [0.01, 1.6]]), c: cloth }];
+  const upper = [{ g: Cloth([[0.01, -12.4], [2.5, -11.6], [2.75, -8], [3.1, -3], [3.3, 0], [3.0, 1.3], [2.1, 2.5], [0.01, 3.1]], 16, 0.06, 2), c: cloth }];
   const fore = [
-    { g: Lathe([[0.01, -10.6], [2.1, -10], [2.5, -6], [2.75, -2], [2.6, 0.5], [0.01, 1.2]]), c: cloth },
+    { g: Cloth([[0.01, -10.6], [2.1, -10], [2.5, -6], [2.8, -2], [2.7, 0.5], [0.01, 1.3]], 16, 0.075, 5), c: cloth },
     { g: Cyl(2.8, 2.8, 1.6, 10), t: [0, -10, 0], c: shade(cloth, 0.85) },
-    { g: Sph(2.85, 10, 8), s: [0.8, 1.2, 0.7], t: [0.4, -12.6, 0], c: skin },
-    { g: Box(1.6, 3.4, 1.6), r: [0, 0, 0.6], t: [1.9, -11.6, 0], c: skin }
+    { g: Box(3.0, 4.2, 1.9), t: [0.4, -12.4, 0], c: skin }, { g: Box(3.0, 2.6, 2.1), r: [0, 0, 0.5], t: [0.9, -14.2, 0], c: shade(skin, 0.9) },
+    { g: Cap(0.62, 2.2, 3, 7), r: [0, 0, 0.7], t: [2.1, -12.0, 0.5], c: skin }
   ];
   const hg = mergeParts(head); hg.scale(0.78, 0.78, 0.78); hg.translate(0, 0.2, 0);
   P = { pelvis: mergeParts(pelvis), torso: mergeParts(torso), head: hg, thigh: mergeParts(thigh), shin: mergeParts(shin), upper: mergeParts(upper), fore: mergeParts(fore) };
@@ -229,30 +244,37 @@ function ik(sh, el, target, pole) {
 
 // detalle de tela: variación de tono y trama fina sobre el color por vértice (programa compartido)
 function clothDetail(mat) {
-  mat.customProgramCacheKey = () => 'cloth2';
+  mat.customProgramCacheKey = () => 'cloth4';
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float gunK; varying vec3 vCP; varying float vGun;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCP = position; vGun = gunK;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vCP; varying float vGun;
+      varying vec3 vCP; varying float vGun; vec3 cloG = vec3(0.0);
       float cH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-      float cN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(mix(cH(i), cH(i + vec3(1,0,0)), f.x), mix(cH(i + vec3(0,1,0)), cH(i + vec3(1,1,0)), f.x), f.y),
-                   mix(mix(cH(i + vec3(0,0,1)), cH(i + vec3(1,0,1)), f.x), mix(cH(i + vec3(0,1,1)), cH(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+      // ruido de valor con su gradiente exacto (yzw): un solo cálculo da el tono y el relieve
+      vec4 cN(vec3 p) { vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
+        float a = cH(i), b = cH(i + vec3(1,0,0)), c = cH(i + vec3(0,1,0)), d = cH(i + vec3(1,1,0)), e = cH(i + vec3(0,0,1)), g = cH(i + vec3(1,0,1)), h = cH(i + vec3(0,1,1)), k = cH(i + vec3(1,1,1));
+        float k1 = b - a, k2 = c - a, k3 = e - a, k4 = a - b - c + d, k5 = a - c - e + h, k6 = a - b - e + g, k7 = -a + b + c - d + e - g - h + k;
+        return vec4(a + k1 * u.x + k2 * u.y + k3 * u.z + k4 * u.x * u.y + k5 * u.y * u.z + k6 * u.z * u.x + k7 * u.x * u.y * u.z,
+          du * vec3(k1 + k4 * u.y + k6 * u.z + k7 * u.y * u.z, k2 + k5 * u.z + k4 * u.x + k7 * u.z * u.x, k3 + k6 * u.x + k5 * u.y + k7 * u.x * u.y)); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      { float n = cN(vCP * 0.35) * 0.6 + cN(vCP * 1.3) * 0.4; float weave = sin(vCP.x * 9.0 + vCP.y * 9.0) * sin(vCP.y * 9.0 - vCP.z * 9.0);
-        diffuseColor.rgb *= mix(0.84 + n * 0.26 + weave * 0.025, 1.0, vGun); }`)
+      { vec4 n1 = cN(vCP * vec3(0.4, 0.26, 0.4)), n2 = cN(vCP * 1.1 + 7.0); float n = n1.x * 0.6 + n2.x * 0.4; float tz = length(vViewPosition); cloG = (n1.yzw * vec3(0.4, 0.26, 0.4) + n2.yzw * 0.33) * (1.0 - vGun) * (1.0 - smoothstep(8.0, 22.0, tz)); float weave = sin(vCP.x * 9.0 + vCP.y * 9.0) * sin(vCP.y * 9.0 - vCP.z * 9.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.33))) * vec3(1.62, 1.66, 1.62), uFar * 0.75); diffuseColor.rgb *= mix(0.74 + n * 0.42 + weave * 0.03, 1.0, vGun); }`)
+      // arrugas y bultos de la tela: relieve sacado del gradiente del mismo ruido (sin texturas ni ruido extra)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), R1 = cross(sy, normal), R2 = cross(normal, sx); float dt = dot(sx, R1);
+        normal = normalize(abs(dt) * normal - sign(dt) * (dot(cloG, dFdx(vCP)) * R1 + dot(cloG, dFdy(vCP)) * R2) * 0.02); }`)
       // el arma: más lisa y algo metálica (antes era otra malla con su propio material)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.5, vGun);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, 0.35, vGun);')
-      .replace('#include <common>', '#include <common>\nuniform float uRim, uFogK;')
+      .replace('#include <common>', '#include <common>\nuniform float uRim, uFogK, uFar;')
       // luz de contorno: separa la silueta del fondo (más fuerte cuanto más lejos)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      { float fr = 1.0 - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vec3(0.95, 0.9, 0.8) * pow(fr, 1.8) * uRim; }`)
+      { float fr = 1.0 - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vec3(0.95, 0.9, 0.8) * pow(fr, 1.8) * uRim * smoothstep(3.0, 26.0, length(vViewPosition)); }`)
       // la niebla afecta menos a los soldados para que se distingan a distancia
       .replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace('float fogFactor = 1.0 - exp(- fDen * fDen * fD * fD);', 'float fogFactor = (1.0 - exp(- fDen * fDen * fD * fD)) * uFogK;'));
-    sh.uniforms.uRim = mat.userData.uRim; sh.uniforms.uFogK = mat.userData.uFogK;
+    sh.uniforms.uRim = mat.userData.uRim; sh.uniforms.uFogK = mat.userData.uFogK; sh.uniforms.uFar = mat.userData.uFar;
   };
-  mat.userData.uRim = { value: 0.12 }; mat.userData.uFogK = { value: 1 };
+  mat.userData.uRim = { value: 0.12 }; mat.userData.uFogK = { value: 1 }; mat.userData.uFar = { value: 0 };
 }
 
 export class Soldier {
@@ -300,6 +322,7 @@ export class Soldier {
     };
     this.geoHi = skinGeo(P); this.geoLo = skinGeo(bodyParts(o.team, (o.seed || 0) % 6, true)); this.lowOn = false;
     const sm = this.skin = new THREE.SkinnedMesh(this.geoHi, mat); sm.castShadow = true; sm.receiveShadow = true;
+    sm.userData.shadowGeo = this.geoLo; this.swap = scene.userData.shadowSwap; if (this.swap) this.swap.add(sm);
     root.add(sm); sm.updateMatrixWorld(true); sm.bind(new THREE.Skeleton(bones));
     sm.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 30, 0), 80); // holgada: cubre también el cuerpo caído
     this.meshes.push(sm);
@@ -415,11 +438,11 @@ export class Soldier {
   // nivel de detalle: lejos no proyecta sombra; muy lejos no se dibuja. El contorno y la niebla reducida hacen que
   // un soldado se distinga del fondo (más cuanto más lejos) sin parecer un objeto brillante de cerca
   lod(dist) {
-    // a partir de ~25 m, el cuerpo de pocos polígonos (con margen para que no alterne en el límite)
-    const low = this.lowOn ? dist > 22 : dist > 26; if (low !== this.lowOn) { this.lowOn = low; this.skin.geometry = low ? this.geoLo : this.geoHi; }
-    const vis = dist < 260, sh = dist < 45, k = Math.min(1, Math.max(0, (dist - 10) / 70)); this.mat.userData.uRim.value = 0.2 + k * 0.6; this.mat.userData.uFogK.value = 1 - k * 0.7; this.g.visible = vis; if (sh !== this.shadowOn) { this.shadowOn = sh; for (const m of this.meshes) m.castShadow = sh; } }
+    // a partir de ~20 m, el cuerpo de pocos polígonos (con margen para que no alterne en el límite)
+    const low = this.lowOn ? dist > 17 : dist > 20; if (low !== this.lowOn) { this.lowOn = low; this.skin.geometry = low ? this.geoLo : this.geoHi; }
+    const vis = dist < 260, sh = dist < 45, k = Math.min(1, Math.max(0, (dist - 10) / 70)); this.mat.userData.uRim.value = 0.2 + k * (this.team === 'axis' ? 0.75 : 0.6); /* el enemigo lejano se aclara a gris pálido: destaca sobre la calzada y la hierba */ this.mat.userData.uFar.value = this.team === 'axis' ? Math.min(1, Math.max(0, (dist - 8) / 25)) : 0; this.mat.userData.uFogK.value = 1 - k * 0.7; this.g.visible = vis; if (sh !== this.shadowOn) { this.shadowOn = sh; for (const m of this.meshes) m.castShadow = sh; } }
   setHit(v) { this.mat.emissive.setRGB(v * 0.5, 0, 0); }
-  dispose(scene) { scene.remove(this.g); this.mat.dispose(); this.skin.skeleton.dispose(); }
+  dispose(scene) { scene.remove(this.g); if (this.swap) this.swap.delete(this.skin); this.mat.dispose(); this.skin.skeleton.dispose(); }
 }
 const _z = new THREE.Vector3(0, 0, 1);
 const _pR = new THREE.Vector3(0, -0.6, 1), _pL = new THREE.Vector3(0, -1, -0.7);
