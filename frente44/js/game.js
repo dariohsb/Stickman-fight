@@ -223,7 +223,11 @@ export class Game {
     grp.add(new THREE.Sprite(_flashMat()), new THREE.Mesh(fx.trGeo, fx.trMat), new THREE.Mesh(geoC, this.dropMatGet()));
     for (const k of Object.keys(G)) if (G[k] && G[k].isMaterial) grp.add(new THREE.Mesh(box, G[k]));
     grp.traverse(o => { o.frustumCulled = false; o.castShadow = o.isMesh; });
-    try { r.compile(grp, cam, this.scene); } catch (e) { }
+    // se compilan para el búfer intermedio donde se dibuja la escena (espacio de color lineal), no para la pantalla:
+    // si no, son otra variante y se volvían a compilar en mitad de la partida
+    const comp = this.app.engine.composer, prevRT = r.getRenderTarget();
+    try { if (comp) r.setRenderTarget(comp.readBuffer); r.compile(grp, cam, this.scene); } catch (e) { }
+    r.setRenderTarget(prevRT);
     box.dispose(); geoC.dispose();
   }
   dropWeapon(key, x, z, ammo) {
@@ -347,7 +351,7 @@ export class Game {
     // ¿le da el sol al arma?
     this.sunT -= dt; if (this.sunT <= 0) { this.sunT = 0.25; this.sunVis = !this.world.raycast(eye, e.sunDir, 200); }
     cam.updateMatrixWorld();
-    const sdc = e.sunDir.clone().transformDirection(cam.matrixWorldInverse);
+    const sdc = (this._sdc || (this._sdc = new THREE.Vector3())).copy(e.sunDir).transformDirection(cam.matrixWorldInverse);
     this.vm.update(dt, { ads: p.ads, sprint: p.sprint && p.bobAmp > 0.3, dYaw: Input.mdx * 0.002, dPitch: -Input.mdy * 0.002, bobPh: p.walk, bobAmp: p.bobAmp, t: this.time, sunDirCam: sdc, sunVis: this.sunVis, adsSpeed: p.def.mode === 'bolt' ? 9 : 12 });
     this.hurtFlash = Math.max(0, this.hurtFlash - dt * 0.6);
     this.flash = Math.max(0, this.flash - dt * 1.2);

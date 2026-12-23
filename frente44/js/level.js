@@ -12,7 +12,7 @@ const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
 export function roadZ(x) { return x < -50 ? Math.sin((x + 50) * 0.035) * 6 : x > 58 ? Math.sin((x - 58) * 0.04) * 5 : 0; }
 const TRENCH = [[60, -9], [64, -16], [60, -24], [65, -32], [61, -41], [64, -50]];
 const CRATERS = [[-84, 18, 4, 1.1], [-78, -22, 5, 1.3], [-66, 30, 3.5, 0.9], [-104, -12, 3, 0.8], [-58, -14, 3, 0.8], [-30, 10.5, 2.2, 0.5], [12, 2, 2.5, 0.6], [38, -14, 2.4, 0.6], [80, -18, 4.5, 1.2], [96, 10, 4, 1], [88, -42, 5, 1.3], [110, -20, 3.5, 0.9], [74, 28, 3, 0.8], [-112, 40, 4, 1.0], [52, 24, 3, 0.8]];
-function segDist(px, pz, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(px - ax - dx * t, pz - az - dz * t); }
+function segDist(px, pz, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz))); const ex = px - ax - dx * t, ez = pz - az - dz * t; return Math.sqrt(ex * ex + ez * ez); }
 function trenchDist(x, z) { let d = 1e9; for (let i = 0; i < TRENCH.length - 1; i++) d = Math.min(d, segDist(x, z, TRENCH[i][0], TRENCH[i][1], TRENCH[i + 1][0], TRENCH[i + 1][1])); return d; }
 
 export function heightAt(x, z) {
@@ -24,7 +24,8 @@ export function heightAt(x, z) {
   // colinas al fondo, fuera de la zona jugable
   const edge = Math.max(0, Math.abs(z) - 75) + Math.max(0, Math.abs(x) - 128);
   h += 18 * ss(0, 45, edge) + (vnoise(x * 0.03 + 7, z * 0.03 + 3, 1e6, 11) - 0.5) * 9 * ss(0, 30, edge);
-  for (const [cx, cz, r, d] of CRATERS) { const q = Math.hypot(x - cx, z - cz) / r; if (q < 1.35) h += q < 1 ? -d * (1 - q * q) : d * 0.35 * Math.sin((q - 1) / 0.35 * Math.PI); }
+  // (bucle por índice y sin Math.hypot: se llama cada fotograma por cada soldado y no debe crear basura)
+  for (let i = 0; i < CRATERS.length; i++) { const C = CRATERS[i], dx = x - C[0], dz = z - C[1], r = C[2], d = C[3], q = Math.sqrt(dx * dx + dz * dz) / r; if (q < 1.35) h += q < 1 ? -d * (1 - q * q) : d * 0.35 * Math.sin((q - 1) / 0.35 * Math.PI); }
   const td = trenchDist(x, z); if (td < 1.6) h -= 1.55 * ss(1.6, 0.85, td);
   return h;
 }

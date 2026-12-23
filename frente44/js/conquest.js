@@ -78,7 +78,7 @@ export class Conquest {
     const o = this._fo; o.position.set(p.x, p.y + 1.6 + k * 4.9, p.z); o.rotation.set(0, rot, 0); o.updateMatrix();
     this.flags.setMatrixAt(p.fi, o.matrix); this.flags.instanceMatrix.needsUpdate = true;
     this.flags.setColorAt(p.fi, p.col); this.flags.instanceColor.needsUpdate = true;
-    const ca = this.rings.geometry.attributes.color, [a, n] = p.rv;
+    const ca = this.rings.geometry.attributes.color, a = p.rv[0], n = p.rv[1];
     if (ca.getX(a) !== p.col.r || ca.getY(a) !== p.col.g || ca.getZ(a) !== p.col.b) { for (let i = a; i < a + n; i++) ca.setXYZ(i, p.col.r, p.col.g, p.col.b); ca.needsUpdate = true; }
   }
   // ---------- refuerzos ----------

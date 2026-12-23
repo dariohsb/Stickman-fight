@@ -98,13 +98,27 @@ function showMenu() {
 }
 // solo los paneles del menú principal (antes también ocultaba los de pausa y fin de misión, que quedaban vacíos)
 function setPanel(id) { for (const p of document.querySelectorAll('#menu .panel')) p.hidden = p.dataset.p !== id; }
+// el primer fotograma de la partida era el más lento (13 sombreadores por compilar, las rutas de todos los bots...):
+// se hace aquí, al pulsar, con lo que suele estar oculto (marcas, etiquetas) visible un momento para compilarlo también.
+// Lo de este bloque no llega a verse: la pantalla solo muestra el último dibujo de la tarea, el normal
+function prewarm() {
+  const e = app.engine, g = app.game, hid = [];
+  try {
+    g.update(1e-4); e.followSun(g.p.pos);
+    e.scene.userData.warming = true;
+    e.scene.traverse(o => { if (!o.visible && (o.isMesh || o.isPoints || o.isSprite)) { o.visible = true; hid.push(o); } });
+    e.render(0, { viewmodel: true });
+  } catch (err) { console.warn(err); }
+  for (const o of hid) o.visible = false; e.scene.userData.warming = false;
+  try { e.render(0, { viewmodel: true }); } catch (err) { }
+}
 function startMission() {
   app.audio.init();
   if (app.game) { app.game.dispose(); app.game = null; }
   app.fx.reset();
   const lo = app.settings.loadout === 'asalto' ? ['thompson', 'colt'] : ['garand', 'colt'];
   app.game = new Game(app, { diff: app.settings.diff, loadout: lo, mode: app.mode });
-  app.game.warmShaders();
+  app.game.warmShaders(); prewarm();
   $('#menu').hidden = true; $('#pause').hidden = true; $('#end').hidden = true; app.hud.show(true);
   app.state = 'playing'; app.portraitT = 0; document.body.classList.remove('paused', 'needRotate'); document.body.classList.add('playing'); Input.resetTouch();
   if (isTouch) { $('#touch').hidden = false; goFull(); }

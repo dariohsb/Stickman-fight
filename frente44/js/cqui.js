@@ -92,7 +92,7 @@ export class BattleUI {
     const w = this.g.world, c = document.createElement('canvas'); c.width = w.nw; c.height = w.nh;
     const x = c.getContext('2d'), img = x.createImageData(w.nw, w.nh), d = img.data;
     for (let j = 0; j < w.nh; j++) for (let i = 0; i < w.nw; i++) {
-      const k = j * w.nw + i, o = k * 4, blk = w.nblk[k], h = w.heightAt(w.b.x0 + i + 0.5, w.b.z0 + j + 0.5);
+      const k = j * w.nw + i, o = k * 4, blk = w.nblk[k], h = w.nhgt ? w.nhgt[k] : w.heightAt(w.b.x0 + i + 0.5, w.b.z0 + j + 0.5);
       const t = Math.max(0, Math.min(1, h / 8));
       if (blk) { d[o] = 52; d[o + 1] = 46; d[o + 2] = 38; } else { d[o] = 92 + t * 40; d[o + 1] = 104 + t * 30; d[o + 2] = 70 + t * 18; }
       d[o + 3] = 255;

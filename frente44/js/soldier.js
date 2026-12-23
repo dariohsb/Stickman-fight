@@ -209,6 +209,7 @@ export function gunModel(kind) {
 }
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4();
+const _up = new THREE.Vector3(), _ikT = new THREE.Vector3(), _gl = [0, 0, 0]; // temporales reutilizados (sin basura por fotograma)
 const DOWN = new THREE.Vector3(0, -1, 0);
 const UA = 11.5, FA = 12.6; // longitudes de brazo
 
@@ -219,7 +220,7 @@ function ik(sh, el, target, pole) {
   const cosA = (UA * UA + L * L - FA * FA) / (2 * UA * L), sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
   const bend = _v2.copy(pole).addScaledVector(d, -pole.dot(d)).normalize();
   const E = _v3.copy(S).addScaledVector(d, cosA * UA).addScaledVector(bend, sinA * UA);
-  const upDir = E.clone().sub(S).normalize();
+  const upDir = _up.copy(E).sub(S).normalize();
   sh.quaternion.setFromUnitVectors(DOWN, upDir);
   const handW = _v2.copy(S).addScaledVector(d, L).sub(E).normalize();
   _q.copy(sh.quaternion).invert(); handW.applyQuaternion(_q);
@@ -364,7 +365,7 @@ export class Soldier {
       this.showGun(true);
       this.placeGun(this.aimK, pitch);
       this.ikArm(this.shR, this.elR, gi.grips.r, _pR);
-      if (this.reloadK > 0.05) { const t = s.t * 5; const tgt = new THREE.Vector3(gi.grips.l[0] - 4 * this.reloadK, gi.grips.l[1] - 6 * this.reloadK + Math.sin(t) * 1.2 * this.reloadK, gi.grips.l[2]); this.ikArm(this.shL, this.elL, tgt.toArray(), _pL); }
+      if (this.reloadK > 0.05) { const t = s.t * 5; _gl[0] = gi.grips.l[0] - 4 * this.reloadK; _gl[1] = gi.grips.l[1] - 6 * this.reloadK + Math.sin(t) * 1.2 * this.reloadK; _gl[2] = gi.grips.l[2]; this.ikArm(this.shL, this.elL, _gl, _pL); }
       else this.ikArm(this.shL, this.elL, gi.grips.l, _pL);
     }
     if (this.flash) { this.flash.visible = this.flashT > 0; this.flashT -= dt; if (this.flash.visible) this.flash.material.rotation = Math.random() * 6; }
@@ -385,7 +386,7 @@ export class Soldier {
   ikArm(sh, el, grip, pole) {
     this.gun.updateMatrix();
     const t = _v3.set(grip[0], grip[1], grip[2]).applyMatrix4(this.gun.matrix);
-    const tt = t.clone();
+    const tt = _ikT.copy(t); // ik() usa _v3 por dentro
     ik(sh, el, tt, pole);
   }
   throwPose() {

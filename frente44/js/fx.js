@@ -60,7 +60,7 @@ class Particles {
     }
     const g = this.mesh.geometry; g.instanceCount = w;
     // solo se sube a la GPU la parte usada del búfer (antes, el búfer entero en cada fotograma)
-    if (w || this.lastN) for (const [a, k] of [[g.attributes.ip, 3], [g.attributes.isz, 2], [g.attributes.ic, 4]]) { a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(w, 1) * k); a.needsUpdate = true; }
+    if (w || this.lastN) { const n = Math.max(w, 1), A = g.attributes; for (const a of [A.ip, A.isz, A.ic]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } }
     this.lastN = w;
   }
 }
@@ -173,7 +173,11 @@ export class FX {
         if (r() < 0.25) this.smoke.emit({ x: f.x, y: f.y + 1, z: f.z, vx: wind.x * 0.6, vy: 1.6 + r(), vz: wind.z * 0.6, life: 0, max: 3 + r() * 2, s0: 0.6, s1: 3, rot: r() * 6, vr: 0.2, r: 0.12, g: 0.11, b: 0.1, a: 0.5, drag: 0.3, fin: 0.15 }); }
     }
     // las luces de fuego van a los dos incendios más cercanos a la cámara
-    const near = this.fires.map(f => [f, cam.position.distanceToSquared(_v.set(f.x, f.y, f.z))]).sort((a, b) => a[1] - b[1]);
+    // (sin arrays nuevos por fotograma: se reutiliza la lista y se recalcula la distancia en cada fuego)
+    const near = this._near || (this._near = []);
+    if (this._nearSrc !== this.fires || near.length !== this.fires.length) { this._nearSrc = this.fires; near.length = 0; for (const f of this.fires) near.push([f, 0]); }
+    for (const e of near) e[1] = cam.position.distanceToSquared(_v.set(e[0].x, e[0].y, e[0].z));
+    near.sort((a, b) => a[1] - b[1]);
     this.fireLights.forEach((l, i) => { const e = near[i]; if (!e || e[1] > 45 * 45) { l.intensity = 0; l.position.set(0, -500, 0); return; } const f = e[0]; l.position.set(f.x, f.y + 0.8, f.z); l.intensity = (6 + Math.sin(this.time * 17 + f.x) * 1.5 + Math.sin(this.time * 31) * 1) * f.s; });
     for (const s of this.smokers) {
       s.acc += dt * 4 * s.s * this.qp;

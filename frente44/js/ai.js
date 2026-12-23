@@ -94,11 +94,18 @@ export class Bot {
   }
   takeCover(found) { if (this.cover) this.cover.taken = null; this.cover = found.c; this.peek = found.peek; found.c.taken = this; this.goTo(found.c.x, found.c.z); }
   goTo(x, z) { const p = this.g.world.path(this.pos.x, this.pos.z, x, z); this.path = p; this.pi = 1; this.dest = { x, z }; return !!p; }
+  // estado que se pasa al modelo: el mismo objeto cada fotograma (antes uno nuevo por soldado y fotograma)
+  mstate(dead, crouch, aim, alert) {
+    const s = this._ms || (this._ms = {}); s.x = this.pos.x; s.y = this.pos.y; s.z = this.pos.z; s.yaw = this.yaw; s.t = this.g.time;
+    if (dead) { s.dead = true; s.hitDir = this.hitDir; s.pitch = s.vx = s.vz = s.crouch = s.aim = s.reload = s.alert = undefined; }
+    else { s.dead = undefined; s.hitDir = undefined; s.pitch = this.pitch; s.vx = this.vel.x; s.vz = this.vel.z; s.crouch = crouch; s.aim = aim; s.reload = this.reloadT > 0; s.alert = alert; }
+    return s;
+  }
   // ---------- actualización ----------
   update(dt) {
     const g = this.g, m = this.model;
     if (this.tag) { const td = Math.hypot(this.pos.x - g.p.pos.x, this.pos.z - g.p.pos.z); this.tag.visible = this.alive && td > 5 && td < 150; if (this.tag.visible) { this.tag.position.set(this.pos.x, this.pos.y + (this.crouchK() > 0.5 ? 1.45 : 2.0) + td * 0.004, this.pos.z); this.tag.opacity = Math.min(0.85, (td - 5) / 8); } }
-    if (!this.alive) { this.deadT += dt; m.update(dt, { x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, dead: true, hitDir: this.hitDir, t: g.time }); return; }
+    if (!this.alive) { this.deadT += dt; m.update(dt, this.mstate(true, undefined, false, false)); return; }
     if (this.follow != null && this.hitT < -8 && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + dt * 6);
     this.hitT -= dt; this.suppress = Math.max(0, this.suppress - dt * 0.4); this.grenT -= dt;
     this.perceive(dt);
@@ -234,7 +241,7 @@ export class Bot {
     if (lookYaw !== null) { const k = 1 - Math.exp(-dt * (aim ? 10 : 5)); this.yaw += angD(this.yaw, lookYaw) * k; }
     this.pitch += (lookPitch - this.pitch) * Math.min(1, dt * 8);
     this.crouchNow = wantCrouch;
-    m.update(dt, { x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, pitch: this.pitch, vx: this.vel.x, vz: this.vel.z, crouch: wantCrouch, aim: aim || this.state === 'combat', reload: this.reloadT > 0, t: g.time, alert: this.state !== 'idle' });
+    m.update(dt, this.mstate(false, wantCrouch, aim || this.state === 'combat', this.state !== 'idle'));
     m.setHit(Math.max(0, this.hitT) * 6);
   }
   goToLocal(x, z) { this.path = [{ x: this.pos.x, z: this.pos.z }, { x, z }]; this.pi = 1; this.localT = 1; }
@@ -309,7 +316,7 @@ function tagLayer(scene) {
     sorted.length = 0; for (const t of L.list) if (t.visible && sorted.length < TAG_MAX) { t._d = _tv.copy(t.position).sub(cam.position).lengthSq(); sorted.push(t); }
     sorted.sort((a, b) => b._d - a._d);
     sorted.forEach((t, i) => { ip.setXYZ(i, t.position.x, t.position.y, t.position.z); ia.setX(i, t.opacity); });
-    g.instanceCount = sorted.length; mesh.visible = sorted.length > 0;
+    g.instanceCount = sorted.length; mesh.visible = sorted.length > 0 || !!scene.userData.warming;
     if (sorted.length) { ip.needsUpdate = true; ia.needsUpdate = true; }
   };
   return L;
