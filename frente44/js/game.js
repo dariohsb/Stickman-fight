@@ -32,7 +32,7 @@ export class Game {
     this.fx = app.fx; this.audio = app.audio; this.settings = app.settings; this.hud = app.hud;
     this.diff = DIFFS[o.diff] || DIFFS.veterano; this.time = 0; this.lastShotT = -9;
     this.squad = new Squad(this); this.bots = []; this.grenades = []; this.pickups = []; this.timers = []; this.hurtFlash = 0; this.shake = 0; this.flash = 0;
-    this.vm = app.vm; this.vm.set(o.loadout[0]);
+    this.vm = app.vm; this.vm.reset(); this.vm.set(o.loadout[0]);
     const sx = -122, sz = this.level.roadZ(-122) + 3;
     this.p = new Player(this, sx, sz, o.loadout, o.grenades); this.p.yaw = 0;
     const self = this;
@@ -72,7 +72,7 @@ export class Game {
       { when: () => this.phase === 1 && this.p.pos.x > -12 && this.areaClear(-28, 0, 26), run: () => { this.phase = 2; this.spawnSquare(); this.setObjective('Destruye el cañón antiaéreo', 'Coloca la carga explosiva en el antiaéreo de la plaza [F].', L.flak); this.radio('Sgto. Kowalski', 'Ahí está el antiaéreo. Cuidado con el campanario: tienen un tirador.'); } },
       { when: () => this.phase === 4, run: () => { this.phase = 5; this.spawnCP(); this.setObjective('Recupera los planos', 'Registra el puesto de mando, al sur de la plaza.', this.docs); this.radio('Sgto. Kowalski', 'El cañón ya no disparará. Los planos de defensa están en el puesto de mando, cruzando la calle.'); } },
       { when: () => this.phase === 6, run: () => { this.phase = 7; this.startCounter(); } },
-      { when: () => this.phase === 7 && this.waveI >= this.waves.length && this.aliveAxis() === 0, run: () => { this.phase = 8; this.spawnEast(); this.setObjective('Llega al punto de extracción', 'Reúnete con la columna aliada en el cruce del este.', { x: 122, z: rz(122) }); this.radio('Sgto. Kowalski', 'Los hemos frenado. ¡Al cruce del este, nos recogen allí!'); } },
+      { when: () => this.phase === 7 && this.waveI >= this.waves.length && this.waveLeft() === 0, run: () => { this.phase = 8; this.spawnEast(); this.setObjective('Llega al punto de extracción', 'Reúnete con la columna aliada en el cruce del este.', { x: 122, z: rz(122) }); this.radio('Sgto. Kowalski', 'Los hemos frenado. ¡Al cruce del este, nos recogen allí!'); } },
       { when: () => this.phase === 8 && Math.hypot(this.p.pos.x - 122, this.p.pos.z - rz(122)) < 7, run: () => this.finish(true) }
     ];
     // carga del antiaéreo y documentos
@@ -89,6 +89,8 @@ export class Game {
   }
   areaClear(x, z, r) { return !this.bots.some(b => b.alive && b.team === 'axis' && Math.hypot(b.pos.x - x, b.pos.z - z) < r); }
   aliveAxis() { return this.bots.filter(b => b.alive && b.team === 'axis').length; }
+  // solo los del contraataque: un rezagado de antes (el tirador del campanario, alguien en una casa) no debe frenarlo
+  waveLeft() { return this.bots.filter(b => b.alive && b.wv).length; }
   windowSpots(f) { return this.level.windows.filter(f); }
   spawnVillage() {
     const A = { x: -28, z: 0, r: 26 };
@@ -121,7 +123,7 @@ export class Game {
     for (let i = 0; i < n; i++) {
       const [sx, sz] = src[(i + this.waveI) % src.length];
       const b = this.spawn({ team: 'axis', role: Math.random() < 0.35 ? 'smg' : 'rifle', x: sx + (Math.random() - 0.5) * 6, z: sz + (Math.random() - 0.5) * 6, anchor: { x: 22, z: -14, r: 34 } });
-      b.state = 'combat'; b.last = this.p.pos.clone(); b.lastSeenT = this.time - 10; b.aware = 0.8; b.target = this.player;
+      b.wv = true; b.state = 'combat'; b.last = this.p.pos.clone(); b.lastSeenT = this.time - 10; b.aware = 0.8; b.target = this.player;
     }
   }
   spawnEast() {
@@ -231,7 +233,7 @@ export class Game {
     if (this.bf) this.bf.onKill(b, by, zone, how);
     // deja su arma en el suelo
     const key = b.weapon === 'mg42' ? null : b.weapon;
-    if (key) this.dropWeapon(key, b.pos.x + Math.cos(b.yaw) * 0.6, b.pos.z + Math.sin(b.yaw) * 0.6, Math.floor(WEAPONS[key].mag * (1 + Math.random() * 1.5)));
+    if (key) this.dropWeapon(key, b.pos.x + Math.cos(b.yaw) * 0.6, b.pos.z + Math.sin(b.yaw) * 0.6, Math.floor(WEAPONS[key].mag * (2 + Math.random() * 1.5)));
     this.hud.kill(by.isPlayer, zone === 'head', b.team);
   }
   dropMatGet() { return this.dropMat || (this.dropMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 })); }
@@ -321,7 +323,7 @@ export class Game {
     const dp = this.p.pos.distanceTo(p);
     this.shake = Math.min(1.5, this.shake + Math.max(0, 1.3 - dp / 25) * big);
     if (dp < 14) { this.audio.deafen(1 - dp / 14); this.flash = Math.max(this.flash, 0.4 * (1 - dp / 14)); }
-    for (const b of this.bots) if (b.alive) { b.hear(p, 70, owner && owner.pos); if (b.pos.distanceTo(p) < 12) b.suppress = 1.5; }
+    for (const b of this.bots) if (b.alive) { if (!owner || owner.team !== b.team) b.hear(p, 70, owner && owner.pos); if (b.pos.distanceTo(p) < 12) b.suppress = 1.5; }
   }
   // ---------------- bucle ----------------
   // acciones diferidas en tiempo de juego: se congelan en pausa y desaparecen con la partida (no como setTimeout)
@@ -340,30 +342,31 @@ export class Game {
     // interacción y recogida
     this.interactLogic(dt);
     // fases
-    for (const t of this.triggers) if (!t.done && t.when()) { t.done = true; t.run(); }
+    if (!this.p.dead) for (const t of this.triggers) if (!t.done && t.when()) { t.done = true; t.run(); }
     if (this.phase === 3) { this.chargeT -= dt; if (this.chargeT <= 0) { const f = this.level.flak; this.explode(new THREE.Vector3(f.x, f.y + 1.5, f.z), 2.2, this.player); this.fx.addFire(f.x, f.y + 1.5, f.z, 1.4); this.fx.addSmoke(f.x, f.y + 2.5, f.z, 1.4); this.phase = 4; } }
-    if (this.phase === 7) { this.waveT -= dt; if (this.waveI < this.waves.length && this.waveT <= 0 && this.aliveAxis() < 4) { this.spawnWave(this.waves[this.waveI]); this.waveI++; this.waveT = 18; if (this.waveI > 1) this.radio('Cabo Reyes', '¡Más por el noreste!'); } }
+    if (this.phase === 7) { this.waveT -= dt; if (this.waveI < this.waves.length && this.waveT <= 0 && this.waveLeft() < 4) { this.spawnWave(this.waves[this.waveI]); this.waveI++; this.waveT = 18; if (this.waveI > 1) this.radio('Cabo Reyes', '¡Más por el noreste!'); } }
     this.updateVisuals(dt);
   }
   interactLogic(dt) {
+    if (this.p.dead) return this.hud.prompt(null);
     let prompt = null; const P = this.p.pos;
     for (const it of this.interacts) {
-      if (!it.ok() || Math.hypot(P.x - it.x, P.z - it.z) > it.r) continue;
+      if (!it.ok() || Math.hypot(P.x - it.x, P.z - it.z) > it.r) { it.prog = 0; continue; }
       prompt = { label: it.label, k: 0 };
       if (Input.down('KeyF') || Input.down('Use')) { it.prog = (it.prog || 0) + dt; prompt.k = it.prog / it.hold; if (it.prog >= it.hold) { it.prog = 0; it.done(); } }
       else it.prog = 0;
     }
     if (!prompt) {
       // en móvil, la munición del arma que llevas se recoge al pasar por encima
-      if (Input.touch) for (const pk of this.pickups) { if (Math.hypot(P.x - pk.x, P.z - pk.z) > 1.5) continue; const s = this.p.slots.find(s => s.key === pk.key); if (!s || s.reserve >= WEAPONS[pk.key].reserve * 1.5) continue; s.reserve += pk.ammo + WEAPONS[pk.key].mag; this.scene.remove(pk.m); this.pickups.splice(this.pickups.indexOf(pk), 1); this.audio.click(0, 0.25, 1300); this.hud.vibe(12); break; }
+      if (Input.touch) for (const pk of this.pickups) { if (Math.hypot(P.x - pk.x, P.z - pk.z) > 1.5) continue; const s = this.p.slots.find(s => s.key === pk.key); if (!s || s.reserve >= WEAPONS[pk.key].reserve * 1.5) continue; s.reserve += pk.ammo; this.scene.remove(pk.m); this.pickups.splice(this.pickups.indexOf(pk), 1); this.audio.click(0, 0.25, 1300); this.hud.vibe(12); break; }
       let best = null, bd = 2.2;
       for (const pk of this.pickups) { const d = Math.hypot(P.x - pk.x, P.z - pk.z); if (d < bd) { bd = d; best = pk; } }
       if (best) {
         const same = this.p.slots.findIndex(s => s.key === best.key);
         prompt = { label: same >= 0 ? `Coger munición (${WEAPONS[best.key].short})` : `Coger ${WEAPONS[best.key].name}`, k: 0 };
         if (Input.hit('KeyF') || Input.hit('Use')) {
-          if (same >= 0) { this.p.slots[same].reserve += best.ammo + WEAPONS[best.key].mag; }
-          else { const old = this.p.slots[0]; this.p.slots[0] = { key: best.key, ammo: WEAPONS[best.key].mag, reserve: best.ammo }; if (old.ammo + old.reserve > 0) this.dropWeapon(old.key, P.x, P.z, old.ammo + old.reserve); this.p.cur = 0; this.vm.set(best.key); }
+          if (same >= 0) { this.p.slots[same].reserve += best.ammo; }
+          else { const old = this.p.slots[0]; const n = Math.min(WEAPONS[best.key].mag, best.ammo); this.p.slots[0] = { key: best.key, ammo: n, reserve: best.ammo - n }; this.p.letGo(); this.p.reloadT = 0; this.p.fireT = 0.45; if (old.ammo + old.reserve > 0) this.dropWeapon(old.key, P.x, P.z, old.ammo + old.reserve); this.p.cur = 0; this.vm.set(best.key); }
           this.scene.remove(best.m); this.pickups.splice(this.pickups.indexOf(best), 1); this.audio.reload('x');
         }
       }

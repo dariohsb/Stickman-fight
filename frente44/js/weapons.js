@@ -238,7 +238,10 @@ export class ViewModel {
     engine.vmScene.environment = engine.scene.environment; engine.vmScene.environmentIntensity = 0.5;
     this.flash = new THREE.PointLight(0xffb060, 0, 2, 2); this.root.add(this.flash);
   }
+  // animaciones a medias fuera (vida nueva, partida nueva)
+  reset() { this.reloadT = this.boltT = this.throwT = this.meleeT = -1; this.ads = this.kick = this.kickRot = 0; }
   set(key) {
+    this.reloadT = this.boltT = -1; // la recarga del arma anterior no sigue con la nueva
     if (this.key === key) return; if (this.cur) this.root.remove(this.cur.model);
     this.key = key; this.cur = this.models[key]; this.e.vmMask = this.cur && this.cur.model.userData.mask; if (this.cur) this.root.add(this.cur.model); this.switchK = 1;
   }

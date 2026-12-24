@@ -89,7 +89,7 @@ export class Conquest extends Heroics {
     const W = this.g.world, p = where && where !== 'base' ? this.points.find(q => q.id === where) : null;
     if (p) for (let k = 0; k < 14; k++) {
       const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 6, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
-      if (W.walkable(x, z)) return { x, z, yaw: this.yawToFront(team, x, z) };
+      if (W.walkable(x, z) && W.sameZone(x, z, p.x, p.z)) return { x, z, yaw: this.yawToFront(team, x, z) };
     }
     const b = this.bases[team], x = b.x + (Math.random() - 0.5) * 10, z = b.z + (Math.random() - 0.5) * 12, w = W.nearestWalkable(x, z, 5) || { x, z };
     return { x: w.x, z: w.z, yaw: b.yaw };
@@ -235,7 +235,7 @@ export class Conquest extends Heroics {
     if (where !== 'base' && !this.spawnable('ally').some(p => p.id === where)) where = 'base';
     const s = this.spawnAt('ally', where), lo = CLASSES[classOf(cls)];
     const old = g.p; g.p = new old.constructor(g, s.x, s.z, lo.weapons, lo.grenades); g.p.stats = old.stats; g.p.yaw = s.yaw; g.p.protT = 2.5;
-    g.vm.root.visible = true; g.vm.set(g.p.weapon.key); g.hurtFlash = 0; this.playerRespawn = null;
+    g.vm.root.visible = true; g.vm.reset(); g.vm.set(g.p.weapon.key); g.hurtFlash = 0; this.playerRespawn = null;
     this.updateObjective(true);
   }
   board() {

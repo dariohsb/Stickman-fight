@@ -10,6 +10,7 @@ import { Game, DIFFS } from './game.js';
 import { HUD } from './hud.js';
 import { applyLayout, editLayout } from './touchui.js';
 import { Input } from './input.js';
+import { warmSoldiers } from './soldier.js';
 import { Gyro } from './gyro.js';
 import { CLASSES, classOf, Record, rankOf } from './classes.js';
 
@@ -66,7 +67,7 @@ async function boot() {
   const fx = app.fx = new FX(engine, q);
   for (const f of level.fires) fx.addFire(f.x, f.y, f.z, f.s);
   for (const s of level.smokes) fx.addSmoke(s.x, s.y, s.z, s.s);
-  fx.syncFog(engine.scene);
+  fx.setBase(); fx.syncFog(engine.scene);
   app.vmModels = buildViewmodels(T); app.vm = new ViewModel(engine, app.vmModels);
   freeTextureMemory(T);
   app.audio = new Audio(); app.audio.setVolume(app.settings.vol);
@@ -82,6 +83,8 @@ async function boot() {
   canvas.addEventListener('webglcontextrestored', () => location.reload());
   // (con la pantalla de reaparición abierta se suelta el ratón a propósito: no es una pausa)
   Input.init(canvas, (locked) => { if (!locked && app.state === 'playing' && !isTouch && !app.spawnOpen) pause(); });
+  // tras Esc, el navegador rechaza durante un segundo volver a bloquear el ratón: un clic en la partida lo recupera
+  canvas.addEventListener('mousedown', () => { if (app.state === 'playing' && !isTouch && !Input.locked && !app.spawnOpen) Input.lock(canvas); });
   // mirar en táctil con una ligera aceleración: precisión en gestos lentos, giros rápidos con gestos amplios
   if (isTouch) Input.initTouch($('#touch'), (dx, dy, ms) => { const v = Math.hypot(dx, dy) / ms, a = 1 + ({ no: 0, alta: 1.7 }[app.settings.lookAccel] ?? 1) * Math.min(1.3, Math.max(0, v - 0.4) * 0.65) * (app.game && app.game.p.ads ? 0.35 : 1); Input.mdx += dx * a; Input.mdy += dy * a; });
   applyLayout(app.settings); Input.opts.aimHold = !!app.settings.aimHold;
@@ -138,6 +141,7 @@ function startMission() {
   if (app.game) { app.game.dispose(); app.game = null; }
   app.fx.reset();
   const lo = CLASSES[classOf(app.settings.loadout)];
+  warmSoldiers(app.engine.scene, 1e4); // lo que no dio tiempo a preparar en el menú
   app.game = new Game(app, { diff: app.settings.diff, loadout: lo.weapons, grenades: lo.grenades, mode: app.mode });
   app.game.warmShaders(); prewarm();
   $('#menu').hidden = true; $('#pause').hidden = true; $('#end').hidden = true; app.hud.show(true);
@@ -152,7 +156,7 @@ function goFull() {
 const portrait = () => isTouch && matchMedia('(orientation: portrait)').matches;
 const wakeAudio = () => { const c = app.audio && app.audio.c; if (c && c.state !== 'running') c.resume().catch(() => { }); }; // iOS deja el audio «interrumpido» tras una llamada o al cambiar de app
 app.pauseGame = () => pause();
-function pause() { if (app.state !== 'playing') return; app.state = 'paused'; app.pausedFrames = 0; document.body.classList.remove('playing'); document.body.classList.add('paused'); $('#pause').hidden = false; $('#touch').hidden = true; Input.resetTouch(); }
+function pause() { if (app.state !== 'playing') return; app.state = 'paused'; if (app.game) app.game.p.letGo(); app.pausedFrames = 0; document.body.classList.remove('playing'); document.body.classList.add('paused'); $('#pause').hidden = false; $('#touch').hidden = true; Input.resetTouch(); }
 function resume() {
   if (app.state !== 'paused') return;
   // en vertical no se reanuda: se pide girar el móvil (antes la partida seguía detrás del aviso)
@@ -301,6 +305,7 @@ function loop(now) {
     const t = now / 1000 * 0.035; const c = e.camera; c.fov = 60; c.updateProjectionMatrix();
     c.position.set(-6 + Math.cos(t) * 62, 16 + Math.sin(t * 0.7) * 3, -8 + Math.sin(t) * 50); c.lookAt(12, 3, -16);
     e.followSun(new THREE.Vector3(14, 0, -15));
+    if (!app.bench && (app.menuN = (app.menuN || 0) + 1) % 4 === 0) warmSoldiers(e.scene);
   } else if (app.game) { fx.viewmodel = app.state === 'paused' && !app.game.p.dead && !app.game.p.scoped; const g = app.game; fx.hurt = (1 - g.p.hp / 100) * 0.8; }
   if (app.state !== 'paused') app.fx.update(dt, e.camera, { x: 0.6, z: 0.25 });
   // en pausa la imagen está quieta: se redibuja poco (ahorra batería y calor en el móvil)

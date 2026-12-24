@@ -284,6 +284,14 @@ function clothDetail(mat) {
   mat.userData.uRim = { value: 0.12 }; mat.userData.uFogK = { value: 1 }; mat.userData.uFar = { value: 0 };
 }
 
+// cada combinación de bando, arma y variante se construye una sola vez, pero cuesta decenas de ms: si se deja para cuando
+// aparece el primer soldado así, el juego da un tirón en plena batalla. Se preparan antes, de una en una
+const KINDS = []; for (const [t, w] of [['axis', 'kar98'], ['ally', 'garand'], ['axis', 'mp40'], ['ally', 'thompson'], ['axis', 'mg42'], ['ally', 'bar'], ['ally', 'spring']]) for (let i = 0; i < 6; i++) KINDS.push([t, w, i]);
+// construye lo pendiente durante ms milisegundos como mucho (al menos uno); devuelve si queda algo
+export function warmSoldiers(scene, ms = 0) {
+  const t0 = performance.now(); while (KINDS.length) { const [team, weapon, seed] = KINDS.shift(); new Soldier(scene, { team, weapon, seed }).dispose(scene); if (performance.now() - t0 >= ms) break; }
+  return KINDS.length > 0;
+}
 export class Soldier {
   constructor(scene, o) {
     this.team = o.team; this.weapon = o.weapon || 'kar98';

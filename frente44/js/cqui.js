@@ -77,7 +77,7 @@ export class BattleUI {
     if (!this.open) return; this.open = false; this.app.spawnOpen = false; this.sp.hidden = true;
   }
   respawn() {
-    if (this.cq.playerRespawn > 0 || this.cq.tickets.ally <= 0) return;
+    if (this.app.state !== 'playing' || this.cq.playerRespawn > 0 || this.cq.tickets.ally <= 0) return;
     this.cq.respawnPlayer(this.sel, this.cls);
     this.closeSpawn();
     if (this.app.state === 'playing') { if (Input.touch) $('#touch').hidden = false; else Input.lock($('#c')); }

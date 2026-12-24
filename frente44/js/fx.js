@@ -70,14 +70,14 @@ const _o = new THREE.Object3D();
 class DecalPool {
   constructor(scene, geo, mat, max) {
     this.max = max; this.i = 0;
-    const m = this.mesh = new THREE.InstancedMesh(geo, mat, max); m.count = 0; m.visible = false; m.frustumCulled = false; // vacío no se dibuja m.receiveShadow = true; m.renderOrder = 1;
+    const m = this.mesh = new THREE.InstancedMesh(geo, mat, max); m.count = 0; m.visible = false; m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 1; // vacío no se dibuja
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m);
   }
   add(point, normal, size, spin = Math.random() * 6.28) {
     _o.position.copy(point).addScaledVector(normal, 0.01); _o.scale.setScalar(size);
     _o.lookAt(point.x + normal.x, point.y + normal.y, point.z + normal.z); _o.rotateZ(spin); _o.updateMatrix();
     const m = this.mesh; m.setMatrixAt(this.i, _o.matrix);
-    m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(this.i * 16, 16); m.instanceMatrix.needsUpdate = true;
+    m.instanceMatrix.addUpdateRange(this.i * 16, 16); m.instanceMatrix.needsUpdate = true;
     this.i = (this.i + 1) % this.max; m.count = Math.min(this.max, m.count + 1); m.visible = true;
   }
 }
@@ -111,8 +111,11 @@ export class FX {
     let best = this.lights[0]; for (const L of this.lights) if (L.t >= L.max) { best = L; break; } else if (L.max - L.t < best.max - best.t) best = L;
     best.l.position.set(x, y, z); best.l.color.set(color); best.l.distance = range; best.i0 = intensity; best.t = 0; best.max = dur; best.l.intensity = intensity;
   }
+  // incendios y humo propios del escenario: los que se añaden durante una partida se van con ella
+  setBase() { this.nFires = this.fires.length; this.nSmokers = this.smokers.length; }
   // limpia marcas, partículas, trazadoras y luces de la partida anterior
   reset() {
+    this.fires.length = Math.min(this.fires.length, this.nFires); this.smokers.length = Math.min(this.smokers.length, this.nSmokers);
     for (const d of Object.values(this.decals)) { d.mesh.count = 0; d.i = 0; d.mesh.visible = false; }
     this.smoke.p.length = 0; this.glow.p.length = 0; this.smoke.update(0); this.glow.update(0);
     for (const t of this.tracers) this.scene.remove(t.m); this.tracers.length = 0;

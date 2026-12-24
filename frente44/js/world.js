@@ -99,7 +99,7 @@ export class World {
     const N = this.nw * this.nh, blk = this.nblk = new Uint8Array(N), hgt = this.nhgt = new Float32Array(N); // altura de cada celda (la usa el mapa)
     for (let j = 0; j < this.nh; j++) for (let i = 0; i < this.nw; i++) {
       const x = B.x0 + (i + 0.5) * cs, z = B.z0 + (j + 0.5) * cs, gy = hgt[j * this.nw + i] = this.heightAt(x, z);
-      let bad = false;
+      let bad = !i || !j || i === this.nw - 1 || j === this.nh - 1; // (al borde del mapa no se puede llegar)
       for (const b of this.boxesNear(x, z, 0.6)) {
         if (x + 0.42 < b.min.x || x - 0.42 > b.max.x || z + 0.42 < b.min.z || z - 0.42 > b.max.z) continue;
         if (b.max.y > gy + 0.5 && b.min.y < gy + 1.7) { bad = true; break; }
@@ -130,6 +130,11 @@ export class World {
   cellOf(x, z) { const B = this.b; return [Math.floor((x - B.x0) / this.ncs), Math.floor((z - B.z0) / this.ncs)]; }
   // sin crear arrays: se llama miles de veces al trazar rutas
   walkable(x, z) { const B = this.b, i = Math.floor((x - B.x0) / this.ncs), j = Math.floor((z - B.z0) / this.ncs); if (i < 0 || j < 0 || i >= this.nw || j >= this.nh) return false; return !this.nblk[j * this.nw + i]; }
+  // ¿se puede ir andando de un punto a otro? (las casas cerradas son zonas aparte; en celda ocupada no se sabe: vale)
+  sameZone(ax, az, bx, bz) {
+    const z = (x, y) => { const [i, j] = this.cellOf(x, y); return i < 0 || j < 0 || i >= this.nw || j >= this.nh ? -1 : this.ncomp[j * this.nw + i]; }, a = z(ax, az), b = z(bx, bz);
+    return a < 0 || b < 0 || a === b;
+  }
   nearestWalkable(x, z, R = 6) {
     if (this.walkable(x, z)) return { x, z };
     for (let r = 1; r <= R; r++) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a / 16 * Math.PI * 2) * r, pz = z + Math.sin(a / 16 * Math.PI * 2) * r; if (this.walkable(px, pz)) return { x: px, z: pz }; }

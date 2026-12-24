@@ -21,7 +21,7 @@ export class HUD {
     this.hitT = 0; this.dirs = []; this.frames = 0; this.fpsT = 0;
     this._v = new THREE.Vector3();
   }
-  show(v) { this.el.hidden = !v; }
+  show(v) { this.el.hidden = !v; this.dirs.length = 0; }
   objective(o) { this.objT.textContent = o.title; this.objX.textContent = o.text; this.el.querySelector('#obj').classList.remove('new'); void this.el.offsetWidth; this.el.querySelector('#obj').classList.add('new'); }
   radio(who, text, alert) {
     const d = document.createElement('div'); d.className = 'line' + (alert ? ' alert' : '');
@@ -82,7 +82,7 @@ export class HUD {
     for (const gr of g.grenades) { const dd = gr.pos.distanceTo(p.pos); if (dd > 9 || gr.owner === g.player) continue; const a = Math.atan2(gr.pos.z - p.pos.z, gr.pos.x - p.pos.x) - p.yaw; const r = 110; gh += `<i style="transform:translate(${Math.sin(a) * r}px,${-Math.cos(a) * r}px)">●<b style="transform:rotate(${a * 180 / Math.PI}deg)">▲</b></i>`; }
     if (this.gw._h !== gh) { this.gw.innerHTML = gh; this.gw._h = gh; }
     // fps
-    if (g.settings.fps) { this.frames++; this.fpsT += dt; if (this.fpsT > 0.5) { this.fps.textContent = Math.round(this.frames / this.fpsT) + ' fps'; this.frames = 0; this.fpsT = 0; } this.fps.hidden = false; } else this.fps.hidden = true;
+    if (g.settings.fps) { const now = performance.now() / 1000; this.frames++; this.fpsT += Math.min(1, now - (this.fpsAt || now)); this.fpsAt = now; if (this.fpsT > 0.5) { this.fps.textContent = Math.round(this.frames / this.fpsT) + ' fps'; this.frames = 0; this.fpsT = 0; } this.fps.hidden = false; } else this.fps.hidden = true;
   }
   // campo de batalla: refuerzos, puntos (dueño y si se está disputando) y barra de captura
   conquest(g) {

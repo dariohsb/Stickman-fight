@@ -116,7 +116,7 @@ export class Survival extends Heroics {
   respawn() {
     const g = this.g, old = g.p, c = CLASSES[classOf(g.settings.loadout)], s = this.start; this.respawnT = null;
     g.p = new old.constructor(g, s.x, s.z, c.weapons, c.grenades); g.p.stats = old.stats; g.p.yaw = old.yaw; g.p.protT = 3;
-    g.vm.root.visible = true; g.vm.set(g.p.weapon.key); g.hurtFlash = 0;
+    g.vm.root.visible = true; g.vm.reset(); g.vm.set(g.p.weapon.key); g.hurtFlash = 0;
   }
   result() { return { waves: this.fighting ? this.wave - 1 : this.wave, pts: this.me.pts, kills: this.me.k, medals: this.medals, streak: this.bestStreak, lost: this.lost }; }
   dispose() { this.g.scene.remove(this.mesh); const m = new Set(); this.mesh.traverse(o => { if (o.isMesh) { o.geometry.dispose(); m.add(o.material); } }); for (const x of m) x.dispose(); document.querySelector('#pops').innerHTML = ''; }

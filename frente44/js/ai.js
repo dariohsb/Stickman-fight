@@ -38,21 +38,23 @@ export class Bot {
   perceive(dt) {
     this.sense -= dt; if (this.sense > 0) return; this.sense = this.state === 'combat' ? 0.2 : 0.3;
     const g = this.g, far = (this.role === 'sniper' ? 200 : 115) * (g.diff.sight || 1);
-    let best = null, bd = 1e9;
-    for (const a of this.enemies()) {
+    let best = null; _seen.length = 0;
+    for (const a of g.actors) {
+      if (!a.alive || a.team === this.team) continue;
       const dx = a.pos.x - this.pos.x, dz = a.pos.z - this.pos.z, d = Math.hypot(dx, dz);
       if (d > far) continue;
       const inFov = Math.abs(angD(this.yaw, Math.atan2(dz, dx))) < (this.state === 'combat' ? 1.6 : 1.1) || d < 6;
       if (!inFov) continue;
-      if (!this.canSee(a, far)) continue;
       // visibilidad: distancia, postura y movimiento del objetivo
       let vis = 1 / (0.35 + d / 30); if (a.isPlayer) { if (a.p.crouch) vis *= 0.6; if (Math.hypot(a.p.vel.x, a.p.vel.z) > 3) vis *= 1.5; if (g.lastShotT > g.time - 1) vis *= 2; }
       if (this.state === 'combat') vis *= 3;
       a._vis = vis;
       // a igualdad de distancia: quien me dispara, el que ya tenía, el que apunta el jugador (compañeros) y no todos al mismo
       const sc = d * (a === this.attacker && g.time - this.attackT < 4 ? 0.5 : 1) * (a === this.target ? 0.75 : 1) * (this.team === 'ally' && a === g.p.focus ? 0.55 : 1) * (1 + 0.12 * (a._tg || 0));
-      if (sc < bd) { bd = sc; best = a; }
+      a._sc = sc; _seen.push(a);
     }
+    // los rayos son lo caro: del más interesante al menos, y se para en el primero que se ve
+    _seen.sort(bySc); for (const a of _seen) if (this.canSee(a, far)) { best = a; break; }
     if (best) {
       this.aware = Math.min(1.5, this.aware + best._vis * 0.6 * (g.diff.react || 1));
       if (this.aware >= 1) { this.setTarget(best); this.lastSeenT = g.time; if (this.last) this.last.copy(best.pos); else this.last = best.pos.clone(); this.seeing = true; }
@@ -60,7 +62,7 @@ export class Bot {
     } else { this.seeing = false; this.aware = Math.max(0, this.aware - 0.1); }
   }
   // algo ha llamado su atención: mira hacia allí y, si no pasa nada, se acerca a investigar
-  suspect(p) { this.state = 'suspicious'; this.lookAt = p.clone(); this.suspT = 9 + Math.random() * 4; this.path = null; }
+  suspect(p) { this.probed = false; this.state = 'suspicious'; this.lookAt = p.clone(); this.suspT = 9 + Math.random() * 4; this.path = null; }
   setTarget(a) {
     if (this.state !== 'combat') { this.state = 'combat'; this.phaseT = 0.6 + Math.random(); this.g.alertNear(this.pos, this.team, 30, a.pos); if (this.team === 'axis' && !this.spotted) { this.spotted = true; } }
     if (this.target !== a) { this.aimT = 0; this.burstN = 0; }
@@ -76,7 +78,7 @@ export class Bot {
   guess(p, d) { const e = Math.min(7, d * 0.12), v = this.last || new THREE.Vector3(); return v.set(p.x + (Math.random() - 0.5) * e * 2, p.y, p.z + (Math.random() - 0.5) * e * 2); }
   // ---------- coberturas ----------
   findCover(threat, maxR = 16, prefer) {
-    const w = this.g.world, cands = w.coversNear(this.pos.x, this.pos.z, maxR).filter(c => !c.taken || c.taken === this);
+    const w = this.g.world, cands = w.coversNear(this.pos.x, this.pos.z, maxR).filter(c => (!c.taken || c.taken === this) && w.sameZone(this.pos.x, this.pos.z, c.x, c.z));
     const center = prefer || this.pos;
     // no la más cercana sin más: cuentan también la distancia de tiro del arma, los compañeros apiñados y otros enemigos conocidos
     const g = this.g, ideal = this.role === 'smg' ? 13 : this.role === 'sniper' ? 45 : 26, foes = g.bots;
@@ -106,7 +108,7 @@ export class Bot {
     return null;
   }
   takeCover(found) { if (this.cover) this.cover.taken = null; this.cover = found.c; this.peek = found.peek; found.c.taken = this; this.goTo(found.c.x, found.c.z); }
-  goTo(x, z) { const p = this.g.world.path(this.pos.x, this.pos.z, x, z); this.path = p; this.pi = 1; this.dest = { x, z }; return !!p; }
+  goTo(x, z) { const p = this.g.world.path(this.pos.x, this.pos.z, x, z); this.path = p; this.pi = p && p.length > 1 && !this.g.world.gridClear(this.pos, p[1]) ? 0 : 1; if (p && this.pi >= p.length) this.path = null; /* ya está ahí */ this.dest = { x, z }; return !!p; } // (pegado a una esquina: primero al centro de su celda)
   dropCover() { if (this.cover) { this.cover.taken = null; this.cover = null; } this.peek = null; }
   // rodear: por el lado con paso, dando un rodeo a distancia y acabando a su costado, si puede ser tras una cobertura
   startFlank(mates) {
@@ -155,7 +157,7 @@ export class Bot {
     this.hitT -= dt; this.suppress = Math.max(0, this.suppress - dt * 0.4); this.grenT -= dt;
     this.perceive(dt);
     const T = this.target;
-    if (T && !T.alive) { this.target = null; this.seeing = false; if (!this.enemies().length) this.state = 'idle'; }
+    if (T && !T.alive) { this.target = null; this.seeing = false; if (!this.enemies().length) { this.state = 'idle'; this.dropCover(); } }
     // salir del combate: sin ver a nadie durante un rato, o (aliados) si el jugador se ha alejado
     if (this.state === 'combat' && !this.seeing) {
       const away = this.follow != null && g.player && Math.hypot(g.player.pos.x - this.pos.x, g.player.pos.z - this.pos.z) > 28;
@@ -220,6 +222,7 @@ export class Bot {
             }
           }
           if (this.path && this.pi < this.path.length) { moveSpeed = this.fleeT > 0 || this.retreatT > 0 ? 5.4 : this.localT ? 2.6 : this.flank ? 4.9 : this.suppress > 0.5 ? 3.2 : 4.4; wantCrouch = false; aim = this.seeing && dist < 30 && !(this.fleeT > 0) && !(this.retreatT > 0); }
+          else if (this.cover && Math.hypot(this.pos.x - this.cover.x, this.pos.z - this.cover.z) > 2.5) { this.dropCover(); this.repathT = Math.min(this.repathT, 0.3); wantCrouch = false; aim = this.seeing; } // no llegó (ruta cortada o empujado): busca otra
           else if (this.cover) {
             // ciclo: escondido / asomado. Con poca munición se recarga escondido, y no se asoma hasta acabar
             if (this.exposed && this.ammo <= 0 && this.reloadT > 0 && this.phaseT > 0) this.phaseT = 0;
@@ -323,8 +326,9 @@ export class Bot {
         if (mv > 0.35) { this.sx = this.pos.x; this.sz = this.pos.z; this.stuckT = 0; } else if ((this.stuckT += dt) > 1.1) { this.stuckT = 0; this.sx = undefined; const D = this.localT ? null : this.dest; this.path = null; this.localT = 0;
           // si se repite en el mismo sitio, la ruta no sirve: se deja ese plan y se sale por otro lado
           this.stuckN = g.time - (this.stuckAt || -99) < 6 ? (this.stuckN || 0) + 1 : 1; this.stuckAt = g.time;
-          if (this.stuckN >= 2) { this.flank = null; this.dropCover(); this.repathT = 2; const a = Math.random() * TAU, w = g.world.nearestWalkable(this.pos.x + Math.cos(a) * 5, this.pos.z + Math.sin(a) * 5, 3); if (w) this.goTo(w.x, w.z); }
-          else if (D && Math.hypot(D.x - this.pos.x, D.z - this.pos.z) > 1) { const w = g.world.nearestWalkable(this.pos.x + (Math.random() - 0.5) * 3, this.pos.z + (Math.random() - 0.5) * 3, 2); if (w) { this.pos.x += (w.x - this.pos.x) * 0.15; this.pos.z += (w.z - this.pos.z) * 0.15; } this.goTo(D.x, D.z); } }
+          if (this.stuckN >= 4 && d < 2.5 && Math.abs(g.world.heightAt(p.x, p.z) - this.pos.y) < 1) { this.stuckN = 0; this.pos.x = p.x; this.pos.z = p.z; } // encerrado (acabó dentro de una casa): sale por la ventana
+          else if (this.stuckN >= 2) { this.flank = null; this.dropCover(); this.repathT = 2; const a = Math.random() * TAU, w = g.world.nearestWalkable(this.pos.x + Math.cos(a) * 5, this.pos.z + Math.sin(a) * 5, 3); if (w) this.goTo(w.x, w.z); }
+          else if (D && Math.hypot(D.x - this.pos.x, D.z - this.pos.z) > 1) { const w = g.world.nearestWalkable(this.pos.x + (Math.random() - 0.5) * 3, this.pos.z + (Math.random() - 0.5) * 3, 2); if (w) { this.pos.x += (w.x - this.pos.x) * 0.15; this.pos.z += (w.z - this.pos.z) * 0.15; } if (this.goTo(D.x, D.z)) this.pi = 0; } }
       }
     } else { this.vel.x *= 0.8; this.vel.z *= 0.8; this.localT = 0; }
     // separación entre soldados
@@ -389,12 +393,12 @@ export class Bot {
     if (!this.alive) return false;
     if (this.follow != null) n *= 0.35; // la escuadra de la campaña aguanta más: acompaña al jugador toda la misión
     this.hp -= n; this.hitT = 0.12; this.aware = 1.5; this.suppress = Math.min(1.5, this.suppress + 0.5);
-    if (from && from.pos) { this.attacker = from; this.attackT = this.g.time; if (this.last) this.last.copy(from.pos); else this.last = from.pos.clone(); this.lastSeenT = this.g.time; if (this.state !== 'combat') { this.state = 'combat'; this.phaseT = 0.3; } if (!this.target) this.target = from;
+    if (from && from.pos && from.team !== this.team) { this.attacker = from; this.attackT = this.g.time; if (this.last) this.last.copy(from.pos); else this.last = from.pos.clone(); this.lastSeenT = this.g.time; if (this.state !== 'combat') { this.state = 'combat'; this.phaseT = 0.3; } if (!this.target) this.target = from;
       // le dan por donde su cobertura no tapa: hay que cambiar de sitio
       if (this.cover && !this.path) { const c = this.cover, dx = from.pos.x - this.pos.x, dz = from.pos.z - this.pos.z; if ((dx * -c.nx + dz * -c.nz) / (Math.hypot(dx, dz) || 1) < 0.2) { this.coverBad = true; this.repathT = 0; } } }
     this.model.recoil = 1.5;
     if (this.hp <= 0) {
-      this.alive = false; if (this.cover) this.cover.taken = null;
+      this.alive = false; this.dropCover(); // (soltarla ya: al retirar el cuerpo podría ser de otro)
       // cae hacia atrás si le dan de frente
       const fwd = Math.cos(this.yaw) * dirx + Math.sin(this.yaw) * dirz; this.hitDir = fwd < 0 ? 1 : -1;
       return true;
@@ -403,6 +407,7 @@ export class Bot {
   }
   dispose() { if (this.tag) { tagLayer(this.g.scene).list.delete(this.tag); this.tag = null; } this.model.dispose(this.g.scene); if (this.cover) this.cover.taken = null; }
 }
+const _seen = [], bySc = (a, b) => a._sc - b._sc;
 const _e = new THREE.Vector3(), _t = new THREE.Vector3(), _t2 = new THREE.Vector3(), _c = new THREE.Vector3();
 // marca de compañero: rombo azul con borde oscuro, siempre del mismo tamaño en pantalla y visible tras las paredes
 // marcas de aliados: todas en una sola llamada de dibujo (antes un sprite y un material por soldado).

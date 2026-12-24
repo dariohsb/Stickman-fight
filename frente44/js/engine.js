@@ -370,6 +370,7 @@ export class Engine {
     this.fogBase = 0.0032; s.fog.density = 0.0032;
   }
   setQuality(key) {
+    if (this.resScale > 1) this.resScale = 1; // (la subida extra era para la calidad anterior)
     const q = this.q = QUALITY[key] || QUALITY.alta; this.qKey = key; const r = this.renderer;
     r.shadowMap.type = THREE.PCFShadowMap; // (PCFSoft ya no existe: la suavidad la da el radio)
     // sombra suave en todas las calidades: el filtrado usa siempre 5 lecturas, el radio no cuesta nada
@@ -434,6 +435,7 @@ export class Engine {
     // si sobra potencia, la escena sube por encima de la resolución base hasta la de salida (en móvil, bastante más
     // definida); a la mínima señal de que no llega, vuelve atrás y tarda cada vez más en reintentarlo
     const top = pri === 'fluidez' ? 1 : Math.max(1, (this.outPr || 1) / Math.min(devicePixelRatio || 1, this.q.pr));
+    if (s > top + 0.001) { this.adaptT = 0; this.resScale = top; this.resize(); return; } // ha cambiado la prioridad o la pantalla
     if (s > 1 && r > 1.07) { this.supWait = Math.min(400, (this.supWait || 12) * (this.sinceUp < 20 ? 3 : 1.5)); this.sinceDown = this.adaptT = 0; this.resScale = r > 1.5 ? 1 : Math.max(1, s - 0.17); this.resize(); return; }
     // primero se recortan detalles poco visibles (sombras menos frecuentes, hierba más cerca); luego la resolución
     if (r > 1.26) {

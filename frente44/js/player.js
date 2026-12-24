@@ -195,10 +195,12 @@ export class Player {
       this.spreadK = Math.min(1, this.spreadK + (d.mode === 'auto' ? 0.12 : 0.45));
       g.vm.fire(d);
       if (wp.ammo === 0 && wp.key === 'garand') g.audio.ping();
-      if (wp.ammo === 0 && wp.reserve > 0) g.later(0.35, () => { if (!this.dead && this.weapon === wp && wp.ammo === 0 && this.reloadT <= 0) this.startReload(); });
+      if (wp.ammo === 0 && wp.reserve > 0) g.later(0.35, () => { if (!this.dead && this.weapon === wp && wp.ammo === 0 && this.reloadT <= 0 && !(this.grenAim >= 0)) this.startReload(); });
     }
     this.spreadK = Math.max(0, this.spreadK - dt * 2.2);
   }
+  // al pausar se suelta lo que estaba a medias: si no, la granada o el tiro salían solos al volver
+  letGo() { this.grenAim = -1; this.scopeHeld = false; this.fAim = this.shotQ = this.bufT = 0; }
   startReload() { const d = this.def; this.reloadT = d.reload; this.g.vm.reload(d.reload); this.g.audio.reload(this.weapon.key); }
   // mirando por la mira telescópica (el arma no se dibuja: se ve el visor)
   get scoped() { return !!(this.ads && this.def.scope && !this.dead && this.g.vm.ads > 0.82); }
