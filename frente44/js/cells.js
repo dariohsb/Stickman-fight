@@ -71,7 +71,10 @@ export function buildCells(geos, size, names, lows) {
     ranges.push({ ...hi, lo, box });
   }
   const out = new THREE.BufferGeometry(); let o = 0;
-  names.forEach((n, a) => { const s = sizes[a], arr = new Float32Array(nv * s); for (let i = 0; i < nv; i++) for (let q = 0; q < s; q++) arr[i * s + q] = data[i * stride + o + q]; out.setAttribute(n, new THREE.BufferAttribute(arr, s)); o += s; });
+  names.forEach((n, a) => { const s = sizes[a];
+    // las normales van en 4 bytes en vez de 12: una cuarta parte menos de datos por vértice
+    if (n === 'normal') { const q8 = new Int8Array(nv * 4); for (let i = 0; i < nv; i++) for (let q = 0; q < 3; q++) q8[i * 4 + q] = Math.round(127 * Math.max(-1, Math.min(1, data[i * stride + o + q]))); out.setAttribute(n, new THREE.BufferAttribute(q8, 4, true)); o += s; return; }
+    const arr = new Float32Array(nv * s); for (let i = 0; i < nv; i++) for (let q = 0; q < s; q++) arr[i * s + q] = data[i * stride + o + q]; out.setAttribute(n, new THREE.BufferAttribute(arr, s)); o += s; });
   out.setIndex(new THREE.BufferAttribute(nv < 65536 ? new Uint16Array(index) : index, 1));
   return { geometry: out, ranges };
 }

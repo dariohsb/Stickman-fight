@@ -181,6 +181,8 @@ export function buildLevel(engine, T, q) {
     const amp = 0.55 + 0.45 * ss(-30, 10, out);
     fld[i * 3] = 1 + (t[0] - 1) * amp; fld[i * 3 + 1] = 1 + (t[1] - 1) * amp; fld[i * 3 + 2] = 1 + (t[2] - 1) * amp;
   }
+  // (y un moteado suave de varios metros, que antes era una lectura de textura más por píxel)
+  for (let i = 0; i < tp.count; i++) { const k = 0.79 + 0.14 * vnoise(tp.getX(i) * 0.3 + 4, tp.getZ(i) * 0.3, 1e6, 25); for (let j = 0; j < 3; j++) fld[i * 3 + j] *= k; }
   tg.setAttribute('fld', new THREE.BufferAttribute(fld, 3));
   const tAO = new Float32Array(tp.count).fill(1); tg.setAttribute('tAO', new THREE.BufferAttribute(tAO, 1));
   // el suelo se ve en ángulo muy rasante: el color lleva el filtrado anisótropo más alto de cada calidad; el relieve, la
@@ -193,8 +195,8 @@ export function buildLevel(engine, T, q) {
     // luminancia media de cada textura (antes un textureLod al último mipmap por píxel y material)
     const Lw = new THREE.Vector3(0.3, 0.55, 0.15), lum = (t) => Math.max(t.avg ? t.avg.dot(Lw) : 0.3, 0.02);
     sh.uniforms.avgL = { value: new THREE.Vector3(1 / lum(T.grass), 1 / lum(T.dirt), 1 / lum(T.cobble)) };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 splat, mac, fld; attribute float tAO; varying vec3 vSplat, vMac, vFld; varying vec2 vW; varying float vAO;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSplat = splat; vMac = mac; vFld = fld; vAO = tAO; vW = (modelMatrix * vec4(position,1.0)).xz;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 splat; attribute vec3 mac, fld; varying vec3 vSplat, vMac, vFld; varying vec2 vW; varying float vAO;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSplat = splat.rgb; vMac = mac; vFld = fld * 2.0; vAO = splat.a; vW = (modelMatrix * vec4(position,1.0)).xz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mapB, mapC, nB, nC; uniform vec3 avgL; varying vec3 vSplat, vMac, vFld; varying vec2 vW; varying float vAO;')
       .replace('#include <map_fragment>', `
         // cada fragmento solo lee las texturas de los materiales que realmente pesan en él (casi siempre uno):
@@ -207,9 +209,8 @@ export function buildLevel(engine, T, q) {
         if (hA) {
           vec4 cA = texture2D(map, uA);
           // variación de gran escala: claros de hierba seca y zonas húmedas más oscuras (se nota sobre todo de lejos)
-          float big = textureLod(map, vW / 61.0, 3.0).g;
           float dry = vMac.x, damp = vMac.y;
-          cA.rgb *= vFld * (0.82 + big * 0.4) * mix(vec3(1.0), vec3(1.28, 1.14, 0.72), dry * 0.75) * (1.0 - damp * 0.18);
+          cA.rgb *= vFld * vec3(1.3, 1.16, 0.8) * mix(vec3(1.0), vec3(1.28, 1.14, 0.72), dry * 0.75) * (1.0 - damp * 0.18);
           cT += cA * w.x;
         }
         float wet = 0.0, pud = 0.0;
@@ -244,23 +245,31 @@ export function buildLevel(engine, T, q) {
         float roughnessFactor = mix(mix(roughness * nT.a, 0.45, wet), 0.06, pud);`)
       .replace('#include <normal_fragment_maps>', `
         vec3 mapN = nT.xyz * 2.0 - 1.0;
-        mapN.xy *= normalScale * (1.0 - pud * 0.92);
+        mapN.xy *= normalScale * (1.0 - pud * 0.92) * (1.0 - 0.45 * w.x); // el césped es blando: con todo el relieve parecía plástico ondulado
         normal = normalize( tbn * mapN );`);
   };
   // la geometría usa uv = coordenadas de mundo (para tangentes del mapa de normales)
   { const uv = tg.attributes.uv; for (let i = 0; i < tp.count; i++) uv.setXY(i, tp.getX(i) / 4, tp.getZ(i) / 4); }
   // el terreno se divide en sectores que comparten vértices: solo se dibujan los que se ven, de cerca a lejos
   {
+    // de lejos cada sector usa la mitad de resolución; el borde conserva todos sus vértices, así que no se abren grietas
+    const coarse = (cx, cz) => { const o = [], nx = segX + 1, V = (i, j) => (cz * TQ + j) * nx + cx * TQ + i;
+      for (let j = 0; j < TQ; j += 2) for (let i = 0; i < TQ; i += 2) {
+        const a = V(i, j), b = V(i, j + 2), c = V(i + 2, j + 2), d = V(i + 2, j), L = i === 0, R = i + 2 === TQ, U = j === 0, D = j + 2 === TQ;
+        if (!L && !R && !U && !D) { o.push(a, b, d, b, c, d); continue; }
+        const m = V(i + 1, j + 1), p = [a]; if (L) p.push(V(i, j + 1)); p.push(b); if (D) p.push(V(i + 1, j + 2)); p.push(c); if (R) p.push(V(i + 2, j + 1)); p.push(d); if (U) p.push(V(i + 1, j));
+        for (let q = 0; q < p.length; q++) o.push(m, p[q], p[(q + 1) % p.length]);
+      } return o; };
     const TQ = 20, TX = Math.ceil(segX / TQ), TZ = Math.ceil(segZ / TQ), idx = tg.index.array;
     const tiles = Array.from({ length: TX * TZ }, () => []);
     for (let t = 0; t < idx.length; t += 6) { const q = t / 6, k = ((((q / segX) | 0) / TQ) | 0) * TX + (((q % segX) / TQ) | 0); for (let j = 0; j < 6; j++) tiles[k].push(idx[t + j]); }
-    const g = new THREE.BufferGeometry(), all = new Uint32Array(idx.length), ranges = [], v = new THREE.Vector3(); let n = 0;
+    const g = info.terrGeo = new THREE.BufferGeometry(), all = new Uint32Array(idx.length * 2), ranges = [], v = new THREE.Vector3(); let n = 0;
     for (const [k, a] of Object.entries(tg.attributes)) g.setAttribute(k, a);
-    for (const list of tiles) { if (!list.length) continue; const box = new THREE.Box3(); for (const i of list) box.expandByPoint(v.fromBufferAttribute(tp, i)); all.set(list, n); ranges.push({ start: n, count: list.length, box }); n += list.length; }
-    g.setIndex(new THREE.BufferAttribute(all, 1));
+    for (let k = 0; k < tiles.length; k++) { const list = tiles[k]; if (!list.length) continue; const box = new THREE.Box3(); for (const i of list) box.expandByPoint(v.fromBufferAttribute(tp, i)); all.set(list, n); const r = { start: n, count: list.length, box }; n += list.length; const lo = coarse(k % TX, (k / TX) | 0); all.set(lo, n); r.lo = { start: n, count: lo.length }; n += lo.length; ranges.push(r); }
+    g.setIndex(new THREE.BufferAttribute(all.slice(0, n), 1));
     // se dibuja después de edificios, vegetación y soldados: la prueba de profundidad descarta de antemano
     // todo el suelo tapado, que es el sombreador más caro de la escena
-    const m = new CellMesh(g, tm, ranges); m.receiveShadow = true; m.renderOrder = 1; scene.add(m); info.terrain = [m];
+    const m = new CellMesh(g, tm, ranges); m.lod2 = 45 * 45; m.receiveShadow = true; m.renderOrder = 1; scene.add(m); info.terrain = [m];
   }
 
   // ================= casas =================
@@ -869,7 +878,7 @@ export function buildLevel(engine, T, q) {
     shutter: new THREE.MeshStandardMaterial({ ...T.wood, vertexColors: true, roughness: 1, metalness: 0 }),
     sack: new THREE.MeshStandardMaterial({ ...T.sack, roughness: 1, metalness: 0 }),
     dirt: new THREE.MeshStandardMaterial({ ...T.dirt, roughness: 1, metalness: 0 }),
-    bank: new THREE.MeshStandardMaterial({ ...T.grass, color: 0xb4b08a, roughness: 1, metalness: 0 }),
+    bank: new THREE.MeshStandardMaterial({ ...T.grass, color: new THREE.Color(1.05, 0.98, 0.66), roughness: 1, metalness: 0 }),
     metalOlive: new THREE.MeshStandardMaterial({ ...T.metalOlive, roughness: 1, metalness: 0.55 }),
     metalGrey: new THREE.MeshStandardMaterial({ ...T.metalGrey, roughness: 1, metalness: 0.65 }),
     metalBurnt: new THREE.MeshStandardMaterial({ ...T.metalBurnt, roughness: 1, metalness: 0.4 }),
@@ -970,13 +979,14 @@ export function buildLevel(engine, T, q) {
     const gm = new THREE.MeshStandardMaterial({ map: tuft, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 1, metalness: 0 });
     gm.customProgramCacheKey = () => 'grass';
     gm.onBeforeCompile = (sh) => {
-      foliageLight(sh, 0.34, 'upV', 400, 0.4); sh.uniforms.uWind = windU; sh.uniforms.uGrassFar = grassFar;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind, uGrassFar; attribute float rank, kind;').replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv.x = (0.01 + vMapUv.x * 0.98 + kind) * 0.5;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      foliageLight(sh, 0.34, 'normalize((viewMatrix * vec4(gi.z, sqrt(max(0.0, 1.0 - gi.z * gi.z - gi.w * gi.w)), gi.w, 0.0)).xyz)', 400, 0.4); // con la inclinación del terreno: en la ladera en sombra, la hierba también está en sombra
+      sh.vertexShader = sh.vertexShader.replace('vSunL = LEAF(dl.direction) * vCloud;', 'vSunL = LEAF(dl.direction) * vCloud * smoothstep(-0.05, 0.2, dot(N, dl.direction));'); sh.uniforms.uWind = windU; sh.uniforms.uGrassFar = grassFar;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind, uGrassFar; attribute vec4 gi; // orden, tipo, inclinación del suelo').replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv.x = (0.01 + vMapUv.x * 0.98 + gi.y) * 0.5;').replace('#include <begin_vertex>', `#include <begin_vertex>
         vec4 wpg = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float gd = distance(wpg.xz, cameraPosition.xz);
         // ráfagas que recorren el campo más el temblor de cada mata
         float gust = sin(uWind * 1.1 + wpg.x * 0.09 + wpg.z * 0.06) * 0.5 + 0.5, sw = (sin(uWind * 2.0 + wpg.x * 0.25 + wpg.z * 0.18) * 0.1 + 0.12 * gust * gust + sin(uWind * 3.7 + wpg.x) * 0.035);
         // densidad según la distancia (ver updateGrass): las matas sobrantes se encogen hasta desaparecer y las que quedan se ensanchan
-        float gk = mix(1.0, GRASS_MIN, smoothstep(12.0, 55.0, gd)), keep = 1.0 - smoothstep(gk * 0.8, gk, rank), gfd = (1.0 - smoothstep(uGrassFar * 0.5, uGrassFar * 0.9, gd)) * keep;
+        float gk = mix(1.0, GRASS_MIN, smoothstep(12.0, 55.0, gd)), keep = 1.0 - smoothstep(gk * 0.8, gk, gi.x), gfd = (1.0 - smoothstep(uGrassFar * 0.5, uGrassFar * 0.9, gd)) * keep;
         transformed.y *= gfd; transformed.xz *= (0.5 + 0.5 * gfd) * mix(1.5, 1.0, gk);
         transformed.x += sw * transformed.y; transformed.z += sw * 0.6 * transformed.y;`.replace('GRASS_MIN', GMIN.toFixed(2)));
     };
@@ -997,11 +1007,13 @@ export function buildLevel(engine, T, q) {
       const pt = vnoise(x * 0.09 + 31, z * 0.09 + 17, 1e6, 5); if (R() > 0.35 + pt * 1.2) continue;
       const s = (0.6 + R() * 0.5) * (0.7 + pt * 0.7); P.set(x, heightAt(x, z) - 0.03, z); Q.setFromAxisAngle(S.set(0, 1, 0), R() * 6.28); S.set(s, s * (0.8 + R() * 0.6), s);
       M4.compose(P, Q, S);
-      const v = 0.78 + R() * 0.35, dry = Math.min(1, Math.max(0, vnoise(x * 0.05, z * 0.05, 1e6, 9) * 1.6 - 0.5 + (R() - 0.5) * 0.5)); Col.setRGB(v * (0.86 + dry * 0.5), v * (0.95 + dry * 0.08), v * (0.8 - dry * 0.15));
-      const key = Math.floor(x / CS) + ':' + Math.floor(z / CS); let c = cells.get(key); if (!c) cells.set(key, c = { m: [], c: [], k: [], x: (Math.floor(x / CS) + 0.5) * CS, z: (Math.floor(z / CS) + 0.5) * CS });
+      // el mismo tono que el suelo que pisan (parcela, zonas secas y húmedas), para que mata y suelo se fundan
+      const ti = Math.round((z + TD / 2) / TD * segZ) * (segX + 1) + Math.round((x + TW / 2) / TW * segX), dk = Math.min(1, Math.max(0, mac[ti * 3] * 0.75 + (R() - 0.5) * 0.35)), v = (0.98 + R() * 0.4) * (1 - mac[ti * 3 + 1] * 0.18); Col.setRGB(v * fld[ti * 3] * (1 + dk * 0.4), v * fld[ti * 3 + 1] * (1 + dk * 0.1), v * fld[ti * 3 + 2] * (0.86 - dk * 0.2));
+      const nX = tg.attributes.normal.getX(ti), nZ = tg.attributes.normal.getZ(ti);
+      const key = Math.floor(x / CS) + ':' + Math.floor(z / CS); let c = cells.get(key); if (!c) cells.set(key, c = { m: [], c: [], k: [], n: [], x: (Math.floor(x / CS) + 0.5) * CS, z: (Math.floor(z / CS) + 0.5) * CS });
       // flores: corros en los prados y alguna suelta
       const fl = R() < (vnoise(x * 0.055 + 70, z * 0.055 + 12, 1e6, 41) > 0.6 ? 0.34 : 0.025); if (fl) Col.setScalar(0.95 + R() * 0.25);
-      c.m.push(M4.clone()); c.c.push(Col.clone()); c.k.push(fl ? 1 : 0);
+      c.m.push(M4.clone()); c.c.push(Col.clone()); c.k.push(fl ? 1 : 0); c.n.push(nX, nZ);
       n++;
     }
     // hierba por zonas de 30 m; dentro de cada una las matas van en orden aleatorio, así que dibujar solo las primeras
@@ -1009,8 +1021,8 @@ export function buildLevel(engine, T, q) {
     info.grass = [];
     for (const c of cells.values()) {
       const N = c.m.length, g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(tuftG.attributes)) g.setAttribute(k, a); g.setIndex(tuftG.index);
-      g.setAttribute('rank', new THREE.InstancedBufferAttribute(Float32Array.from({ length: N }, (_, i) => i / N), 1));
-      g.setAttribute('kind', new THREE.InstancedBufferAttribute(Float32Array.from(c.k), 1));
+      const gi = new Float32Array(N * 4); for (let i = 0; i < N; i++) { gi[i * 4] = i / N; gi[i * 4 + 1] = c.k[i]; gi[i * 4 + 2] = c.n[i * 2]; gi[i * 4 + 3] = c.n[i * 2 + 1]; }
+      g.setAttribute('gi', new THREE.InstancedBufferAttribute(gi, 4));
       const im = new THREE.InstancedMesh(g, gm, N);
       c.m.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, c.c[i]); });
       im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); info.grass.push({ mesh: im, x: c.x, z: c.z, n: N });
@@ -1043,7 +1055,10 @@ export function buildLevel(engine, T, q) {
     }
     for (const [px, pz, r, k] of aoPts) splatAO(px - r * 1.5, px + r * 1.5, pz - r * 1.5, pz + r * 1.5, (x, z) => 1 - k * Math.exp(-((x - px) ** 2 + (z - pz) ** 2) / (r * r)));
     for (let i = 0; i < tAO.length; i++) tAO[i] = Math.max(0.45, tAO[i]);
-    tg.attributes.tAO.needsUpdate = true;
+    // en la GPU, los datos del terreno van comprimidos (40 bytes por vértice en vez de 72)
+    const N = tp.count, u8 = (f) => { const a = new Uint8Array(N * 4); for (let i = 0; i < N * 4; i++) a[i] = Math.round(255 * Math.min(1, Math.max(0, f(i >> 2, i & 3)))); return new THREE.BufferAttribute(a, 4, true); }, G = info.terrGeo;
+    G.setAttribute('splat', u8((i, k) => k < 3 ? splat[i * 3 + k] : tAO[i])); G.setAttribute('mac', u8((i, k) => k < 3 ? mac[i * 3 + k] : 0)); G.setAttribute('fld', u8((i, k) => k < 3 ? fld[i * 3 + k] / 2 : 0)); G.deleteAttribute('tAO');
+    const nn = tg.attributes.normal, na = new Int16Array(N * 4); for (let i = 0; i < N; i++) { na[i * 4] = nn.getX(i) * 32767; na[i * 4 + 1] = nn.getY(i) * 32767; na[i * 4 + 2] = nn.getZ(i) * 32767; } G.setAttribute('normal', new THREE.BufferAttribute(na, 4, true));
   }
   world.buildBVH(tg);
   world.buildNav(1);
