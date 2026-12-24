@@ -1,10 +1,10 @@
 // Entrada: teclado, ratón con bloqueo del puntero y controles táctiles
 export const Input = {
   keys: new Set(), hits: new Set(), mdx: 0, mdy: 0, mouse: [false, false, false], mhit: [false, false, false], locked: false, touch: false,
-  move: { x: 0, y: 0 }, tbtn: new Set(), thit: new Set(), wheel: 0,
+  move: { x: 0, y: 0 }, tbtn: new Set(), thit: new Set(), wheel: 0, gx: 0, gy: 0, // (gx, gy: giro del móvil, en radianes)
   down(k) { return this.keys.has(k) || this.tbtn.has(k); },
   hit(k) { return this.hits.has(k) || this.thit.has(k); },
-  endFrame() { this.hits.clear(); this.thit.clear(); this.mdx = this.mdy = 0; this.mhit[0] = this.mhit[1] = this.mhit[2] = false; this.wheel = 0; },
+  endFrame() { this.hits.clear(); this.thit.clear(); this.mdx = this.mdy = this.gx = this.gy = 0; this.mhit[0] = this.mhit[1] = this.mhit[2] = false; this.wheel = 0; },
   init(canvas, onLockChange) {
     addEventListener('keydown', e => { if (e.repeat) return; this.keys.add(e.code); this.hits.add(e.code); if (['Space', 'Tab', 'KeyQ', 'KeyE'].includes(e.code) && this.locked) e.preventDefault(); });
     addEventListener('keyup', e => this.keys.delete(e.code));

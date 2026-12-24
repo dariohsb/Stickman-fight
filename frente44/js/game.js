@@ -42,6 +42,7 @@ export class Game {
       get alive() { return !self.p.dead; }, get dead() { return self.p.dead; }, get pos() { return self.p.pos; }, get yaw() { return self.p.yaw; },
       eye(out) { return self.p.eyePos(out); }, aimPoint(out) { self.p.eyePos(out); out.y -= self.p.crouch ? 0.3 : 0.45; return out; }
     };
+    this.makeArc();
     this.phase = 0; this.phaseT = 0; this.ended = false; this.msgs = [];
     this.grenadeTeamT = { ally: 0, axis: 0 };
     this.sunVis = true; this.sunT = 0;
@@ -140,7 +141,7 @@ export class Game {
   playerFire(p, d) {
     const e = p.eyePos(_v.clone()), f = p.forward(_v2.clone());
     // ayuda táctil: una bala que iba a pasar rozando se corrige un poco hacia el cuerpo
-    const as = p.aid ? p.assistT : null; if (as && as.b.alive && Math.hypot(as.dy, as.dp) < as.size * (1 + 0.8 * p.aid)) f.lerp(as.b.aimPoint(new THREE.Vector3()).sub(e).normalize(), Math.min(0.7, 0.45 * p.aid)).normalize();
+    const as = p.aid ? p.assistT : null; if (as && as.b.alive && as.ang < as.size * (1 + 0.8 * p.aid)) f.lerp(as.b.aimPoint(new THREE.Vector3()).setY(e.y + Math.tan(p.pitch + as.dv) * as.dist).sub(e).normalize(), Math.min(0.7, 0.45 * p.aid)).normalize();
     const s = p.spread(), dir = f.clone();
     // dispersión en cono
     const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * s; const up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3().crossVectors(f, up).normalize(), u2 = new THREE.Vector3().crossVectors(right, f);
@@ -269,6 +270,25 @@ export class Game {
     m.castShadow = true; m.position.copy(o); this.scene.add(m);
     this.grenades.push({ pos: o, vel: v, fuse: kind === 'stick' ? 4.2 : 3.6, m, team: who === this.p ? 'ally' : who.team, owner: who === this.p ? this.player : who, spin: new THREE.Vector3(Math.random() * 10, Math.random() * 10, 0) });
   }
+  // trayectoria prevista de la granada mientras se mantiene el botón: mismos cálculos que el lanzamiento
+  makeArc() {
+    const N = 26, geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    const o = { color: 0xffd27a, transparent: true, depthTest: false, depthWrite: false, fog: false, opacity: 0.9 };
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ ...o, size: 5 * (this.engine.scenePr || 1), sizeAttenuation: false })), ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.72, 28), new THREE.MeshBasicMaterial({ ...o, side: THREE.DoubleSide }));
+    pts.visible = ring.visible = false; pts.frustumCulled = ring.frustumCulled = false; pts.renderOrder = ring.renderOrder = 6; this.scene.add(pts, ring); this.arc = { pts, ring, N };
+  }
+  updateArc() {
+    const A = this.arc, p = this.p, on = p.grenAim > 0.12 && !p.dead && !this.ended; if (A.pts.visible !== on) A.pts.visible = A.ring.visible = on; if (!on) return;
+    A.pts.material.size = 5 * (this.engine.scenePr || 1);
+    const o = p.eyePos(_v), f = p.forward(_v2), a = A.pts.geometry.attributes.position; o.addScaledVector(f, 0.4); const v = _v3.copy(f).multiplyScalar(15); v.y += 3.5; v.addScaledVector(p.vel, 0.5);
+    let n = 0, hit = null; const dt = 0.07, d = _v4;
+    for (; n < A.N && !hit; n++) {
+      a.setXYZ(n, o.x, o.y, o.z); v.y -= 14 * dt; d.copy(v).multiplyScalar(dt); const L = d.length(); d.divideScalar(L);
+      const h = this.world.raycast(o, d, L); if (h && h.mat !== 'foliage') hit = h.point; else { o.addScaledVector(d, L); const gy = this.world.heightAt(o.x, o.z); if (o.y < gy) { o.y = gy; hit = o; } }
+    }
+    A.pts.geometry.setDrawRange(1, Math.max(0, n - 1)); a.needsUpdate = true; const e = hit || o, gy = this.world.groundAt(e.x, e.z, e.y + 0.3);
+    A.ring.position.set(e.x, gy + 0.08, e.z); A.ring.rotation.x = -Math.PI / 2;
+  }
   updateGrenades(dt) {
     for (let i = this.grenades.length - 1; i >= 0; i--) {
       const g = this.grenades[i]; g.fuse -= dt;
@@ -334,6 +354,8 @@ export class Game {
       else it.prog = 0;
     }
     if (!prompt) {
+      // en móvil, la munición del arma que llevas se recoge al pasar por encima
+      if (Input.touch) for (const pk of this.pickups) { if (Math.hypot(P.x - pk.x, P.z - pk.z) > 1.5) continue; const s = this.p.slots.find(s => s.key === pk.key); if (!s || s.reserve >= WEAPONS[pk.key].reserve * 1.5) continue; s.reserve += pk.ammo + WEAPONS[pk.key].mag; this.scene.remove(pk.m); this.pickups.splice(this.pickups.indexOf(pk), 1); this.audio.click(0, 0.25, 1300); this.hud.vibe(12); break; }
       let best = null, bd = 2.2;
       for (const pk of this.pickups) { const d = Math.hypot(P.x - pk.x, P.z - pk.z); if (d < bd) { bd = d; best = pk; } }
       if (best) {
@@ -371,7 +393,7 @@ export class Game {
     this.audio.listener.x = eye.x; this.audio.listener.y = eye.y; this.audio.listener.z = eye.z; this.audio.listener.yaw = p.yaw;
     // ¿le da el sol al arma?
     this.sunT -= dt; if (this.sunT <= 0) { this.sunT = 0.25; this.sunVis = !this.world.raycast(eye, e.sunDir, 200); }
-    cam.updateMatrixWorld();
+    this.updateArc(); cam.updateMatrixWorld();
     const sdc = (this._sdc || (this._sdc = new THREE.Vector3())).copy(e.sunDir).transformDirection(cam.matrixWorldInverse);
     this.vm.update(dt, { ads: p.ads, sprint: p.sprint && p.bobAmp > 0.3, dYaw: Input.mdx * 0.002, dPitch: -Input.mdy * 0.002, bobPh: p.walk, bobAmp: p.bobAmp, t: this.time, sunDirCam: sdc, sunVis: this.sunVis, adsSpeed: p.def.mode === 'bolt' ? 9 : 12 });
     this.hurtFlash = Math.max(0, this.hurtFlash - dt * 0.6);
@@ -386,6 +408,7 @@ export class Game {
   }
   dispose() {
     this.disposed = true; this.timers.length = 0;
+    for (const o of [this.arc.pts, this.arc.ring]) { this.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
     for (const b of this.bots) b.dispose(); for (const g of this.grenades) this.scene.remove(g.m); for (const p of this.pickups) this.scene.remove(p.m);
     if (this.docsMesh) this.scene.remove(this.docsMesh);
     if (this.bf) this.bf.dispose();

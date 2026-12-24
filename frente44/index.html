@@ -67,16 +67,23 @@
       <label class="chk"><input id="sFilm" type="checkbox"> Grano de película</label>
       <p id="qNote" class="note" hidden>La hierba, los árboles, las partículas y las texturas cambian al recargar. <button type="button" data-act="reload" class="mini">Recargar ahora</button></p>
       <label class="set"><span>Sensibilidad <em id="vSens"></em></span><input id="sSens" type="range" min="0.2" max="3" step="0.05"></label>
-      <label class="set"><span>Campo de visión <em id="vFov"></em></span><input id="sFov" type="range" min="60" max="95" step="1"></label>
+      <label class="set"><span>Campo de visión <em id="vFov"></em></span><input id="sFov" type="range" min="50" max="95" step="1"></label>
       <label class="set"><span>Volumen <em id="vVol"></em></span><input id="sVol" type="range" min="0" max="1" step="0.05"></label>
       <section class="touchSet"><h3>Controles táctiles</h3>
       <button type="button" data-act="layout">Colocar los botones a mi gusto</button><p id="layNote" class="note" hidden>Gira el móvil en horizontal para colocar los botones.</p>
       <label class="set"><span>Ayuda al apuntar</span><select id="sAssist"><option value="off">Ninguna</option><option value="suave">Suave</option><option value="normal">Normal</option><option value="fuerte">Fuerte</option></select></label>
+      <label class="chk"><input id="sFireAim" type="checkbox"> Levantar la mira al disparar (un solo botón para apuntar y tirar)</label>
+      <label class="chk"><input id="sScopeHold" type="checkbox"> Con mira telescópica: mantener fuego apunta y soltar dispara</label>
       <label class="chk"><input id="sAuto" type="checkbox"> Disparo automático al tener un enemigo en la mira</label>
       <label class="chk"><input id="sHold" type="checkbox"> Apuntar solo mientras mantengo el botón de mira</label>
       <label class="chk"><input id="sVault" type="checkbox"> Saltar obstáculos bajos solo, al correr</label>
       <label class="set"><span>Sensibilidad táctil <em id="vTouch"></em></span><input id="sTouch" type="range" min="0.3" max="3" step="0.05"></label>
       <label class="set"><span>Sensibilidad con la mira <em id="vAds"></em></span><input id="sAds" type="range" min="0.3" max="1.8" step="0.05"></label>
+      <label class="set"><span>Sensibilidad con mira telescópica <em id="vScope"></em></span><input id="sScope" type="range" min="0.3" max="2" step="0.05"></label>
+      <label class="set"><span>Aceleración al girar</span><select id="sAccel"><option value="no">Ninguna</option><option value="normal">Normal</option><option value="alta">Alta</option></select></label>
+      <label class="set"><span>Apuntar moviendo el móvil</span><select id="sGyro"><option value="no">No</option><option value="mira">Solo con la mira</option><option value="siempre">Siempre</option></select></label>
+      <p id="gyroNote" class="note" hidden>Este navegador no deja leer el movimiento del móvil aquí. Prueba a abrir el juego en una pestaña aparte o revisa el permiso de sensores.</p>
+      <label class="set" id="gyroSet" hidden><span>Sensibilidad del movimiento <em id="vGyro"></em></span><input id="sGyroS" type="range" min="0.3" max="3" step="0.05"></label>
       <label class="set"><span>Tamaño de los botones <em id="vBtn"></em></span><input id="sBtn" type="range" min="0.75" max="1.4" step="0.05"></label>
       <label class="set"><span>Opacidad de los botones <em id="vOpac"></em></span><input id="sOpac" type="range" min="0.25" max="1" step="0.05"></label>
       <label class="chk"><input id="sVibe" type="checkbox"> Vibración</label></section>
@@ -94,14 +101,16 @@
       <div><kbd>Mayús</kbd>Correr</div><div><kbd>C</kbd>Agacharse</div>
       <div><kbd>Espacio</kbd>Saltar o saltar cobertura</div><div><kbd>Q</kbd> <kbd>E</kbd>Asomarse</div>
       <div><kbd>V</kbd>Culatazo</div><div><kbd>T</kbd>Pedir artillería (con racha)</div>
-      <div><kbd>R</kbd>Recargar</div><div><kbd>G</kbd>Lanzar granada</div>
+      <div><kbd>R</kbd>Recargar</div><div><kbd>G</kbd>Granada (mantener: ver trayectoria)</div>
       <div><kbd>1</kbd> <kbd>2</kbd> <kbd>Rueda</kbd>Cambiar arma</div><div><kbd>F</kbd>Usar o recoger arma</div>
       <div><kbd>Esc</kbd>Pausa</div><div><kbd>Tab</kbd>Clasificación (campo de batalla)</div>
     </div>
     <div class="touchHelp">
       <p><b>Moverse:</b> toca y arrastra en la mitad izquierda; empuja el joystick hasta el borde para correr. Si sigues deslizando hacia arriba, la carrera queda fijada y puedes soltar el dedo.</p>
       <p><b>Mirar:</b> desliza en la mitad derecha. Mantén pulsado el botón de fuego y arrástralo para disparar y corregir la puntería a la vez; con el fusil, mantenerlo repite el disparo. También puedes mirar arrastrando desde los demás botones.</p>
-      <p><b>Mira:</b> tócala para apuntar y otra vez para dejar de apuntar. Con la asistencia activada, la mira se centra en el enemigo cercano y lo acompaña.</p>
+      <p><b>Mira:</b> tócala para apuntar y otra vez para dejar de apuntar. Con la asistencia activada, la mira se centra en el enemigo cercano y lo acompaña, pero la altura la eliges tú: sube un poco para acertar en la cabeza.</p>
+      <p><b>Fusil del tirador:</b> mantén el botón de fuego para mirar por el visor, corrige arrastrando y suelta para disparar.</p>
+      <p><b>Granada:</b> mantén el botón para ver dónde caerá, arrastra para corregir y suelta para lanzarla. Recargar o cambiar de arma la guarda.</p>
       <p><b>A tu medida:</b> en Ajustes puedes mover, agrandar u ocultar cada botón, y activar el disparo automático.</p>
       <p><b>Culatazo y artillería:</b> sus botones aparecen solos: el culatazo, con un enemigo pegado a ti; la artillería, tras una buena racha de bajas sin caer.</p>
       <p><b>Usar:</b> aparece un botón grande cuando hay algo que coger o accionar.</p>

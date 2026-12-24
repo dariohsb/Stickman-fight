@@ -10,12 +10,13 @@ import { Game, DIFFS } from './game.js';
 import { HUD } from './hud.js';
 import { applyLayout, editLayout } from './touchui.js';
 import { Input } from './input.js';
+import { Gyro } from './gyro.js';
 import { CLASSES, classOf, Record, rankOf } from './classes.js';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'frente44.settings';
-const DEF = { fpsCap: 'auto', quality: 'alta', sens: 1, touchSens: 1, touchAds: 0.85, btnSize: 1, btnOpacity: 1, aimAssist: 'normal', autoFire: false, autoVault: true, aimHold: false, layout: {}, vibrate: true, dynRes: true, prio: 'equilibrio', v: 2, film: false, fov: 72, vol: 0.8, invert: false, fps: false, shake: true, diff: 'veterano', loadout: 'fusilero' };
-function loadSettings() { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'), s = { ...DEF, ...o }; if (!o.v && s.prio === 'nitidez') s.prio = 'equilibrio'; /* el valor de fábrica anterior sacrificaba fotogramas */ s.v = 2; if (typeof s.aimAssist === 'boolean') s.aimAssist = s.aimAssist ? 'normal' : 'off'; return s; } catch (e) { return { ...DEF }; } }
+const DEF = { fpsCap: 'auto', quality: 'alta', sens: 1, touchSens: 1, touchAds: 0.85, btnSize: 1, btnOpacity: 1, aimAssist: 'normal', autoFire: false, autoVault: true, aimHold: false, fireAim: false, scopeHold: true, touchScope: 0.85, lookAccel: 'normal', gyro: 'no', gyroSens: 1, layout: {}, vibrate: true, dynRes: true, prio: 'equilibrio', v: 3, film: false, fov: 72, vol: 0.8, invert: false, fps: false, shake: true, diff: 'veterano', loadout: 'fusilero' };
+function loadSettings() { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'), s = { ...DEF, ...o }; if (!o.v && s.prio === 'nitidez') s.prio = 'equilibrio'; /* el valor de fábrica anterior sacrificaba fotogramas */ if (isTouch && !(o.v >= 3) && s.fov === 72) s.fov = 62; /* en una pantalla pequeña y apaisada, con 72° los enemigos salían diminutos */ s.v = 3; if (typeof s.aimAssist === 'boolean') s.aimAssist = s.aimAssist ? 'normal' : 'off'; return s; } catch (e) { return { ...DEF, fov: isTouch ? 62 : 72 }; } }
 function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { } }
 const isTouch = matchMedia('(pointer: coarse)').matches && 'ontouchstart' in window;
 
@@ -82,7 +83,7 @@ async function boot() {
   // (con la pantalla de reaparición abierta se suelta el ratón a propósito: no es una pausa)
   Input.init(canvas, (locked) => { if (!locked && app.state === 'playing' && !isTouch && !app.spawnOpen) pause(); });
   // mirar en táctil con una ligera aceleración: precisión en gestos lentos, giros rápidos con gestos amplios
-  if (isTouch) Input.initTouch($('#touch'), (dx, dy, ms) => { const v = Math.hypot(dx, dy) / ms, a = 1 + Math.min(1.3, Math.max(0, v - 0.4) * 0.65) * (app.game && app.game.p.ads ? 0.35 : 1); Input.mdx += dx * a; Input.mdy += dy * a; });
+  if (isTouch) Input.initTouch($('#touch'), (dx, dy, ms) => { const v = Math.hypot(dx, dy) / ms, a = 1 + ({ no: 0, alta: 1.7 }[app.settings.lookAccel] ?? 1) * Math.min(1.3, Math.max(0, v - 0.4) * 0.65) * (app.game && app.game.p.ads ? 0.35 : 1); Input.mdx += dx * a; Input.mdy += dy * a; });
   applyLayout(app.settings); Input.opts.aimHold = !!app.settings.aimHold;
   applyPrio(engine, app.settings); engine.setFilm(app.settings.film);
   await step(1, 'Listo');
@@ -131,6 +132,7 @@ function endService(b) {
   $('#endRank').classList.toggle('up', b.up); if (b.up) app.audio.notes([523, 659, 784, 1047]);
 }
 function startMission() {
+  gyroOn();
   app.audio.init();
   bank(app.game, false, true);
   if (app.game) { app.game.dispose(); app.game = null; }
@@ -205,7 +207,7 @@ function brief(mode) {
 function fillSettings() {
   const s = app.settings;
   $('#sQuality').value = s.quality; $('#sFpsCap').value = s.fpsCap || 'auto'; $('#sSens').value = s.sens; $('#sFov').value = s.fov; $('#sVol').value = s.vol;
-  $('#sTouch').value = s.touchSens; $('#sBtn').value = s.btnSize; $('#sAssist').value = s.aimAssist; $('#sAds').value = s.touchAds; $('#vAds').textContent = (+s.touchAds).toFixed(2); $('#sOpac').value = s.btnOpacity; $('#vOpac').textContent = Math.round(s.btnOpacity * 100) + ' %'; $('#sAuto').checked = s.autoFire; $('#sVault').checked = s.autoVault; $('#sHold').checked = s.aimHold; $('#sVibe').checked = s.vibrate; $('#sPrio').value = s.dynRes === false ? 'fija' : s.prio; $('#sFilm').checked = !!s.film;
+  $('#sTouch').value = s.touchSens; $('#sBtn').value = s.btnSize; $('#sAssist').value = s.aimAssist; $('#sAds').value = s.touchAds; $('#vAds').textContent = (+s.touchAds).toFixed(2); $('#sOpac').value = s.btnOpacity; $('#vOpac').textContent = Math.round(s.btnOpacity * 100) + ' %'; $('#sAuto').checked = s.autoFire; $('#sVault').checked = s.autoVault; $('#sHold').checked = s.aimHold; $('#sFireAim').checked = s.fireAim; $('#sScopeHold').checked = s.scopeHold; $('#sScope').value = s.touchScope; $('#vScope').textContent = (+s.touchScope).toFixed(2); $('#sAccel').value = s.lookAccel; $('#sGyro').value = s.gyro; $('#sGyroS').value = s.gyroSens; $('#vGyro').textContent = (+s.gyroSens).toFixed(2); $('#gyroSet').hidden = s.gyro === 'no'; $('#sVibe').checked = s.vibrate; $('#sPrio').value = s.dynRes === false ? 'fija' : s.prio; $('#sFilm').checked = !!s.film;
   $('#vTouch').textContent = (+s.touchSens).toFixed(2); $('#vBtn').textContent = Math.round(s.btnSize * 100) + ' %';
   $('#sInvert').checked = s.invert; $('#sFps').checked = s.fps; $('#sShake').checked = s.shake;
   for (const k of ['Sens', 'Fov', 'Vol']) $('#v' + k).textContent = k === 'Vol' ? Math.round($('#s' + k).value * 100) + ' %' : k === 'Fov' ? $('#s' + k).value + '°' : (+$('#s' + k).value).toFixed(2);
@@ -213,7 +215,7 @@ function fillSettings() {
 function readSettings() {
   const s = app.settings, oldQ = s.quality;
   s.quality = $('#sQuality').value; s.fpsCap = $('#sFpsCap').value; s.sens = +$('#sSens').value; s.fov = +$('#sFov').value; s.vol = +$('#sVol').value;
-  s.touchSens = +$('#sTouch').value; s.btnSize = +$('#sBtn').value; s.aimAssist = $('#sAssist').value; s.touchAds = +$('#sAds').value; s.btnOpacity = +$('#sOpac').value; s.autoFire = $('#sAuto').checked; s.autoVault = $('#sVault').checked; s.aimHold = Input.opts.aimHold = $('#sHold').checked; s.vibrate = $('#sVibe').checked; s.prio = $('#sPrio').value; s.dynRes = s.prio !== 'fija'; s.film = $('#sFilm').checked;
+  s.touchSens = +$('#sTouch').value; s.btnSize = +$('#sBtn').value; s.aimAssist = $('#sAssist').value; s.touchAds = +$('#sAds').value; s.btnOpacity = +$('#sOpac').value; s.autoFire = $('#sAuto').checked; s.autoVault = $('#sVault').checked; s.aimHold = Input.opts.aimHold = $('#sHold').checked; s.vibrate = $('#sVibe').checked; s.fireAim = $('#sFireAim').checked; s.scopeHold = $('#sScopeHold').checked; s.touchScope = +$('#sScope').value; s.lookAccel = $('#sAccel').value; s.gyro = $('#sGyro').value; s.gyroSens = +$('#sGyroS').value; s.prio = $('#sPrio').value; s.dynRes = s.prio !== 'fija'; s.film = $('#sFilm').checked;
   document.documentElement.style.setProperty('--bs', s.btnSize); applyLayout(s); applyPrio(app.engine, s); if (app.engine.film !== s.film) app.engine.setFilm(s.film);
   s.invert = $('#sInvert').checked; s.fps = $('#sFps').checked; s.shake = $('#sShake').checked;
   saveSettings(s); app.audio.setVolume(s.vol);
@@ -237,6 +239,9 @@ document.addEventListener('click', (e) => {
   else if (a === 'reload') location.reload();
 });
 document.addEventListener('input', (e) => { if (e.target.closest('#settingsForm')) { readSettings(); fillSettings(); } });
+// giroscopio: se activa (y en iPhone pide permiso) con el toque del jugador; si no llegan lecturas, se dice
+async function gyroOn() { if (!isTouch || app.settings.gyro === 'no') { Gyro.stop(); $('#gyroNote').hidden = true; return; } const ok = await Gyro.start(); $('#gyroNote').hidden = ok || app.settings.gyro === 'no'; }
+$('#sGyro').addEventListener('change', () => { app.settings.gyro = $('#sGyro').value; gyroOn(); });
 for (const g of ['diff', 'loadout']) document.addEventListener('change', (e) => { if (e.target.name === g) { app.settings[g] = e.target.value; saveSettings(app.settings); } });
 for (const r of document.querySelectorAll('input[name=diff]')) r.checked = r.value === app.settings.diff;
 for (const r of document.querySelectorAll('input[name=loadout]')) r.checked = r.value === classOf(app.settings.loadout);

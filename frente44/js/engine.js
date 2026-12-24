@@ -431,6 +431,10 @@ export class Engine {
     const min = pri === 'nitidez' ? Math.max(0.85, q0) : pri === 'fluidez' ? Math.max(0.5, q0 - 0.15) : q0, floor = pri === 'nitidez' ? 0.7 : 0.5;
     const ft = this.ftAvg = this.ftSum / this.ftN, tgt = this.frameTarget || 16.7, r = ft / tgt; this.ftSum = this.ftN = 0; // con límite de 30 fps el objetivo es 33 ms
     let s = this.resScale, d = this.detailCut || 0;
+    // si sobra potencia, la escena sube por encima de la resolución base hasta la de salida (en móvil, bastante más
+    // definida); a la mínima señal de que no llega, vuelve atrás y tarda cada vez más en reintentarlo
+    const top = pri === 'fluidez' ? 1 : Math.max(1, (this.outPr || 1) / Math.min(devicePixelRatio || 1, this.q.pr));
+    if (s > 1 && r > 1.07) { this.supWait = Math.min(400, (this.supWait || 12) * (this.sinceUp < 20 ? 3 : 1.5)); this.sinceDown = this.adaptT = 0; this.resScale = r > 1.5 ? 1 : Math.max(1, s - 0.17); this.resize(); return; }
     // primero se recortan detalles poco visibles (sombras menos frecuentes, hierba más cerca); luego la resolución
     if (r > 1.26) {
       if (this.sinceUp < 8) this.upWait = Math.min(60, (this.upWait || 4) * 2);
@@ -438,7 +442,7 @@ export class Engine {
       else if (d < 1) d = 1; else if (pri === 'nitidez' && d < 2) d = 2; else if (s > min + 0.001) s = Math.max(min, s - 0.08); else if (d < 3) d++; else if (s > floor) s = Math.max(floor, s - 0.08); else { this.adaptT = 0; return; }
       d = Math.min(3, d);
     } else if (r < 1.055 && this.adaptT > 1 && this.sinceUp > (this.upWait || 4) && this.sinceDown > (this.upWait || 4)) {
-      if (s < min - 0.001) s = Math.min(min, s + 0.05); else if (d >= 3) d = 2; else if (pri === 'nitidez' && s < 1) s = Math.min(1, s + 0.05); else if (d >= 2) d = 1; else if (s < 1) s = Math.min(1, s + 0.05); else if (d > 0) d = 0; else { this.adaptT = 0; return; }
+      if (s < min - 0.001) s = Math.min(min, s + 0.05); else if (d >= 3) d = 2; else if (pri === 'nitidez' && s < 1) s = Math.min(1, s + 0.05); else if (d >= 2) d = 1; else if (s < 1) s = Math.min(1, s + 0.05); else if (d > 0) d = 0; else if (s < top - 0.01 && Math.min(this.sinceUp, this.sinceDown) > (this.supWait || 12)) s = Math.min(top, s + 0.17); else { this.sinceDown += this.adaptT; this.adaptT = 0; return; }
       this.sinceUp = 0;
     } else { this.sinceDown = (this.sinceDown || 0) + this.adaptT; this.adaptT = 0; return; }
     if (r > 1.26) this.sinceDown = 0; else this.sinceDown += this.adaptT;
