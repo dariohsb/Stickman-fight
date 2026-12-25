@@ -56,7 +56,7 @@
         <label class="opt"><input type="radio" name="diff" value="leyenda"><span><b>Leyenda</b><small>Pocos impactos bastan. Enemigos rápidos.</small></span></label>
       </fieldset>
     </div>
-    <nav class="row"><button data-act="back">Volver</button><button data-act="go" class="big" id="goBtn">Comenzar misión</button></nav>
+    <nav class="row"><button data-act="back">Volver</button><button data-act="go" class="big" id="goBtn">Comenzar misión</button><button data-act="cont" class="big" hidden>Continuar</button></nav>
   </div>
   <div class="panel wide" data-p="settings" hidden>
     <h2>Ajustes</h2>
@@ -69,6 +69,10 @@
       <label class="set"><span>Sensibilidad <em id="vSens"></em></span><input id="sSens" type="range" min="0.2" max="3" step="0.05"></label>
       <label class="set"><span>Campo de visión <em id="vFov"></em></span><input id="sFov" type="range" min="50" max="95" step="1"></label>
       <label class="set"><span>Volumen <em id="vVol"></em></span><input id="sVol" type="range" min="0" max="1" step="0.05"></label>
+      <section class="deskSet"><h3>Teclado y ratón</h3>
+      <label class="set"><span>Sensibilidad con la mira <em id="vAdsM"></em></span><input id="sAdsM" type="range" min="0.3" max="2" step="0.05"></label>
+      <label class="chk"><input id="sAdsT" type="checkbox"> Apuntar con un clic, sin mantener el botón</label>
+      <label class="chk"><input id="sCrH" type="checkbox"> Agacharse solo mientras mantengo la tecla</label></section>
       <section class="touchSet"><h3>Controles táctiles</h3>
       <button type="button" data-act="layout">Colocar los botones a mi gusto</button><p id="layNote" class="note" hidden>Gira el móvil en horizontal para colocar los botones.</p>
       <label class="set"><span>Ayuda al apuntar</span><select id="sAssist"><option value="off">Ninguna</option><option value="suave">Suave</option><option value="normal">Normal</option><option value="fuerte">Fuerte</option></select></label>
@@ -89,6 +93,7 @@
       <label class="chk"><input id="sVibe" type="checkbox"> Vibración</label></section>
       <label class="chk"><input id="sInvert" type="checkbox"> Invertir eje vertical</label>
       <label class="chk"><input id="sShake" type="checkbox"> Temblor de cámara</label>
+      <label class="chk"><input id="sTips" type="checkbox"> Mostrar consejos al jugar</label>
       <label class="chk"><input id="sFps" type="checkbox"> Mostrar FPS</label>
     </form>
     <nav class="row"><button data-act="sback" class="big">Guardar y volver</button></nav>
@@ -136,9 +141,15 @@
   <div id="dmg"></div>
   <div id="gwarn"></div>
   <div id="marker" hidden><span>◆</span><b></b></div>
+  <div id="rl" hidden></div>
+  <div id="low" hidden></div>
+  <div id="tip" hidden></div>
+  <div id="toast" hidden></div>
   <div id="prompt" hidden><kbd>F</kbd><span></span><i></i></div>
   <div id="wpn"><div id="wName"></div><div class="am"><span id="ammo"></span><small>/ <span id="reserve"></span></small></div><div class="gr">Granadas <b id="grenN"></b></div></div>
   <div id="hp"><i></i></div>
+  <div id="st" hidden><i></i></div>
+  <div id="stance" hidden>Agachado</div>
   <div id="fps" hidden></div>
 </div>
 
@@ -182,10 +193,13 @@
 <div id="pause" hidden>
   <div class="panel">
     <h2>Pausa</h2>
+    <p id="pauseInfo"></p>
     <nav>
       <button data-act="resume" class="big">Continuar</button>
+      <button data-act="cont" hidden>Continuar</button>
       <button data-act="restart" id="restartBtn">Reiniciar misión</button>
       <button data-act="pset">Ajustes</button>
+      <button data-act="pctl">Controles</button>
       <button data-act="quit">Salir al menú</button>
     </nav>
   </div>
@@ -197,7 +211,7 @@
     <p id="endText" class="brief"></p>
     <div id="endRank" class="svc" hidden></div>
     <div id="endStats"></div>
-    <nav class="row"><button data-act="quit">Menú</button><button data-act="restart" class="big">Jugar de nuevo</button></nav>
+    <nav class="row"><button data-act="quit">Menú</button><button data-act="easier" id="easier" hidden>Bajar a Recluta</button><button data-act="restart" class="big" id="again">Jugar de nuevo</button><button data-act="cont" class="big" hidden>Continuar</button></nav>
   </div>
 </div>
 

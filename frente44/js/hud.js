@@ -18,10 +18,12 @@ export class HUD {
     this.cq = $('#cq'); this.tkA = $('#tkA'); this.tkX = $('#tkX'); this.cqPts = $('#cqPts'); this.cqCap = $('#cqCap'); this.cqCapT = $('#cqCap span'); this.cqCapB = $('#cqCap u');
     this.scope = $('#scope'); this.strike = $('#strike'); this.bMelee = $('.b-melee'); this.bStrike = $('.b-strike'); this.nearT = 0;
     this.sv = $('#sv'); this.svW = $('#sv b'); this.svN = $('#sv span'); this.svL = $('#sv em'); this.svB = $('#sv u');
+    this.rl = $('#rl'); this.st = $('#st'); this.stI = $('#st i'); this.low = $('#low'); this.stance = $('#stance'); this.toastEl = $('#toast'); this.heartT = 0;
     this.hitT = 0; this.dirs = []; this.frames = 0; this.fpsT = 0;
     this._v = new THREE.Vector3();
   }
-  show(v) { this.el.hidden = !v; this.dirs.length = 0; }
+  show(v) { this.el.hidden = !v; this.dirs.length = 0; this.toastEl.hidden = true; }
+  toast(a, b) { this.toastEl.innerHTML = `<b>${esc(a)}</b><span>${esc(b)}</span>`; this.toastEl.hidden = true; void this.el.offsetWidth; this.toastEl.hidden = false; clearTimeout(this.toastTm); this.toastTm = setTimeout(() => { this.toastEl.hidden = true; }, 3400); }
   objective(o) { this.objT.textContent = o.title; this.objX.textContent = o.text; this.el.querySelector('#obj').classList.remove('new'); void this.el.offsetWidth; this.el.querySelector('#obj').classList.add('new'); }
   radio(who, text, alert) {
     const d = document.createElement('div'); d.className = 'line' + (alert ? ' alert' : '');
@@ -42,9 +44,18 @@ export class HUD {
     const p = g.p, cam = g.engine.camera;
     // munición
     const w = p.weapon, d = WEAPONS[w.key];
-    T(this.wName, d.short); T(this.ammo, p.reloadT > 0 ? '—' : String(w.ammo)); T(this.res, String(w.reserve)); T(this.gren, String(p.grenades)); if (this.tGren.textContent != p.grenades) this.tGren.textContent = p.grenades; this.bCrouch.classList.toggle('act', p.crouch);
+    T(this.wName, d.short); T(this.ammo, String(w.ammo)); T(this.res, String(w.reserve)); T(this.gren, String(p.grenades)); if (this.tGren.textContent != p.grenades) this.tGren.textContent = p.grenades; this.bCrouch.classList.toggle('act', p.crouch);
     this.ammo.classList.toggle('low', w.ammo <= Math.ceil(d.mag * 0.25));
     S(this.hpBar, 'width', Math.ceil(p.hp) + '%'); this.hpBar.parentElement.classList.toggle('low', p.hp < 35);
+    // recarga: aro que se completa alrededor de la mira
+    const rl = p.reloadT > 0 && !p.dead; if (this.rl.hidden === rl) this.rl.hidden = !rl; if (rl) S(this.rl, '--k', Math.round((1 - p.reloadT / d.reload) * 50) * 2 + '%');
+    // aliento: solo se enseña mientras no está lleno; en rojo, agotado
+    const tired = p.stamina < 0.99 && !p.dead; if (this.st.hidden === tired) this.st.hidden = !tired; if (tired) S(this.stI, 'width', Math.round(p.stamina * 100) + '%'); this.st.classList.toggle('out', !!p.tired);
+    if (this.stance.hidden === p.crouch) this.stance.hidden = !p.crouch;
+    // aviso de cargador bajo o vacío
+    const lo = p.dead || rl || g.ended ? '' : !w.ammo && !w.reserve ? 'Sin munición' : w.ammo <= Math.floor(d.mag * 0.25) && w.reserve > 0 && !p.ads ? 'Recarga' : '';
+    if (this.low.hidden === !!lo) this.low.hidden = !lo; if (lo) T(this.low, lo + (lo === 'Recarga' && !document.body.classList.contains('touch') ? ' · R' : ''));
+    if (p.hp < 35 && !p.dead) { if ((this.heartT -= dt) <= 0) { this.heartT = 0.55 + p.hp / 70; g.audio.heart(); } } else this.heartT = 0;
     // mira: separación según la dispersión
     const sp = p.spread(), px = sp / (cam.fov * Math.PI / 180) * innerHeight;
     S(this.cross, '--gap', Math.max(4, px).toFixed(1) + 'px');

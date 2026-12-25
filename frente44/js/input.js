@@ -8,7 +8,7 @@ export const Input = {
   init(canvas, onLockChange) {
     addEventListener('keydown', e => { if (e.repeat) return; this.keys.add(e.code); this.hits.add(e.code); if (['Space', 'Tab', 'KeyQ', 'KeyE'].includes(e.code) && this.locked) e.preventDefault(); });
     addEventListener('keyup', e => this.keys.delete(e.code));
-    addEventListener('blur', () => { this.keys.clear(); this.mouse.fill(false); });
+    addEventListener('blur', () => { this.keys.clear(); this.aimOn = false; this.mouse.fill(false); });
     canvas.addEventListener('mousedown', e => { if (!this.locked) return; this.mouse[e.button] = true; this.mhit[e.button] = true; });
     addEventListener('mouseup', e => { this.mouse[e.button] = false; });
     addEventListener('mousemove', e => { if (this.locked) { this.mdx += e.movementX; this.mdy += e.movementY; } });

@@ -105,6 +105,10 @@ export class Audio {
   // aviso de racha o ascenso: notas ascendentes
   notes(f) { if (!this.ok) return; const c = this.c, t = c.currentTime; f.forEach((q, i) => { const o = c.createOscillator(), g = c.createGain(), a = t + i * 0.11; o.type = 'triangle'; o.frequency.value = q; g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(0.12, a + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, a + 0.35); o.connect(g); g.connect(this.master); o.start(a); o.stop(a + 0.4); }); }
   hurt() { if (!this.ok) return; const t = this.c.currentTime; this.burst(this.master, t, 0.18, 500, 150, 1, 0.6, 'lowpass'); this.thump(this.master, t, 90, 0.25, 0.5); }
+  // baja confirmada: golpe seco y nota grave, distinto del simple acierto
+  killmark() { if (!this.ok) return; const t = this.c.currentTime + 0.05; this.thump(this.master, t, 210, 0.13, 0.4); this.burst(this.master, t, 0.07, 2600, 1500, 3, 0.16); }
+  // latido con poca salud
+  heart() { if (!this.ok) return; const t = this.c.currentTime; this.thump(this.master, t, 74, 0.14, 0.42); this.thump(this.master, t + 0.19, 62, 0.16, 0.3); }
   hitmark(head) { if (!this.ok) return; const c = this.c, t = c.currentTime, o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = head ? 1900 : 1300; const g = c.createGain(); g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.08); }
   // pitido tras una explosión cercana (amortigua todo lo demás)
   deafen(k) {

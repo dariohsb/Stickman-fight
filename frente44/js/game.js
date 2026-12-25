@@ -8,6 +8,9 @@ import { gunModel, SOLDIER_SCALE, _flashMat } from './soldier.js';
 import { Input } from './input.js';
 import { Conquest } from './conquest.js';
 import { Survival } from './survival.js';
+import { Campaign, CHECKPOINTS } from './campaign.js';
+import { Tips } from './tips.js';
+import { popScore } from './cqui.js';
 
 export const DIFFS = {
   recluta: { name: 'Recluta', aiSpread: 0.075, dmgTaken: 0.55, tokens: 1, react: 0.7, reactDelay: 1.5, sight: 0.85 },
@@ -51,15 +54,17 @@ export class Game {
     this.mode = o.mode === 'conquest' || o.mode === 'survival' ? o.mode : 'campaign';
     if (this.mode === 'conquest') { this.phase = 1; this.triggers = []; this.interacts = []; this.bf = this.cq = new Conquest(this); }
     else if (this.mode === 'survival') { this.phase = 1; this.triggers = []; this.interacts = []; this.bf = this.sv = new Survival(this); }
-    else this.setupMission();
+    else this.setupMission(o.checkpoint);
+    this.tips = new Tips(this);
   }
   get actors() { return [this.player, ...this.bots]; }
   spawn(o) { const b = new Bot(this, o); this.bots.push(b); return b; }
   // ---------------- misión ----------------
-  setupMission() {
-    const L = this.level, rz = L.roadZ;
+  setupMission(cp) {
+    const L = this.level, rz = L.roadZ, C = cp && CHECKPOINTS[cp.n];
     // pelotón aliado
     const names = ['Sgto. Kowalski', 'Cabo Reyes', 'Soldado Miller'];
+    if (C) return this.resumeAt(cp, C, names);
     names.forEach((n, i) => this.spawn({ team: 'ally', role: i === 1 ? 'smg' : 'rifle', x: -124 + i * 1.5, z: rz(-124) + 1 + i * 1.8, name: n, follow: i - 1, yaw: 0 }));
     // puesto avanzado
     const A = { x: -62, z: 0, r: 14 };
@@ -67,6 +72,10 @@ export class Game {
     for (const [x, z, role] of [[-61, -5, 'rifle'], [-59.5, 4, 'rifle'], [-66, 13, 'rifle'], [-60, -15, 'rifle'], [-57, -1, 'smg'], [-69, -26, 'rifle']]) this.spawn({ team: 'axis', role, x, z, yaw: Math.PI + (Math.random() - 0.5), anchor: A });
     this.setObjective('Neutraliza el nido de ametralladora', 'El puesto avanzado alemán bloquea el camino al pueblo.', { x: -63, z: 0 });
     this.radio('Sgto. Kowalski', 'Ese puesto tiene una MG 42. No vayas por la carretera: rodéalo por el seto del norte o del sur.');
+    this.setTriggers();
+  }
+  setTriggers() {
+    const L = this.level, rz = L.roadZ;
     this.triggers = [
       { when: () => this.phase === 0 && this.areaClear(-62, 0, 26), run: () => { this.phase = 1; this.spawnVillage(); this.setObjective('Avanza por el pueblo', 'Despeja la calle principal de Le Mesnil-Sauveur hasta la plaza.', { x: 6, z: -6 }); this.radio('Sgto. Kowalski', 'Puesto despejado. Al pueblo. Ojo con las ventanas.'); } },
       { when: () => this.phase === 1 && this.p.pos.x > -12 && this.areaClear(-28, 0, 26), run: () => { this.phase = 2; this.spawnSquare(); this.setObjective('Destruye el cañón antiaéreo', 'Coloca la carga explosiva en el antiaéreo de la plaza [F].', L.flak); this.radio('Sgto. Kowalski', 'Ahí está el antiaéreo. Cuidado con el campanario: tienen un tirador.'); } },
@@ -86,6 +95,29 @@ export class Game {
       { x: L.flak.x + 1.4, z: L.flak.z, r: 2.6, label: 'Colocar carga explosiva', hold: 2.2, ok: () => this.phase === 2, done: () => this.plantCharge() },
       { x: this.docs.x, z: this.docs.z, r: 2.0, label: 'Coger los planos', hold: 0.6, ok: () => this.phase === 5, done: () => { this.scene.remove(this.docsMesh); this.phase = 6; this.radio('Tú', 'Tengo los planos.'); } }
     ];
+  }
+  // se retoma la misión en un punto de control: lo anterior se da por hecho y se lanza el disparador de esa fase
+  resumeAt(cp, C, names) {
+    const p = this.p, s = this.openSpot(C.x, C.z); p.pos.set(s.x, this.world.groundAt(s.x, s.z, this.world.heightAt(s.x, s.z) + 0.5), s.z); p.yaw = C.yaw;
+    p.slots = cp.slots.map(q => ({ ...q })); p.grenades = cp.grenades; Object.assign(p.stats, cp.stats); this.time = cp.time; this.statBase = { ...cp.stats }; this.vm.set(p.weapon.key); p.protT = 2.5;
+    names.forEach((n, i) => { if (!cp.allies.includes(n)) return; const q = this.openSpot(s.x - Math.cos(C.yaw) * 2.5 + (i - 1) * 1.4 * Math.sin(C.yaw), s.z - Math.sin(C.yaw) * 2.5 + (i - 1) * 1.4 * Math.cos(C.yaw)); this.spawn({ team: 'ally', role: i === 1 ? 'smg' : 'rifle', x: q.x, z: q.z, name: n, follow: i - 1, yaw: C.yaw }); });
+    this.setTriggers(); for (let i = 0; i <= C.t; i++) this.triggers[i].done = true;
+    if (cp.n >= 5) this.burnFlak(); if (cp.n >= 7) this.scene.remove(this.docsMesh);
+    this.triggers[C.t].run(); this.lastCp = cp.n;
+  }
+  // el sitio libre más cercano a un punto (en la rejilla por la que anda la IA)
+  openSpot(x, z) {
+    const w = this.world; let best = null, bd = 1e9;
+    for (let dz = -5; dz <= 5; dz++) for (let dx = -5; dx <= 5; dx++) { const i = Math.floor(x + dx - w.b.x0), j = Math.floor(z + dz - w.b.z0); if (i < 0 || j < 0 || i >= w.nw || j >= w.nh || w.nblk[j * w.nw + i]) continue; const px = w.b.x0 + i + 0.5, pz = w.b.z0 + j + 0.5, d = Math.hypot(px - x, pz - z); if (d < bd) { bd = d; best = { x: px, z: pz }; } }
+    return best || { x, z };
+  }
+  burnFlak() { const f = this.level.flak; this.fx.addFire(f.x, f.y + 1.5, f.z, 1.4); this.fx.addSmoke(f.x, f.y + 2.5, f.z, 1.4); }
+  // objetivo cumplido: se repone algo de munición y se guarda el progreso
+  checkpoint() {
+    if (this.bf || !Object.hasOwn(CHECKPOINTS, this.phase) || this.lastCp >= this.phase) return; this.lastCp = this.phase;
+    const p = this.p; for (const s of p.slots) s.reserve = Math.max(s.reserve, Math.round(WEAPONS[s.key].reserve * 0.6)); p.grenades = Math.max(p.grenades, 2);
+    Campaign.save({ n: this.phase, slots: p.slots.map(s => ({ ...s })), grenades: p.grenades, time: this.time, stats: { ...p.stats }, allies: this.bots.filter(b => b.team === 'ally' && b.alive && b.name).map(b => b.name) });
+    this.hud.toast('Punto de control', 'Munición repuesta'); this.audio.notes([523, 784]);
   }
   areaClear(x, z, r) { return !this.bots.some(b => b.alive && b.team === 'axis' && Math.hypot(b.pos.x - x, b.pos.z - z) < r); }
   aliveAxis() { return this.bots.filter(b => b.alive && b.team === 'axis').length; }
@@ -134,7 +166,8 @@ export class Game {
     this.phase = 3; const f = this.level.flak; this.chargeT = 8;
     this.radio('Tú', '¡Carga colocada! ¡Atrás!'); this.setObjective('Aléjate del cañón', 'La carga explotará en 8 segundos.', f);
   }
-  setObjective(title, text, target) { this.objective = { title, text, target }; this.hud.objective(this.objective); this.audio.click(0, 0.15, 700); }
+  setObjective(title, text, target) { if (Input.touch) text = text.replace(' [F]', ''); // en móvil hay un botón
+    this.objective = { title, text, target }; this.hud.objective(this.objective); this.audio.click(0, 0.15, 700); }
   radio(who, text, enemy) { this.hud.radio(who, text, enemy); }
   alertNear(p, team, r, threatPos) { for (const b of this.bots) if (b.alive && b.team === team && b.state !== 'combat' && b.pos.distanceTo(p) < r) b.hear(p, r, threatPos); }
   noise(p, r) { for (const b of this.bots) if (b.alive && b.team === 'axis' && b.state === 'idle' && b.pos.distanceTo(p) < r) { b.suspect(p); b.aware = Math.max(b.aware, 0.5); } }
@@ -166,7 +199,7 @@ export class Game {
     }
     if (!best) return;
     const dx = Math.cos(p.yaw), dz = Math.sin(p.yaw), killed = best.damage(130, this.player, dx, dz);
-    this.audio.thud(); this.shake = Math.min(1, this.shake + 0.35); this.hud.hit(false, killed);
+    this.audio.thud(); this.shake = Math.min(1, this.shake + 0.35); this.hud.hit(false, killed); if (killed) this.audio.killmark();
     if (killed) this.onKill(best, this.player, 'body', 'melee');
   }
   fireBullet(shooter, o, dir, d, opts = {}) {
@@ -213,7 +246,7 @@ export class Game {
       const n = dir.clone().negate();
       this.fx.impact(end, n, 'flesh'); this.audio.impact('flesh', end.x, end.y, end.z);
       const killed = best.damage(dmg, shooter, dir.x, dir.z);
-      if (shooter.isPlayer) { this.p.stats.hits++; this.hud.hit(zone === 'head', killed); this.audio.hitmark(zone === 'head'); }
+      if (shooter.isPlayer) { this.p.stats.hits++; this.hud.hit(zone === 'head', killed); this.audio.hitmark(zone === 'head'); if (killed) this.audio.killmark(); }
       if (killed) this.onKill(best, shooter, zone);
       // sangre en el suelo detrás
       if (Math.random() < 0.6) { const g = this.world.raycast(end, _v.set(dir.x * 0.6, -1, dir.z * 0.6).normalize(), 3); if (g) this.fx.blood(g.point); }
@@ -231,6 +264,7 @@ export class Game {
     if (by.isPlayer) { this.p.stats.kills++; if (zone === 'head') this.p.stats.heads++; }
     if (b.team === 'ally' && b.name) this.radio(null, b.name + ' ha caído.', true);
     if (this.bf) this.bf.onKill(b, by, zone, how);
+    else if (by.isPlayer && b.team !== 'ally') popScore(zone === 'head' ? 'Tiro a la cabeza' : how === 'melee' ? 'Culatazo' : how === 'grenade' ? 'Granada' : 'Baja', zone === 'head' ? 125 : 100);
     // deja su arma en el suelo
     const key = b.weapon === 'mg42' ? null : b.weapon;
     if (key) this.dropWeapon(key, b.pos.x + Math.cos(b.yaw) * 0.6, b.pos.z + Math.sin(b.yaw) * 0.6, Math.floor(WEAPONS[key].mag * (2 + Math.random() * 1.5)));
@@ -318,7 +352,7 @@ export class Game {
       if (!this.world.los(c, ap)) continue;
       const dmg = 200 * big * Math.pow(1 - d / R, 1.4);
       if (a.isPlayer) { this.p.lastHit = owner && owner.isPlayer ? null : owner; this.p.lastZone = 'body'; this.p.lastHow = o.how || 'grenade'; this.p.damage(dmg * 0.7, p); }
-      else { const dir = ap.clone().sub(c).normalize(); if (a.damage(dmg, owner || null, dir.x, dir.z)) this.onKill(a, owner || {}, 'body', o.how || 'grenade'); }
+      else { const dir = ap.clone().sub(c).normalize(); const mine = owner && owner.isPlayer && a.team !== 'ally', k = a.damage(dmg, owner || null, dir.x, dir.z); if (mine) this.hud.hit(false, k); if (k) { if (mine) this.audio.killmark(); this.onKill(a, owner || {}, 'body', o.how || 'grenade'); } }
     }
     const dp = this.p.pos.distanceTo(p);
     this.shake = Math.min(1.5, this.shake + Math.max(0, 1.3 - dp / 25) * big);
@@ -332,7 +366,8 @@ export class Game {
     if (this.ended) { this.updateVisuals(dt); return; }
     this.time += dt;
     if (this.timers.length) { const due = []; this.timers = this.timers.filter(x => (x.t -= dt) > 0 || (due.push(x), false)); for (const x of due) x.fn(); }
-    this.p.update(dt);
+    if (!this.bf && this.p.protT > 0) this.p.protT -= dt;
+    this.p.update(dt); this.tips.update(dt);
     this.squad.update(dt);
     for (const b of this.bots) b.update(dt);
     // retirar cadáveres antiguos lejanos
@@ -342,8 +377,8 @@ export class Game {
     // interacción y recogida
     this.interactLogic(dt);
     // fases
-    if (!this.p.dead) for (const t of this.triggers) if (!t.done && t.when()) { t.done = true; t.run(); }
-    if (this.phase === 3) { this.chargeT -= dt; if (this.chargeT <= 0) { const f = this.level.flak; this.explode(new THREE.Vector3(f.x, f.y + 1.5, f.z), 2.2, this.player); this.fx.addFire(f.x, f.y + 1.5, f.z, 1.4); this.fx.addSmoke(f.x, f.y + 2.5, f.z, 1.4); this.phase = 4; } }
+    if (!this.p.dead) for (const t of this.triggers) if (!t.done && t.when()) { t.done = true; t.run(); this.checkpoint(); }
+    if (this.phase === 3) { this.chargeT -= dt; if (this.chargeT <= 0) { const f = this.level.flak; this.explode(new THREE.Vector3(f.x, f.y + 1.5, f.z), 2.2, this.player); this.burnFlak(); this.phase = 4; } }
     if (this.phase === 7) { this.waveT -= dt; if (this.waveI < this.waves.length && this.waveT <= 0 && this.waveLeft() < 4) { this.spawnWave(this.waves[this.waveI]); this.waveI++; this.waveT = 18; if (this.waveI > 1) this.radio('Cabo Reyes', '¡Más por el noreste!'); } }
     this.updateVisuals(dt);
   }
@@ -357,15 +392,15 @@ export class Game {
       else it.prog = 0;
     }
     if (!prompt) {
-      // en móvil, la munición del arma que llevas se recoge al pasar por encima
-      if (Input.touch) for (const pk of this.pickups) { if (Math.hypot(P.x - pk.x, P.z - pk.z) > 1.5) continue; const s = this.p.slots.find(s => s.key === pk.key); if (!s || s.reserve >= WEAPONS[pk.key].reserve * 1.5) continue; s.reserve += pk.ammo; this.scene.remove(pk.m); this.pickups.splice(this.pickups.indexOf(pk), 1); this.audio.click(0, 0.25, 1300); this.hud.vibe(12); break; }
+      // la munición del arma que llevas se recoge al pasar por encima
+      for (const pk of this.pickups) { if (Math.hypot(P.x - pk.x, P.z - pk.z) > 1.5) continue; const s = this.p.slots.find(s => s.key === pk.key); if (!s || s.reserve >= WEAPONS[pk.key].reserve * 1.5) continue; s.reserve += pk.ammo; this.scene.remove(pk.m); this.pickups.splice(this.pickups.indexOf(pk), 1); this.audio.click(0, 0.25, 1300); this.hud.vibe(12); popScore('balas · ' + WEAPONS[pk.key].short, pk.ammo); break; }
       let best = null, bd = 2.2;
       for (const pk of this.pickups) { const d = Math.hypot(P.x - pk.x, P.z - pk.z); if (d < bd) { bd = d; best = pk; } }
       if (best) {
         const same = this.p.slots.findIndex(s => s.key === best.key);
         prompt = { label: same >= 0 ? `Coger munición (${WEAPONS[best.key].short})` : `Coger ${WEAPONS[best.key].name}`, k: 0 };
         if (Input.hit('KeyF') || Input.hit('Use')) {
-          if (same >= 0) { this.p.slots[same].reserve += best.ammo; }
+          if (same >= 0) { this.p.slots[same].reserve += best.ammo; popScore('balas · ' + WEAPONS[best.key].short, best.ammo); }
           else { const old = this.p.slots[0]; const n = Math.min(WEAPONS[best.key].mag, best.ammo); this.p.slots[0] = { key: best.key, ammo: n, reserve: best.ammo - n }; this.p.letGo(); this.p.reloadT = 0; this.p.fireT = 0.45; if (old.ammo + old.reserve > 0) this.dropWeapon(old.key, P.x, P.z, old.ammo + old.reserve); this.p.cur = 0; this.vm.set(best.key); }
           this.scene.remove(best.m); this.pickups.splice(this.pickups.indexOf(best), 1); this.audio.reload('x');
         }
@@ -403,14 +438,14 @@ export class Game {
     this.flash = Math.max(0, this.flash - dt * 1.2);
     this.hud.update(this, dt);
   }
-  playerDied() { if (this.bf) return this.bf.playerDied(); this.radio(null, 'Has caído.', true); this.later(2.2, () => this.finish(false)); this.vm.root.visible = false; }
+  playerDied() { if (this.bf) return this.bf.playerDied(); const by = this.p.lastHit; this.killer = by && by.pos ? { role: by.role, how: this.p.lastHow, d: Math.round(by.pos.distanceTo(this.p.pos)) } : null; this.radio(null, 'Has caído.', true); this.later(2.2, () => this.finish(false)); this.vm.root.visible = false; }
   finish(win) {
     if (this.ended || this.disposed) return; this.ended = true;
     const s = this.p.stats;
-    this.app.endMission({ mode: this.mode, cq: this.cq && this.cq.result(), sv: this.sv && this.sv.result(), win, time: this.time, kills: s.kills, heads: s.heads, acc: s.shots ? Math.round(s.hits / s.shots * 100) : 0, allies: this.bots.filter(b => b.team === 'ally' && b.alive).length, diff: this.diff.name });
+    if (win && !this.bf) Campaign.clear(); this.app.endMission({ killer: this.killer, mode: this.mode, cq: this.cq && this.cq.result(), sv: this.sv && this.sv.result(), win, time: this.time, kills: s.kills, heads: s.heads, acc: s.shots ? Math.round(s.hits / s.shots * 100) : 0, allies: this.bots.filter(b => b.team === 'ally' && b.alive).length, diff: this.diff.name });
   }
   dispose() {
-    this.disposed = true; this.timers.length = 0;
+    this.disposed = true; this.timers.length = 0; this.tips.dispose();
     for (const o of [this.arc.pts, this.arc.ring]) { this.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
     for (const b of this.bots) b.dispose(); for (const g of this.grenades) this.scene.remove(g.m); for (const p of this.pickups) this.scene.remove(p.m);
     if (this.docsMesh) this.scene.remove(this.docsMesh);

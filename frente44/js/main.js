@@ -12,11 +12,13 @@ import { applyLayout, editLayout } from './touchui.js';
 import { Input } from './input.js';
 import { warmSoldiers } from './soldier.js';
 import { Gyro } from './gyro.js';
+import { Campaign, CHECKPOINTS } from './campaign.js';
+import { Tips } from './tips.js';
 import { CLASSES, classOf, Record, rankOf } from './classes.js';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'frente44.settings';
-const DEF = { fpsCap: 'auto', quality: 'alta', sens: 1, touchSens: 1, touchAds: 0.85, btnSize: 1, btnOpacity: 1, aimAssist: 'normal', autoFire: false, autoVault: true, aimHold: false, fireAim: false, scopeHold: true, touchScope: 0.85, lookAccel: 'normal', gyro: 'no', gyroSens: 1, layout: {}, vibrate: true, dynRes: true, prio: 'equilibrio', v: 3, film: false, fov: 72, vol: 0.8, invert: false, fps: false, shake: true, diff: 'veterano', loadout: 'fusilero' };
+const DEF = { fpsCap: 'auto', quality: 'alta', sens: 1, touchSens: 1, touchAds: 0.85, btnSize: 1, btnOpacity: 1, aimAssist: 'normal', autoFire: false, autoVault: true, aimHold: false, fireAim: false, scopeHold: true, touchScope: 0.85, lookAccel: 'normal', gyro: 'no', gyroSens: 1, layout: {}, vibrate: true, dynRes: true, prio: 'equilibrio', v: 3, film: false, fov: 72, vol: 0.8, invert: false, fps: false, shake: true, tips: true, adsSens: 1, adsToggle: false, crouchHold: false, diff: 'veterano', loadout: 'fusilero' };
 function loadSettings() { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'), s = { ...DEF, ...o }; if (!o.v && s.prio === 'nitidez') s.prio = 'equilibrio'; /* el valor de fábrica anterior sacrificaba fotogramas */ if (isTouch && !(o.v >= 3) && s.fov === 72) s.fov = 62; /* en una pantalla pequeña y apaisada, con 72° los enemigos salían diminutos */ s.v = 3; if (typeof s.aimAssist === 'boolean') s.aimAssist = s.aimAssist ? 'normal' : 'off'; return s; } catch (e) { return { ...DEF, fov: isTouch ? 62 : 72 }; } }
 function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { } }
 const isTouch = matchMedia('(pointer: coarse)').matches && 'ontouchstart' in window;
@@ -122,8 +124,8 @@ function prewarm() {
 // lo ganado en la partida pasa a la hoja de servicio (una sola vez, también si se abandona)
 function bank(g, win, left) {
   if (!g || g.banked) return null; g.banked = true;
-  const c = g.bf, pts = c ? c.me.pts : g.p.stats.kills * 100 + g.p.stats.heads * 25, xp = Math.round(pts + (left ? 0 : win ? 1000 : 300));
-  return xp > 0 ? Record.add({ xp, pts, kills: c ? c.me.k : g.p.stats.kills, streak: c ? c.bestStreak : 0, battle: !!g.cq, waves: g.sv ? g.sv.result().waves : 0, win, left }) : null;
+  const c = g.bf, B = g.statBase || { kills: 0, heads: 0 }, K = g.p.stats.kills - B.kills, /* lo de antes del punto de control ya se sumó */ pts = c ? c.me.pts : K * 100 + (g.p.stats.heads - B.heads) * 25, xp = Math.round(pts + (left ? 0 : win ? 1000 : 300));
+  return xp > 0 ? Record.add({ xp, pts, kills: c ? c.me.k : K, streak: c ? c.bestStreak : 0, battle: !!g.cq, waves: g.sv ? g.sv.result().waves : 0, win, left }) : null;
 }
 function showService() {
   const r = Record.load(), k = rankOf(r.xp), n = (v) => v.toLocaleString('es');
@@ -134,7 +136,9 @@ function endService(b) {
   $('#endRank').innerHTML = `<b>${b.up ? '¡Ascenso! Ya eres ' : ''}${k.name}</b><i><u style="width:${Math.round(k.k * 100)}%"></u></i><span>+${b.xp.toLocaleString('es')} puntos de servicio${b.record ? ' · ¡nuevo récord!' : ''}</span>`;
   $('#endRank').classList.toggle('up', b.up); if (b.up) app.audio.notes([523, 659, 784, 1047]);
 }
-function startMission() {
+function startMission(cont) {
+  const cp = cont ? Campaign.get() : null;
+  if (cont && !cp) return; if (cp) app.mode = 'campaign'; else app.deaths = 0; // (lo guardado no se borra hasta llegar a un punto nuevo o ganar)
   gyroOn();
   app.audio.init();
   bank(app.game, false, true);
@@ -142,7 +146,7 @@ function startMission() {
   app.fx.reset();
   const lo = CLASSES[classOf(app.settings.loadout)];
   warmSoldiers(app.engine.scene, 1e4); // lo que no dio tiempo a preparar en el menú
-  app.game = new Game(app, { diff: app.settings.diff, loadout: lo.weapons, grenades: lo.grenades, mode: app.mode });
+  app.game = new Game(app, { diff: app.settings.diff, loadout: lo.weapons, grenades: lo.grenades, mode: app.mode, checkpoint: cp });
   app.game.warmShaders(); prewarm();
   $('#menu').hidden = true; $('#pause').hidden = true; $('#end').hidden = true; app.hud.show(true);
   app.state = 'playing'; app.portraitT = 0; document.body.classList.remove('paused', 'needRotate'); document.body.classList.add('playing'); Input.resetTouch();
@@ -156,7 +160,20 @@ function goFull() {
 const portrait = () => isTouch && matchMedia('(orientation: portrait)').matches;
 const wakeAudio = () => { const c = app.audio && app.audio.c; if (c && c.state !== 'running') c.resume().catch(() => { }); }; // iOS deja el audio «interrumpido» tras una llamada o al cambiar de app
 app.pauseGame = () => pause();
-function pause() { if (app.state !== 'playing') return; app.state = 'paused'; if (app.game) app.game.p.letGo(); app.pausedFrames = 0; document.body.classList.remove('playing'); document.body.classList.add('paused'); $('#pause').hidden = false; $('#touch').hidden = true; Input.resetTouch(); }
+// botones de «continuar» de la campaña (menú, pausa y fin): solo si hay un punto guardado
+function refreshCont(show = true) { const cp = show ? Campaign.get() : null; for (const b of document.querySelectorAll('[data-act=cont]')) { b.hidden = !cp; if (cp) b.textContent = b.closest('#end') ? 'Continuar' : (b.closest('#pause') ? 'Volver a: ' : 'Continuar: ') + CHECKPOINTS[cp.n].name; } return !!cp; }
+// reiniciar o salir con la partida en marcha pide una segunda pulsación
+function sure(b, txt) {
+  if (b._sure) { clearTimeout(b._sure); b._sure = 0; b.classList.remove('ask'); b.textContent = b._txt; return true; }
+  b._txt = b.textContent; b.textContent = txt; b.classList.add('ask'); b._sure = setTimeout(() => { b._sure = 0; b.classList.remove('ask'); b.textContent = b._txt; }, 3500); return false;
+}
+function pauseInfo() {
+  const g = app.game; if (!g) return ''; const s = g.p.stats, o = g.objective;
+  if (g.cq) return `Refuerzos: ${g.cq.tickets.ally} – ${g.cq.tickets.axis} · Tus bajas: ${g.cq.me.k}`;
+  if (g.sv) return `Oleada ${g.sv.wave} · Tus bajas: ${g.sv.me.k}`;
+  return (o ? `${o.title}. ${o.text}` : '') + ` Bajas: ${s.kills}.`;
+}
+function pause() { if (app.state !== 'playing') return; $('#pauseInfo').textContent = pauseInfo(); refreshCont(app.game && !app.game.bf); app.state = 'paused'; if (app.game) app.game.p.letGo(); app.pausedFrames = 0; document.body.classList.remove('playing'); document.body.classList.add('paused'); $('#pause').hidden = false; $('#touch').hidden = true; Input.resetTouch(); }
 function resume() {
   if (app.state !== 'paused') return;
   // en vertical no se reanuda: se pide girar el móvil (antes la partida seguía detrás del aviso)
@@ -171,15 +188,18 @@ app.endMission = (r) => {
     if (app.game !== gm || app.state === 'menu') return; // se reinició o salió mientras tanto
     app.state = 'end'; $('#pause').hidden = true; document.body.classList.remove('playing', 'paused', 'needRotate'); Input.resetTouch(); if (document.pointerLockElement) document.exitPointerLock();
     $('#end').hidden = false; $('#touch').hidden = true; app.hud.show(false); endService(svc);
+    $('#easier').hidden = true; const cont = refreshCont(!r.mode || r.mode === 'campaign') && !r.win; if (!cont) refreshCont(false); $('#again').textContent = cont ? 'Desde el principio' : 'Jugar de nuevo'; $('#again').classList.toggle('big', !cont);
     if (r.mode === 'conquest') return endBattle(r);
     if (r.mode === 'survival') return endDefense(r);
     $('#endTitle').textContent = r.win ? 'Misión cumplida' : 'Caído en combate';
-    $('#endText').textContent = r.win ? 'Los planos de defensa llegan al mando aliado. Le Mesnil-Sauveur es libre.' : 'La operación tendrá que esperar. Inténtalo de nuevo.';
+    $('#endText').textContent = r.win ? 'Los planos de defensa llegan al mando aliado. Le Mesnil-Sauveur es libre.' : (r.killer ? killedBy(r.killer) + ' ' : '') + (cont ? `Tu avance está guardado: ${CHECKPOINTS[Campaign.get().n].name.toLowerCase()}.` : 'Inténtalo de nuevo.');
+    if (!r.win && ++app.deaths >= 2 && app.settings.diff !== 'recluta') $('#easier').hidden = false;
     const m = Math.floor(r.time / 60), s = Math.floor(r.time % 60);
     $('#endStats').innerHTML = [['Tiempo', `${m}:${String(s).padStart(2, '0')}`], ['Bajas', r.kills], ['Disparos a la cabeza', r.heads], ['Precisión', r.acc + ' %'], ['Compañeros vivos', r.allies + ' de 3'], ['Dificultad', r.diff]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
     $('#end').classList.toggle('win', r.win);
   }, r.win ? 600 : 0);
 };
+function killedBy(k) { const w = { sniper: 'un tirador', mg: 'una ametralladora', smg: 'un soldado con subfusil', rifle: 'un fusilero' }[k.role] || 'un enemigo'; return k.how === 'grenade' ? `Te alcanzó una granada de ${w}.` : `Te abatió ${w} a ${k.d} m.`; }
 // resultados del campo de batalla
 function endBattle(r) {
   const c = r.cq, m = Math.floor(r.time / 60), s = Math.floor(r.time % 60); app.spawnOpen = false;
@@ -204,7 +224,7 @@ function brief(mode) {
   $('#briefCq').hidden = !cq; $('#briefSv').hidden = !sv; $('#briefCamp').hidden = cq || sv;
   $('#goBtn').textContent = cq ? 'Comenzar batalla' : sv ? 'Comenzar defensa' : 'Comenzar misión';
   $('#restartBtn').textContent = cq ? 'Reiniciar batalla' : sv ? 'Reiniciar defensa' : 'Reiniciar misión';
-  setPanel('brief');
+  const saved = refreshCont(!cq && !sv); if (saved) $('#goBtn').textContent = 'Desde el principio'; $('#goBtn').classList.toggle('big', !saved); setPanel('brief');
 }
 
 // ajustes
@@ -213,7 +233,7 @@ function fillSettings() {
   $('#sQuality').value = s.quality; $('#sFpsCap').value = s.fpsCap || 'auto'; $('#sSens').value = s.sens; $('#sFov').value = s.fov; $('#sVol').value = s.vol;
   $('#sTouch').value = s.touchSens; $('#sBtn').value = s.btnSize; $('#sAssist').value = s.aimAssist; $('#sAds').value = s.touchAds; $('#vAds').textContent = (+s.touchAds).toFixed(2); $('#sOpac').value = s.btnOpacity; $('#vOpac').textContent = Math.round(s.btnOpacity * 100) + ' %'; $('#sAuto').checked = s.autoFire; $('#sVault').checked = s.autoVault; $('#sHold').checked = s.aimHold; $('#sFireAim').checked = s.fireAim; $('#sScopeHold').checked = s.scopeHold; $('#sScope').value = s.touchScope; $('#vScope').textContent = (+s.touchScope).toFixed(2); $('#sAccel').value = s.lookAccel; $('#sGyro').value = s.gyro; $('#sGyroS').value = s.gyroSens; $('#vGyro').textContent = (+s.gyroSens).toFixed(2); $('#gyroSet').hidden = s.gyro === 'no'; $('#sVibe').checked = s.vibrate; $('#sPrio').value = s.dynRes === false ? 'fija' : s.prio; $('#sFilm').checked = !!s.film;
   $('#vTouch').textContent = (+s.touchSens).toFixed(2); $('#vBtn').textContent = Math.round(s.btnSize * 100) + ' %';
-  $('#sInvert').checked = s.invert; $('#sFps').checked = s.fps; $('#sShake').checked = s.shake;
+  $('#sAdsM').value = s.adsSens; $('#vAdsM').textContent = (+s.adsSens).toFixed(2); $('#sAdsT').checked = !!s.adsToggle; $('#sCrH').checked = !!s.crouchHold; $('#sTips').checked = s.tips !== false; $('#sInvert').checked = s.invert; $('#sFps').checked = s.fps; $('#sShake').checked = s.shake;
   for (const k of ['Sens', 'Fov', 'Vol']) $('#v' + k).textContent = k === 'Vol' ? Math.round($('#s' + k).value * 100) + ' %' : k === 'Fov' ? $('#s' + k).value + '°' : (+$('#s' + k).value).toFixed(2);
 }
 function readSettings() {
@@ -221,7 +241,7 @@ function readSettings() {
   s.quality = $('#sQuality').value; s.fpsCap = $('#sFpsCap').value; s.sens = +$('#sSens').value; s.fov = +$('#sFov').value; s.vol = +$('#sVol').value;
   s.touchSens = +$('#sTouch').value; s.btnSize = +$('#sBtn').value; s.aimAssist = $('#sAssist').value; s.touchAds = +$('#sAds').value; s.btnOpacity = +$('#sOpac').value; s.autoFire = $('#sAuto').checked; s.autoVault = $('#sVault').checked; s.aimHold = Input.opts.aimHold = $('#sHold').checked; s.vibrate = $('#sVibe').checked; s.fireAim = $('#sFireAim').checked; s.scopeHold = $('#sScopeHold').checked; s.touchScope = +$('#sScope').value; s.lookAccel = $('#sAccel').value; s.gyro = $('#sGyro').value; s.gyroSens = +$('#sGyroS').value; s.prio = $('#sPrio').value; s.dynRes = s.prio !== 'fija'; s.film = $('#sFilm').checked;
   document.documentElement.style.setProperty('--bs', s.btnSize); applyLayout(s); applyPrio(app.engine, s); if (app.engine.film !== s.film) app.engine.setFilm(s.film);
-  s.invert = $('#sInvert').checked; s.fps = $('#sFps').checked; s.shake = $('#sShake').checked;
+  s.adsSens = +$('#sAdsM').value; s.adsToggle = $('#sAdsT').checked; s.crouchHold = $('#sCrH').checked; if ($('#sTips').checked && s.tips === false) Tips.reset(); s.tips = $('#sTips').checked; s.invert = $('#sInvert').checked; s.fps = $('#sFps').checked; s.shake = $('#sShake').checked;
   saveSettings(s); app.audio.setVolume(s.vol);
   if (oldQ !== s.quality) { app.engine.setQuality(s.quality); $('#qNote').hidden = false; }
 }
@@ -233,10 +253,13 @@ document.addEventListener('click', (e) => {
   else if (a === 'go') startMission();
   else if (a === 'settings') { fillSettings(); setPanel('settings'); app.settingsFrom = app.state; }
   else if (a === 'controls') setPanel('controls');
-  else if (a === 'back') setPanel('main');
+  else if (a === 'back') { if (app.state === 'paused') { $('#menu').hidden = true; $('#pause').hidden = false; } else setPanel('main'); }
+  else if (a === 'pctl') { $('#pause').hidden = true; $('#menu').hidden = false; setPanel('controls'); }
+  else if (a === 'cont') { if (app.state !== 'paused' || sure(b, '¿Volver? Pulsa otra vez')) startMission(true); }
+  else if (a === 'easier') { app.settings.diff = 'recluta'; saveSettings(app.settings); for (const r of document.querySelectorAll('input[name=diff]')) r.checked = r.value === 'recluta'; startMission(!!Campaign.get()); }
   else if (a === 'resume') resume();
-  else if (a === 'restart') { $('#pause').hidden = true; startMission(); }
-  else if (a === 'quit') { bank(app.game, false, true); if (app.game) { app.game.dispose(); app.game = null; } app.fx.reset(); showMenu(); }
+  else if (a === 'restart') { if (app.state === 'paused' && !sure(b, '¿Empezar de cero? Pulsa otra vez')) return; $('#pause').hidden = true; startMission(); }
+  else if (a === 'quit') { if (app.state === 'paused' && !sure(b, '¿Salir? Pulsa otra vez')) return; bank(app.game, false, true); if (app.game) { app.game.dispose(); app.game = null; } app.fx.reset(); showMenu(); }
   else if (a === 'pset') { fillSettings(); $('#pause').hidden = true; $('#menu').hidden = false; setPanel('settings'); app.settingsFrom = 'paused'; }
   else if (a === 'sback') { readSettings(); if (app.settingsFrom === 'paused') { $('#menu').hidden = true; $('#pause').hidden = false; } else setPanel('main'); }
   else if (a === 'layout') { readSettings(); if (portrait()) { $('#layNote').hidden = false; return; } $('#layNote').hidden = true; editLayout(app, () => saveSettings(app.settings)); }
@@ -255,6 +278,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { pause(); if (app.audio && app.audio.c && app.audio.c.state === 'running') app.audio.c.suspend().catch(() => { }); }
   else if (app.state !== 'paused') wakeAudio();
 });
+// Ctrl+W (agachado y avanzando) cerraría la pestaña sin preguntar
+if (!isTouch) addEventListener('beforeunload', (e) => { if (app.state === 'playing') { e.preventDefault(); e.returnValue = ''; } });
 addEventListener('pagehide', () => pause());
 // salir de pantalla completa (gesto o botón «atrás» de Android) pausa la partida; al reanudar se vuelve a entrar
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && isTouch && app.wasFull) pause(); });
