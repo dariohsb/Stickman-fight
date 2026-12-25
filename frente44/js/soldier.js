@@ -29,6 +29,7 @@ export function mergeParts(parts) {
     if (p.r) { if (p.r[0]) g.rotateX(p.r[0]); if (p.r[1]) g.rotateY(p.r[1]); if (p.r[2]) g.rotateZ(p.r[2]); }
     if (p.q) g.applyQuaternion(p.q);
     if (p.t) g.translate(p.t[0], p.t[1], p.t[2]);
+    if (LOW === 2) { g.computeBoundingBox(); if (g.boundingBox.min.distanceTo(g.boundingBox.max) < 5) { g.dispose(); continue; } } // piezas de menos de 13 cm
     c.set(p.c); const m = p.m || SOFT, base = pos.length / 3;
     const pa = g.attributes.position.array, na = g.attributes.normal.array, n = pa.length / 3;
     for (let i = 0; i < pa.length; i++) { pos.push(pa[i]); nor.push(na[i]); }
@@ -49,7 +50,7 @@ const Box = (w, h, d) => { const m = Math.min(w, h, d); return BODY && !LOW && m
 let BODY = false;
 // LOW: versión de pocos polígonos para soldados lejanos (mismas piezas y huesos, la mitad de segmentos)
 let LOW = false;
-const lo = (n, min) => LOW ? Math.max(min, Math.round(n * 0.5)) : n;
+const lo = (n, min) => LOW === 2 ? Math.max(Math.min(min, 4), Math.round(n * 0.34)) : LOW ? Math.max(min, Math.round(n * 0.5)) : n; // LOW 2: silueta para muy lejos y para las sombras
 const Sph = (r, a = 12, b = 9) => new THREE.SphereGeometry(r, lo(a, 5), lo(b, 4));
 const Cap = (r, l, a = 4, b = 10) => new THREE.CapsuleGeometry(r, l, lo(a, 1), lo(b, 5));
 const Cyl = (t, b, h, s = 12) => new THREE.CylinderGeometry(t, b, h, lo(s, 5));
@@ -71,7 +72,7 @@ const Cloth = (prof, seg = 16, amp = 0.05, kx = 0) => {
 const G2 = (a, b, sa, sb) => Math.exp(-(a * a) / (sa * sa) - (b * b) / (sb * sb));
 function headGeo(v) {
   const ys = LOW ? [-0.7, 0.6, 2.2, 4, 5.4, 7.2, 9.5, 11.5] : [-0.75, -0.4, 0.1, 0.6, 1.1, 1.5, 1.85, 2.15, 2.45, 2.8, 3.2, 3.6, 3.95, 4.3, 4.7, 5.2, 5.7, 6.2, 6.6, 7, 7.4, 7.8, 8.2, 8.7, 9.6, 11];
-  const S = LOW ? 12 : 38, pos = [], idx = [], wide = 1 + ((v % 3) - 1) * 0.045, noseL = 1 + ((v * 7) % 5 - 2) * 0.09, jaw = 1 + ((v * 5) % 3 - 1) * 0.05;
+  const S = LOW === 2 ? 8 : LOW ? 12 : 38, pos = [], idx = [], wide = 1 + ((v % 3) - 1) * 0.045, noseL = 1 + ((v * 7) % 5 - 2) * 0.09, jaw = 1 + ((v * 5) % 3 - 1) * 0.05;
   for (const y of ys) { const dy = (y - 6.4) / 7.2, h = Math.sqrt(Math.max(0, 1 - dy * dy)), t = Math.max(0, -dy);
     for (let i = 0; i <= S; i++) {
       const s = i / S * TAU - Math.PI, a = s - (LOW ? 0.3 : 0.62) * Math.sin(s), ca = Math.cos(a), sa = Math.sin(a);
@@ -120,13 +121,13 @@ const UNIF = {
 };
 const cache = new Map();
 function bodyParts(team, v, low) {
-  const key = team + v + (low ? 'L' : ''); let P = cache.get(key); if (P) return P;
-  LOW = !!low; BODY = true; try { P = buildBody(team, v, key); } finally { LOW = BODY = false; }
+  const key = team + v + (low ? 'L' + low : ''); let P = cache.get(key); if (P) return P;
+  LOW = low | 0; BODY = true; try { P = buildBody(team, v, key); } finally { LOW = BODY = false; }
   cache.set(key, P); return P;
 }
 function buildBody(team, v, key) {
   let P;
-  const u = UNIF[team], h = hashS(key);
+  const u = UNIF[team], h = hashS(team + v); // (sin el nivel de detalle: si no, el soldado cambiaba de tez y de uniforme al acercarse)
   const skin = u.skin[h % u.skin.length], hair = u.hair[(h >> 3) % u.hair.length];
   const cloth = (h >> 6) & 1 ? u.tunic : u.tunic2, pants = u.pants, web = u.web, boots = u.boots;
   const pelvis = [
@@ -375,9 +376,9 @@ export class Soldier {
       const sg = P[ck] = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); sg.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); sg.setAttribute('skinIndex', new THREE.BufferAttribute(sk, 4)); sg.setIndex(new THREE.BufferAttribute(idx, 1));
       return sg;
     };
-    this.geoHi = skinGeo(P); this.geoLo = skinGeo(bodyParts(o.team, (o.seed || 0) % 6, true)); this.lowOn = false;
+    this.geoHi = skinGeo(P); this.geoLo = skinGeo(bodyParts(o.team, (o.seed || 0) % 6, 1)); this.geoXl = skinGeo(bodyParts(o.team, (o.seed || 0) % 6, 2)); this.lowOn = 0;
     const sm = this.skin = new THREE.SkinnedMesh(this.geoHi, mat); sm.castShadow = true; sm.receiveShadow = true;
-    sm.userData.shadowGeo = this.geoLo; this.swap = scene.userData.shadowSwap; if (this.swap) this.swap.add(sm);
+    sm.userData.shadowGeo = this.geoXl; this.swap = scene.userData.shadowSwap; if (this.swap) this.swap.add(sm);
     root.add(sm); sm.updateMatrixWorld(true); sm.bind(new THREE.Skeleton(bones));
     sm.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 30, 0), 80); // holgada: cubre también el cuerpo caído
     this.meshes.push(sm);
@@ -494,7 +495,7 @@ export class Soldier {
   // un soldado se distinga del fondo (más cuanto más lejos) sin parecer un objeto brillante de cerca
   lod(dist) {
     // a partir de ~20 m, el cuerpo de pocos polígonos (con margen para que no alterne en el límite)
-    const low = this.lowOn ? dist > 17 : dist > 20; if (low !== this.lowOn) { this.lowOn = low; this.skin.geometry = low ? this.geoLo : this.geoHi; }
+    const L = this.lowOn, low = dist > (L > 1 ? 43 : 48) ? 2 : dist > (L ? 17 : 20) ? 1 : 0; if (low !== L) { this.lowOn = low; this.skin.geometry = low === 2 ? this.geoXl : low ? this.geoLo : this.geoHi; }
     const vis = dist < 260, sh = dist < 45, k = Math.min(1, Math.max(0, (dist - 10) / 70)); this.mat.userData.uRim.value = 0.2 + k * (this.team === 'axis' ? 0.75 : 0.6); /* el enemigo lejano se aclara a gris pálido: destaca sobre la calzada y la hierba */ this.mat.userData.uFar.value = this.team === 'axis' ? Math.min(1, Math.max(0, (dist - 8) / 25)) : 0; this.mat.userData.uFogK.value = 1 - k * 0.7; this.g.visible = vis; if (sh !== this.shadowOn) { this.shadowOn = sh; for (const m of this.meshes) m.castShadow = sh; } }
   setHit(v) { this.mat.emissive.setRGB(v * 0.5, 0, 0); }
   dispose(scene) { scene.remove(this.g); if (this.swap) this.swap.delete(this.skin); this.mat.dispose(); this.skin.skeleton.dispose(); }

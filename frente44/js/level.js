@@ -731,13 +731,16 @@ export function buildLevel(engine, T, q) {
   const leafMat = new THREE.MeshStandardMaterial({ map: leafTx, vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 }); leafMat.userData.wind = true;
   const leafDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafTx, alphaTest: 0.45 });
   const TINT = [[0.86, 0.86, 0.9], [0.76, 0.84, 0.72], [0.96, 0.88, 0.74]];
-  const cardGeos = [], cardFar = [];
+  const cardGeos = [], cardFar = [], cardLow = [];
+  // los árboles tienen su propio azar; del general se gastan los mismos números que antes, para no mover nada de lo que se coloca después
+  const HEX = [0, 1, 2, 3, 4, 5].map(i => [Math.cos(i * Math.PI / 3) * 0.54, Math.sin(i * Math.PI / 3) * 0.54]), QUAD = [[-0.5, 0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, -0.5]];
+  let Rc = R; const burn = (n) => { while (n-- > 0) R(); };
   // tarjeta de hojas. c = [cx, cy, cz, R] centro y radio de la copa: las normales apuntan hacia fuera (la copa se ilumina
   // como un volumen) y el interior y la parte baja se oscurecen (sombra propia)
   const _v = new THREE.Vector3();
   function card(x, y, z, s, k, c, tone = 1) {
-    const g = new THREE.PlaneGeometry(s, s); g.rotateX((R() - 0.5) * 1.2); g.rotateY(R() * Math.PI); g.rotateZ((R() - 0.5) * 0.6); g.translate(x, y, z);
-    const t = TINT[k % 3], v = (0.88 + R() * 0.24) * tone, col = new Float32Array(12);
+    const g = new THREE.PlaneGeometry(s, s); g.rotateX((Rc() - 0.5) * 1.2); g.rotateY(Rc() * Math.PI); g.rotateZ((Rc() - 0.5) * 0.6); g.translate(x, y, z);
+    const t = TINT[k % 3], v = (0.93 + Rc() * 0.14) * tone, col = new Float32Array(12);
     const cc = c || [x, y - 0.6, z, 1.2], p = g.attributes.position, nr = g.attributes.normal;
     for (let i = 0; i < 4; i++) {
       _v.set(p.getX(i) - cc[0], (p.getY(i) - cc[1]) * 1.3, p.getZ(i) - cc[2]);
@@ -749,11 +752,16 @@ export function buildLevel(engine, T, q) {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); cardFar.push(g);
     // la tarjeta que se ve gira en el sombreador para mirar siempre a la cámara (nunca se ve de canto: la copa queda
     // tupida con menos tarjetas): se guarda su centro y el desplazamiento de cada esquina, con un giro al azar
-    const b = new THREE.BufferGeometry(), pos = new Float32Array(12), off = new Float32Array(8), ro = R() * 6.28, cs = Math.cos(ro) * s * 0.5, sn = Math.sin(ro) * s * 0.5;
-    [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([u, w], i) => { pos.set([x, y, z], i * 3); off[i * 2] = u * cs - w * sn; off[i * 2 + 1] = u * sn + w * cs; });
-    b.setAttribute('position', new THREE.BufferAttribute(pos, 3)); b.setAttribute('normal', nr); b.setAttribute('uv', g.attributes.uv); b.setAttribute('color', g.attributes.color); b.setAttribute('off', new THREE.BufferAttribute(off, 2)); b.setIndex(g.index);
-    b.boundingBox = new THREE.Box3(new THREE.Vector3(x - s * 0.71, y - s * 0.71, z - s * 0.71), new THREE.Vector3(x + s * 0.71, y + s * 0.71, z + s * 0.71));
-    cardGeos.push(b);
+    // de cerca la tarjeta es un hexágono ceñido a las hojas: las esquinas del cuadrado eran transparentes y se calculaban para nada
+    const ro = Rc() * 6.28, cr = Math.cos(ro) * s, sr = Math.sin(ro) * s, box = new THREE.Box3(new THREE.Vector3(x - s * 0.71, y - s * 0.71, z - s * 0.71), new THREE.Vector3(x + s * 0.71, y + s * 0.71, z + s * 0.71));
+    const make = (pts, idx, k) => { const n = pts.length, G = new THREE.BufferGeometry(), A = { position: 3, normal: 3, uv: 2, color: 3, off: 2 }, F = {}; for (const q in A) F[q] = new Float32Array(n * A[q]);
+      pts.forEach(([u, w], i) => { const W = [(0.5 - u) * (0.5 + w), (0.5 + u) * (0.5 + w), (0.5 - u) * (0.5 - w), (0.5 + u) * (0.5 - w)]; // mezcla de las cuatro esquinas
+        F.position.set([x, y, z], i * 3); F.uv.set([u + 0.5, w + 0.5], i * 2); F.off.set([(u * cr - w * sr) * k, (u * sr + w * cr) * k], i * 2);
+        for (let q = 0; q < 3; q++) { let a = 0, b = 0; for (let c = 0; c < 4; c++) { a += W[c] * nr.array[c * 3 + q]; b += W[c] * col[c * 3 + q]; } F.normal[i * 3 + q] = a; F.color[i * 3 + q] = b; } });
+      for (const q in A) G.setAttribute(q, new THREE.BufferAttribute(F[q], A[q])); G.setIndex(idx); G.boundingBox = box; return G; };
+    cardGeos.push(make(HEX, [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5], 1));
+    // de lejos: una tarjeta de cada dos, más grande
+    cardLow.push(make(QUAD, cardGeos.length & 1 ? [0, 2, 1, 2, 3, 1] : [], 1.32));
   }
   function hedge(ax, az, bx, bz, gaps = []) {
     const len = Math.hypot(bx - ax, bz - az), n = Math.floor(len / 1.0);
@@ -765,10 +773,12 @@ export function buildLevel(engine, T, q) {
       // talud de tierra
       // talud con sección de trapecio, cubierto de hierba (los trozos se encadenan a lo largo del seto)
       const bank = new THREE.BoxGeometry(1.08 * len / n, 1.0, 1.9, 1, 1, 1), bp = bank.attributes.position;
-      for (let i = 0; i < bp.count; i++) if (bp.getY(i) > 0) { bp.setZ(i, bp.getZ(i) * 0.42); bp.setY(i, bp.getY(i) + (R() - 0.5) * 0.12); }
-      bank.computeVertexNormals(); bank.rotateY(-Math.atan2(bz - az, bx - ax)); bank.translate(x, y + 0.15, z); add('bank', worldUV(bank, 0.25));
+      for (let i = 0; i < bp.count; i++) if (bp.getY(i) > 0) { bp.setZ(i, bp.getZ(i) * 0.42); bp.setY(i, bp.getY(i) + (R() - 0.5) * 0.04 + 0.1 * Math.sin((x + z) * 1.9 + (bp.getX(i) > 0 ? 1.9 * len / n : 0))); }
+      bank.computeVertexNormals(); bank.rotateY(-Math.atan2(bz - az, bx - ax)); bank.translate(x, y + 0.15, z); worldUV(bank, 0.25);
+      { const n = bank.attributes.normal; for (let i = 0; i < n.count; i++) { _v.set(n.getX(i) * 0.5, n.getY(i) + 0.75, n.getZ(i) * 0.5).normalize(); n.setXYZ(i, _v.x, _v.y, _v.z); } } add('bank', bank); // tierra con hierba: luz suave, sin cantos de caja
       const hc = [x, y + 0.9 + hh * 0.45, z, 1.1 + hh * 0.35];
-      for (let c = 0; c < 7; c++) card(x + (R() - 0.5) * 1.6, y + 0.9 + R() * hh, z + (R() - 0.5) * 1.6, 1.4 + R() * 0.9, (k + c) % 3, hc);
+      for (let c = 0; c < 6; c++) card(x + (R() - 0.5) * 1.7, y + 0.8 + (c + R()) / 6 * hh, z + (R() - 0.5) * 1.7, 1.4 + R() * 0.8, (k >> 2) % 3, hc);
+      burn(9);
       world.addBox({ x: x - 0.6, y: y - 1, z: z - 0.6 }, { x: x + 0.6, y: y + 0.7, z: z + 0.6 }, 'dirt', { cover: true });
       world.addBox({ x: x - 0.6, y: y + 0.7, z: z - 0.6 }, { x: x + 0.6, y: y + hh + 0.8, z: z + 0.6 }, 'foliage', { ray: false });
       // los setos tapan la vista (pero las balas los atraviesan con suerte)
@@ -785,36 +795,50 @@ export function buildLevel(engine, T, q) {
 
   // ================= árboles =================
   const barkMat = new THREE.MeshStandardMaterial({ map: T.bark.map, normalMap: T.bark.normalMap, roughness: 0.95 });
-  const trunkGeos = [];
-  function tree(x, z, s = 1, dead = false) {
+  const trunkGeos = [], trunkLow = [];
+  function tree(x, z, s = 1, dead = false, poplar = false) {
     const y = heightAt(x, z), h = (5.5 + R() * 3) * s, r0 = 0.22 * s;
     if (!dead) aoPts.push([x, z, 3.2 * s, 0.3]); aoPts.push([x, z, 0.9 * s, 0.3]);
-    const tr = new THREE.CylinderGeometry(r0 * 0.6, r0, h, 9, 9); const tp = tr.attributes.position;
-    for (let i = 0; i < tp.count; i++) { const yy = tp.getY(i) / h + 0.5; tp.setX(i, tp.getX(i) + Math.sin(yy * 3 + x) * 0.15 * yy); }
-    for (let i = 0; i < tp.count; i++) { const yy = (tp.getY(i) / h + 0.5) * h, k = 1 + 1.1 * Math.exp(-yy / 0.28) * (0.75 + 0.25 * Math.sin(Math.atan2(tp.getZ(i), tp.getX(i)) * 3 + x)); tp.setX(i, tp.getX(i) * k); tp.setZ(i, tp.getZ(i) * k); } // raíces
-    { const uv = tr.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, uv.getY(i) * h * 0.45); }
-    tr.computeVertexNormals(); tr.translate(x, y + h / 2 - 0.08, z); trunkGeos.push(tr);
-    for (let b = 0; b < 4; b++) { const a = R() * 6.28, bl = (1.2 + R() * 1.4) * s; const bg = new THREE.CylinderGeometry(0.04 * s, 0.09 * s, bl, 6); bg.translate(0, bl / 2, 0); bg.rotateZ(0.9 + R() * 0.4); bg.rotateY(a); bg.translate(x, y + h * (0.5 + R() * 0.35), z); worldUV(bg, 0.5); trunkGeos.push(bg); }
+    const trunk = (sides, segs) => { const tr = new THREE.CylinderGeometry(r0 * 0.6, r0, h, sides, segs), tp = tr.attributes.position;
+      for (let i = 0; i < tp.count; i++) { const yy = tp.getY(i) / h + 0.5; tp.setX(i, tp.getX(i) + Math.sin(yy * 3 + x) * 0.15 * yy); }
+      for (let i = 0; i < tp.count; i++) { const yy = (tp.getY(i) / h + 0.5) * h, k = 1 + 1.1 * Math.exp(-yy / 0.28) * (0.75 + 0.25 * Math.sin(Math.atan2(tp.getZ(i), tp.getX(i)) * 3 + x)); tp.setX(i, tp.getX(i) * k); tp.setZ(i, tp.getZ(i) * k); } // raíces
+      { const uv = tr.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, uv.getY(i) * h * 0.45); }
+      tr.computeVertexNormals(); return tr.translate(x, y + h / 2 - 0.08, z); };
+    trunkGeos.push(trunk(9, 9)); trunkLow.push(trunk(5, 2));
+    // ramas: en los árboles muertos, muñones al azar; en los vivos, una que sube del tronco a cada macizo de hojas (más abajo)
+    for (let b = 0; b < 4; b++) { const a = R() * 6.28, bl = (1.2 + R() * 1.4) * s, rz = 0.9 + R() * 0.4, yb = y + h * (0.5 + R() * 0.35); if (!dead) continue; const bg = new THREE.CylinderGeometry(0.04 * s, 0.09 * s, bl, 6); bg.translate(0, bl / 2, 0); bg.rotateZ(rz); bg.rotateY(a); bg.translate(x, yb, z); worldUV(bg, 0.5); trunkGeos.push(bg); trunkLow.push(bg); }
     world.addBox({ x: x - r0, y, z: z - r0 }, { x: x + r0, y: y + h, z: z + r0 }, 'wood');
     if (dead) return;
-    const cr = (2.4 + R() * 1.1) * s, tall = 1.15 + 0.35 * Math.abs(Math.sin(x * 7.3 + z * 3.1)), cy = y + h * 0.78, k0 = Math.floor(R() * 3);
-    const n = Math.round(52 * s);
-    // copa irregular: varios macizos alrededor del eje en lugar de una sola esfera
-    const nC = 3 + Math.floor(R() * 3), cl = [], canopy = [x, cy, z, cr * 1.1];
-    for (let i = 0; i < nC; i++) { const a = i / nC * 6.28 + R() * 0.8, o = cr * (0.25 + R() * 0.45); cl.push([x + Math.cos(a) * o, cy + ((i + R()) / nC - 0.55) * cr * 1.3 * tall, z + Math.sin(a) * o, cr * (0.5 + R() * 0.25)]); }
-    cl.push([x, cy + cr * 0.75 * tall, z, cr * 0.55], [x, cy, z, cr * 0.72]);
-    for (let c = 0; c < n; c++) {
-      const C = cl[c % cl.length], u = R() * 6.28, v = Math.acos(2 * R() - 1), rr = C[3] * Math.sqrt(R());
-      const px = C[0] + Math.sin(v) * Math.cos(u) * rr, py = Math.max(y + 3.1 * Math.min(1, s), C[1] + Math.cos(v) * rr * 0.9), /* nunca a la altura de los ojos: taparían a quien se acerca */ pz = C[2] + Math.sin(v) * Math.sin(u) * rr;
-      card(px, py, pz, 1.45 + R() * 0.85, (k0 + c) % 3, [(C[0] + canopy[0]) / 2, (C[1] + canopy[1]) / 2 - 0.3, (C[2] + canopy[2]) / 2, (C[3] + canopy[3]) / 2]);
+    const cr = (2.4 + R() * 1.1) * s, tall = 1.15 + 0.35 * Math.abs(Math.sin(x * 7.3 + z * 3.1)), cy = y + h * 0.78, k0 = Math.floor(R() * 3), nC = 3 + Math.floor(R() * 3); burn(nC * 4 + Math.round(52 * s) * 9);
+    const r = Rc = rng(1 + Math.floor(hash2(Math.round(x * 100), Math.round(z * 100)) * 1e9)), cl = [], low = y + 3.1 * Math.min(1, s), up = new THREE.Vector3(0, 1, 0);
+    if (poplar) { // álamo: columna alta y estrecha
+      const H = h * 1.35; for (let i = 0; i < 6; i++) { const t = i / 5, w = cr * (0.44 - 0.3 * Math.abs(t - 0.32) ** 1.2); cl.push([x + (r() - 0.5) * 0.5, y + h * 0.42 + t * (H - h * 0.42), z + (r() - 0.5) * 0.5, w]); }
+    } else { // copa irregular: varios macizos alrededor del eje en lugar de una sola esfera
+      for (let i = 0; i < nC; i++) { const a = i / nC * 6.28 + r() * 0.8, o = cr * (0.4 + r() * 0.4); cl.push([x + Math.cos(a) * o, cy + ((i + r()) / nC - 0.55) * cr * 1.3 * tall, z + Math.sin(a) * o, cr * (0.5 + r() * 0.22)]); }
+      cl.push([x, cy + cr * 0.75 * tall, z, cr * 0.55], [x, cy, z, cr * 0.68]);
     }
+    const canopy = [x, poplar ? y + h * 0.9 : cy, z, cr * 1.1], n = Math.round((poplar ? 38 : 40) * s);
+    for (const C of cl) {
+      C[1] = Math.max(C[1], low - 0.2 + C[3] * 0.72);
+      if (poplar) continue;
+      const f = 0.42 + r() * 0.24, y0 = y + h * f, bx = Math.sin(f * 3 + x) * 0.15 * f, d = new THREE.Vector3(C[0] - x - bx, C[1] - y0, C[2] - z), len = d.length(); if (Math.hypot(d.x, d.z) < 0.3) continue;
+      const Q = new THREE.Quaternion().setFromUnitVectors(up, d.divideScalar(len)), limb = (sides, segs) => { const bg = new THREE.CylinderGeometry(0.035 * s, 0.1 * s, len, sides, segs), bp = bg.attributes.position; for (let i = 0; i < bp.count; i++) { const t = bp.getY(i) / len + 0.5; bp.setX(i, bp.getX(i) + Math.sin(t * Math.PI) * 0.12); } bg.translate(0, len / 2, 0); bg.applyQuaternion(Q); bg.translate(x + bx, y0, z); bg.computeVertexNormals(); return worldUV(bg, 0.5); };
+      trunkGeos.push(limb(5, 2)); trunkLow.push(limb(3, 1));
+    }
+    for (let c = 0; c < n; c++) {
+      // las hojas van en la superficie de cada macizo: las de dentro no se veían y se pagaban igual
+      const C = cl[c % cl.length], u = r() * 6.28, v = Math.acos(2 * r() - 1), rr = C[3] * (0.55 + 0.45 * r());
+      const px = C[0] + Math.sin(v) * Math.cos(u) * rr, py = Math.max(low, C[1] + Math.cos(v) * rr * (poplar ? 1.7 : 0.92)), /* nunca a la altura de los ojos: taparían a quien se acerca */ pz = C[2] + Math.sin(v) * Math.sin(u) * rr;
+      card(px, py, pz, poplar ? 1.05 + r() * 0.5 : 1.35 + r() * 0.75, k0, [(C[0] + canopy[0]) / 2, poplar ? C[1] - 0.2 : (C[1] + canopy[1]) / 2 - 0.3, (C[2] + canopy[2]) / 2, (C[3] + canopy[3]) / 2]);
+    }
+    Rc = R;
     world.addRayGeo(new THREE.SphereGeometry(cr * 0.7, 6, 4).translate(x, cy, z), 'foliage');
   }
   const tq = q.trees;
   for (let i = 0; i < 26 * tq; i++) { const x = 64 + (i % 6) * 6 + R() * 1.5, z = 16 + Math.floor(i / 6) * 6 + R() * 1.5; if (x > 98) continue; tree(x, z, 0.75 + R() * 0.2); }
   for (let i = 0; i < 22 * tq; i++) tree(-95 + (R() - 0.5) * 2, -70 + i * 6.5 + R() * 2, 0.9 + R() * 0.5, R() < 0.1);
-  for (let i = 0; i < 14 * tq; i++) tree(-58 + (R() - 0.5) * 2, (i < 7 ? -45 - i * 4.5 : 45 + (i - 7) * 4.5), 0.9 + R() * 0.4);
-  for (let i = 0; i < 16 * tq; i++) tree(84 + i * 3 + R() * 2, -64 + R() * 3, 1 + R() * 0.4, R() < 0.15);
+  for (let i = 0; i < 14 * tq; i++) tree(-58 + (R() - 0.5) * 2, (i < 7 ? -45 - i * 4.5 : 45 + (i - 7) * 4.5), 0.9 + R() * 0.4, false, true);
+  for (let i = 0; i < 16 * tq; i++) tree(84 + i * 3 + R() * 2, -64 + R() * 3, 1 + R() * 0.4, R() < 0.15, i % 3 !== 1);
   for (let i = 0; i < 10 * tq; i++) tree(-30 + R() * 70, -68 + R() * 10, 0.9 + R() * 0.5);
   tree(14, -10, 0.85, true); tree(-46, -26, 1.1); tree(-20, -30, 1.0); tree(44, -30, 1.1); tree(46, 24, 1.0); tree(-36, 24, 1.1, true);
   // bosque lejano: masas de copas grandes en varias filas sobre las lomas (pocas tarjetas y muy grandes: cubre el
@@ -878,7 +902,7 @@ export function buildLevel(engine, T, q) {
     shutter: new THREE.MeshStandardMaterial({ ...T.wood, vertexColors: true, roughness: 1, metalness: 0 }),
     sack: new THREE.MeshStandardMaterial({ ...T.sack, roughness: 1, metalness: 0 }),
     dirt: new THREE.MeshStandardMaterial({ ...T.dirt, roughness: 1, metalness: 0 }),
-    bank: new THREE.MeshStandardMaterial({ ...T.grass, color: new THREE.Color(1.05, 0.98, 0.66), roughness: 1, metalness: 0 }),
+    bank: new THREE.MeshStandardMaterial({ ...T.grass, color: new THREE.Color(0.8, 0.78, 0.5), roughness: 1, metalness: 0 }),
     metalOlive: new THREE.MeshStandardMaterial({ ...T.metalOlive, roughness: 1, metalness: 0.55 }),
     metalGrey: new THREE.MeshStandardMaterial({ ...T.metalGrey, roughness: 1, metalness: 0.65 }),
     metalBurnt: new THREE.MeshStandardMaterial({ ...T.metalBurnt, roughness: 1, metalness: 0.4 }),
@@ -932,21 +956,26 @@ export function buildLevel(engine, T, q) {
   }
   // objeto solo de sombra (posiciones de todo el escenario opaco); la cámara no lo dibuja nunca
   if (shadowParts.length) {
-    const m = cellMesh(shadowParts, new THREE.MeshBasicMaterial(), 20, ['position']); m.castShadow = true; m.userData.noAO = true;
-    m.intersectsFrustum = (f) => f.phase === 1 && (f === nearFr() || f === farFr()); scene.add(m);
+    // en la cascada lejana un texel son unos 12 cm: las piezas menores (cascotes, molduras, tablillas) no llegan ni a uno
+    const mat = new THREE.MeshBasicMaterial(), sz = new THREE.Vector3(), put = (list, fr) => { const m = cellMesh(list, mat, 20, ['position']); m.castShadow = true; m.userData.noAO = true; m.intersectsFrustum = (f) => f.phase === 1 && f === fr(); scene.add(m); };
+    const big = shadowParts.filter(g => { if (!g.boundingBox) g.computeBoundingBox(); g.boundingBox.getSize(sz); const a = [sz.x, sz.y, sz.z].sort((p, q) => q - p); return a[0] > 0.3 && a[1] > 0.14; });
+    put(shadowParts, nearFr); put(big, farFr);
   }
   if (glassGeos.length) {
     // vidrio: refleja el cielo del entorno y deja ver algo del interior
     const gm = new THREE.MeshStandardMaterial({ color: 0x1c2428, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.62, envMapIntensity: 2.4, side: THREE.DoubleSide, depthWrite: false });
     const m = new THREE.Mesh(mergeGeometries(glassGeos.map(g => g.index ? g.toNonIndexed() : g)), gm); m.receiveShadow = true; m.renderOrder = 1; m.userData.noAO = true; scene.add(m);
   }
-  if (trunkGeos.length) { const m = cellMesh(trunkGeos, barkMat, 24, ['position', 'normal', 'uv']); m.castShadow = m.receiveShadow = true; scene.add(m); }
+  if (trunkGeos.length) { const m = cellMesh(trunkGeos, barkMat, 24, ['position', 'normal', 'uv'], trunkLow.map(g => { if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]); return g; })); m.castShadow = m.receiveShadow = true; scene.add(m); }
   // hojas con viento
   const windU = { value: 0 }; info.windU = windU; const grassFar = info.grassFar = { value: 105 };
   const WIND = 'transformed.x += sin(uWind * 1.7 + position.x * 0.35 + position.y * 0.5) * 0.003 * position.y + sin(uWind * 2.3 + position.z) * 0.04; transformed.z += cos(uWind * 1.3 + position.z * 0.4) * 0.05;';
   leafMat.customProgramCacheKey = () => 'leaf'; leafMat.alphaToCoverage = !!q.msaa;
+  // hojas al sol y hojas en sombra: cada hoja recibe la luz según su propio tono (así la copa brilla hoja a hoja y no por
+  // tarjetas enteras), y a la sombra de otras ramas llega siempre algo de luz
+  const leafLit = (sh, g) => { sh.fragmentShader = sh.fragmentShader.replace('vec3 L = vSunL;', `vec3 L = vSunL * clamp(0.3 + 0.7 * leafG * ${(1 / g).toFixed(2)}, 0.4, 1.8);`).replace('#include <color_fragment>', 'float leafG = diffuseColor.g;\n#include <color_fragment>').replace('L *= getSunShadow(sunShadowMap[0], sl, 0);', 'L *= 0.14 + 0.86 * getSunShadow(sunShadowMap[0], sl, 0);'); };
   leafMat.onBeforeCompile = (sh) => {
-    foliageLight(sh, 0.36, 'normalize(normalize(vNormal) * 0.9 + upV * 0.25)', 512, 0.65); sh.uniforms.uWind = windU;
+    foliageLight(sh, 0.36, 'normalize(normalize(vNormal) * 0.9 + upV * 0.25)', 512, 0.65); leafLit(sh, leafTx.userData.g); sh.uniforms.uWind = windU;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind; attribute vec2 off;').replace('#include <begin_vertex>', `#include <begin_vertex>
       { vec3 f = normalize(cameraPosition - position + vec3(0.001, 0.0, 0.001)), rt = normalize(cross(vec3(0.0, 1.0, 0.0), f)), up = cross(f, rt); transformed += rt * off.x + up * off.y; } ${WIND}`);
   };
@@ -957,7 +986,7 @@ export function buildLevel(engine, T, q) {
     // sombras de las copas: la cascada cercana usa las tarjetas recortadas (luz moteada entre las hojas); la lejana,
     // que abarca cientos de árboles, usa un núcleo opaco y más pequeño de cada tarjeta: sin recorte alfa la GPU
     // descarta por profundidad casi todo y esa pasada pasa a costar una fracción
-    const m = cellMesh(cardGeos, leafMat, 24, Object.keys(cardGeos[0].attributes)); m.castShadow = true; m.receiveShadow = true; m.customDepthMaterial = leafDepth;
+    const m = cellMesh(cardGeos, leafMat, 24, Object.keys(cardGeos[0].attributes), cardLow); m.lod2 = 48 * 48; m.castShadow = true; m.receiveShadow = true; m.customDepthMaterial = leafDepth;
     m.intersectsFrustum = function (f) { return f !== farFr() && THREE.Mesh.prototype.intersectsFrustum.call(this, f); }; scene.add(m); info.leaves = m;
     const proxies = cardFar.map(g => {
       const pg = new THREE.BufferGeometry(), pp = g.attributes.position.clone(); pg.setAttribute('position', pp); if (g.index) pg.setIndex(g.index);

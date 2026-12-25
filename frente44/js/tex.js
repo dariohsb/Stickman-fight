@@ -59,17 +59,27 @@ function bleedTex(c) {
     else { out[di] = r; out[di + 1] = g; out[di + 2] = b; out[di + 3] = 0; }
   }
   const t = new THREE.DataTexture(out, w, h); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = ANISO; t.needsUpdate = true; return t;
+  t.userData.g = Math.pow(g / 255, 2.2); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = ANISO; t.needsUpdate = true; return t;
 }
 function ctex(c, srgb = true) { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; return t; }
 // racimo de hojas para copas y setos
+// una hoja: sombra sobre las de debajo, dos mitades con distinta luz, nervio y punta algo más clara
+function paintLeaf(x, f) {
+  const P = (k) => { x.beginPath(); x.moveTo(0, -f.s); x.quadraticCurveTo(f.s * 0.95 * k, -f.s * 0.1, 0, f.s); };
+  x.save(); x.translate(f.px, f.py);
+  x.save(); x.globalCompositeOperation = 'source-atop'; x.translate(1.5, 3); x.rotate(f.rot); x.fillStyle = 'rgba(8,16,4,0.3)'; x.beginPath(); x.ellipse(0, 0, f.s * 0.55, f.s * 1.05, 0, 0, 6.28); x.fill(); x.restore();
+  x.rotate(f.rot); const g = x.createLinearGradient(0, f.s, 0, -f.s); g.addColorStop(0, `hsl(${f.h + 4},${f.sat}%,${f.l * 0.86}%)`); g.addColorStop(1, `hsl(${f.h - 3},${f.sat}%,${f.l * 1.14}%)`); x.fillStyle = g;
+  P(1); x.fill(); P(-1); x.fill(); x.fillStyle = 'rgba(6,14,4,0.13)'; P(Math.cos(f.rot) > 0 ? 1 : -1); x.fill();
+  x.strokeStyle = `hsla(${f.h - 6},36%,${f.l + 11}%,0.55)`; x.lineWidth = 1.1; x.beginPath(); x.moveTo(0, -f.s * 0.85); x.lineTo(0, f.s); x.stroke();
+  x.restore();
+}
 export function leafTex(seed = 1, hue = [70, 95]) {
   // ramitas cortas repartidas por la tarjeta y orientadas más o menos hacia fuera: el borde queda desflecado, con huecos
   // por los que se ve el cielo, y al solaparse muchas tarjetas la copa se lee como follaje y no como bolas recortadas
   const N = 512, c = cv(N, N), x = c.getContext('2d'), r = rng(seed), leaves = [];
   const leaf = (px, py, s, rot, h, l) => leaves.push({ px, py, s, rot, h, sat: 32 + r() * 16, l });
   for (let k = 0; k < 74; k++) {
-    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * N * 0.31, n = 5 + ((r() * 5) | 0), st = 11 + r() * 4, h = hue[0] + r() * (hue[1] - hue[0]), l0 = 17 + r() * 9, bend = (r() - 0.5) * 1.6;
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * N * 0.31, n = 5 + ((r() * 5) | 0), st = 11 + r() * 4, h = hue[0] + r() * (hue[1] - hue[0]), l0 = 19 + r() * 9, bend = (r() - 0.5) * 1.6;
     let px = N / 2 + Math.cos(a) * d * (0.9 + 0.2 * Math.sin(a * 3 + 1)), py = N / 2 + Math.sin(a) * d * (0.85 + 0.2 * Math.sin(a * 2)), an = a + (r() - 0.5) * 2.6;
     for (let i = 0; i < n; i++) {
       an += bend / n; px += Math.cos(an) * st; py += Math.sin(an) * st; const up = (N / 2 - py) / (N / 2), m = Math.hypot(px - N / 2, py - N / 2); if (m > N * 0.46) break;
@@ -77,14 +87,7 @@ export function leafTex(seed = 1, hue = [70, 95]) {
     }
   }
   // de atrás (en sombra) hacia delante (iluminadas)
-  leaves.sort((p, q) => p.l - q.l);
-  for (const f of leaves) {
-    x.save(); x.translate(f.px, f.py); x.rotate(f.rot);
-    x.fillStyle = `hsl(${f.h},${f.sat}%,${f.l}%)`;
-    x.beginPath(); x.moveTo(0, -f.s); x.quadraticCurveTo(f.s * 0.95, 0, 0, f.s); x.quadraticCurveTo(-f.s * 0.95, 0, 0, -f.s); x.fill();
-    x.strokeStyle = `hsla(${f.h},40%,${f.l + 8}%,0.45)`; x.lineWidth = 1; x.beginPath(); x.moveTo(0, -f.s * 0.8); x.lineTo(0, f.s * 0.8); x.stroke();
-    x.restore();
-  }
+  leaves.sort((p, q) => p.l - q.l); for (const f of leaves) paintLeaf(x, f);
   return bleedTex(c);
 }
 // mata de hierba
