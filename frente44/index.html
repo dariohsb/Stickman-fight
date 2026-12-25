@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Frente 44</title>
+<meta name="claude:search" content="Frente 44: shooter en primera persona de la Segunda Guerra Mundial ambientado en un pueblo de Normandía en 1944, con gráficos 3D realistas, escuadra aliada e IA enemiga que busca cobertura.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.1/build/index.module.js"
+} }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="loading">
+  <div class="lbox">
+    <h1>FRENTE <span>44</span></h1>
+    <p class="sub">Normandía · Junio de 1944</p>
+    <div id="loadBar"><i></i></div>
+    <p id="loadText">Cargando…</p>
+  </div>
+</div>
+
+<div id="menu" hidden>
+  <div class="panel" data-p="main">
+    <h1>FRENTE <span>44</span></h1>
+    <p class="sub">Normandía · Junio de 1944</p>
+    <nav>
+      <button data-act="bf" class="big">Campo de batalla</button>
+      <button data-act="sv">Última defensa</button>
+      <button data-act="play">Campaña</button>
+      <button data-act="settings">Ajustes</button>
+      <button data-act="controls">Controles</button>
+    </nav>
+    <div id="service" class="svc"></div>
+    <p id="autoQ" class="note" hidden>Calidad ajustada a «Baja» para que tu dispositivo vaya fluido. Puedes cambiarla en Ajustes.</p>
+  </div>
+  <div class="panel wide" data-p="brief" hidden>
+    <h2 id="briefTitle">Operación Amanecer</h2>
+    <p class="brief" id="briefCq" hidden><b>Conquista.</b> Aliados contra alemanes por el control de Le Mesnil-Sauveur. Hay cinco puntos (A–E): quédate en uno para capturarlo. El bando que controla más puntos va restando refuerzos al otro, y cada baja también cuesta uno. Si caes, reapareces en el punto propio más adelantado. Gana quien deje al enemigo sin refuerzos. Con 3 bajas seguidas ves al enemigo en la brújula; con 5 puedes pedir artillería. Tus compañeros llevan un rombo azul sobre la cabeza.</p>
+    <p class="brief" id="briefSv" hidden><b>Resiste.</b> Tu escuadra defiende la plaza de oleadas cada vez mayores: primero fusileros, luego tiradores, ametralladoras y artillería. Entre oleadas, coge munición de las cajas. Tienes tres vidas. También pierdes si el enemigo se queda con la plaza, así que no te alejes.</p>
+    <p class="brief" id="briefCamp">Al amanecer, tu escuadra debe tomar el pueblo de <b>Le Mesnil-Sauveur</b>. Despeja el puesto avanzado, avanza por la calle principal, inutiliza el cañón antiaéreo de la plaza, recupera los planos de defensa del puesto de mando, resiste el contraataque y llega al punto de extracción del este.</p>
+    <div class="cols pick">
+      <fieldset class="p4"><legend>Clase</legend>
+        <label class="opt"><input type="radio" name="loadout" value="fusilero"><span><b>Fusilero</b><small>Fusil semiautomático de 8 balas y pistola. Preciso a media distancia.</small></span></label>
+        <label class="opt"><input type="radio" name="loadout" value="asalto"><span><b>Asalto</b><small>Subfusil de 30 balas y pistola. Letal en interiores y a corta distancia.</small></span></label>
+        <label class="opt"><input type="radio" name="loadout" value="tirador"><span><b>Tirador</b><small>Fusil de cerrojo con mira telescópica. Un disparo, una baja.</small></span></label>
+        <label class="opt"><input type="radio" name="loadout" value="apoyo"><span><b>Apoyo</b><small>Fusil ametrallador de 20 balas. Potente, con mucho retroceso.</small></span></label>
+      </fieldset>
+      <fieldset class="p3"><legend>Dificultad</legend>
+        <label class="opt"><input type="radio" name="diff" value="recluta"><span><b>Recluta</b><small>Enemigos lentos e imprecisos.</small></span></label>
+        <label class="opt"><input type="radio" name="diff" value="veterano"><span><b>Veterano</b><small>Equilibrada. Cúbrete y flanquea.</small></span></label>
+        <label class="opt"><input type="radio" name="diff" value="leyenda"><span><b>Leyenda</b><small>Pocos impactos bastan. Enemigos rápidos.</small></span></label>
+      </fieldset>
+    </div>
+    <nav class="row"><button data-act="back">Volver</button><button data-act="go" class="big" id="goBtn">Comenzar misión</button><button data-act="cont" class="big" hidden>Continuar</button></nav>
+  </div>
+  <div class="panel wide" data-p="settings" hidden>
+    <h2>Ajustes</h2>
+    <form id="settingsForm" onsubmit="return false">
+      <label class="set"><span>Calidad gráfica</span><select id="sQuality"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option><option value="ultra">Ultra</option></select></label>
+      <label class="set"><span>Prioridad de imagen</span><select id="sPrio"><option value="nitidez">Nitidez</option><option value="equilibrio">Equilibrio</option><option value="fluidez">Fluidez</option><option value="fija">Resolución fija</option></select></label>
+      <label class="set"><span>Límite de FPS</span><select id="sFpsCap"><option value="auto">Automático</option><option value="30">30 (ahorro de batería)</option><option value="60">60</option><option value="max">Sin límite</option></select></label>
+      <label class="chk"><input id="sFilm" type="checkbox"> Grano de película</label>
+      <p id="qNote" class="note" hidden>La hierba, los árboles, las partículas y las texturas cambian al recargar. <button type="button" data-act="reload" class="mini">Recargar ahora</button></p>
+      <label class="set"><span>Sensibilidad <em id="vSens"></em></span><input id="sSens" type="range" min="0.2" max="3" step="0.05"></label>
+      <label class="set"><span>Campo de visión <em id="vFov"></em></span><input id="sFov" type="range" min="50" max="95" step="1"></label>
+      <label class="set"><span>Volumen <em id="vVol"></em></span><input id="sVol" type="range" min="0" max="1" step="0.05"></label>
+      <section class="deskSet"><h3>Teclado y ratón</h3>
+      <label class="set"><span>Sensibilidad con la mira <em id="vAdsM"></em></span><input id="sAdsM" type="range" min="0.3" max="2" step="0.05"></label>
+      <label class="chk"><input id="sAdsT" type="checkbox"> Apuntar con un clic, sin mantener el botón</label>
+      <label class="chk"><input id="sCrH" type="checkbox"> Agacharse solo mientras mantengo la tecla</label></section>
+      <section class="touchSet"><h3>Controles táctiles</h3>
+      <button type="button" data-act="layout">Colocar los botones a mi gusto</button><p id="layNote" class="note" hidden>Gira el móvil en horizontal para colocar los botones.</p>
+      <label class="set"><span>Ayuda al apuntar</span><select id="sAssist"><option value="off">Ninguna</option><option value="suave">Suave</option><option value="normal">Normal</option><option value="fuerte">Fuerte</option></select></label>
+      <label class="chk"><input id="sFireAim" type="checkbox"> Levantar la mira al disparar (un solo botón para apuntar y tirar)</label>
+      <label class="chk"><input id="sScopeHold" type="checkbox"> Con mira telescópica: mantener fuego apunta y soltar dispara</label>
+      <label class="chk"><input id="sAuto" type="checkbox"> Disparo automático al tener un enemigo en la mira</label>
+      <label class="chk"><input id="sHold" type="checkbox"> Apuntar solo mientras mantengo el botón de mira</label>
+      <label class="chk"><input id="sVault" type="checkbox"> Saltar obstáculos bajos solo, al correr</label>
+      <label class="set"><span>Sensibilidad táctil <em id="vTouch"></em></span><input id="sTouch" type="range" min="0.3" max="3" step="0.05"></label>
+      <label class="set"><span>Sensibilidad con la mira <em id="vAds"></em></span><input id="sAds" type="range" min="0.3" max="1.8" step="0.05"></label>
+      <label class="set"><span>Sensibilidad con mira telescópica <em id="vScope"></em></span><input id="sScope" type="range" min="0.3" max="2" step="0.05"></label>
+      <label class="set"><span>Aceleración al girar</span><select id="sAccel"><option value="no">Ninguna</option><option value="normal">Normal</option><option value="alta">Alta</option></select></label>
+      <label class="set"><span>Apuntar moviendo el móvil</span><select id="sGyro"><option value="no">No</option><option value="mira">Solo con la mira</option><option value="siempre">Siempre</option></select></label>
+      <p id="gyroNote" class="note" hidden>Este navegador no deja leer el movimiento del móvil aquí. Prueba a abrir el juego en una pestaña aparte o revisa el permiso de sensores.</p>
+      <label class="set" id="gyroSet" hidden><span>Sensibilidad del movimiento <em id="vGyro"></em></span><input id="sGyroS" type="range" min="0.3" max="3" step="0.05"></label>
+      <label class="set"><span>Tamaño de los botones <em id="vBtn"></em></span><input id="sBtn" type="range" min="0.75" max="1.4" step="0.05"></label>
+      <label class="set"><span>Opacidad de los botones <em id="vOpac"></em></span><input id="sOpac" type="range" min="0.25" max="1" step="0.05"></label>
+      <label class="chk"><input id="sVibe" type="checkbox"> Vibración</label></section>
+      <label class="chk"><input id="sInvert" type="checkbox"> Invertir eje vertical</label>
+      <label class="chk"><input id="sShake" type="checkbox"> Temblor de cámara</label>
+      <label class="chk"><input id="sTips" type="checkbox"> Mostrar consejos al jugar</label>
+      <label class="chk"><input id="sFps" type="checkbox"> Mostrar FPS</label>
+    </form>
+    <nav class="row"><button data-act="sback" class="big">Guardar y volver</button></nav>
+  </div>
+  <div class="panel wide" data-p="controls" hidden>
+    <h2>Controles</h2>
+    <div class="keys">
+      <div><kbd>W A S D</kbd>Moverse</div><div><kbd>Ratón</kbd>Apuntar</div>
+      <div><kbd>Clic izq.</kbd>Disparar</div><div><kbd>Clic der.</kbd>Mirar por el arma</div>
+      <div><kbd>Mayús</kbd>Correr</div><div><kbd>C</kbd>Agacharse</div>
+      <div><kbd>Espacio</kbd>Saltar o saltar cobertura</div><div><kbd>Q</kbd> <kbd>E</kbd>Asomarse</div>
+      <div><kbd>V</kbd>Culatazo</div><div><kbd>T</kbd>Pedir artillería (con racha)</div>
+      <div><kbd>R</kbd>Recargar</div><div><kbd>G</kbd>Granada (mantener: ver trayectoria)</div>
+      <div><kbd>1</kbd> <kbd>2</kbd> <kbd>Rueda</kbd>Cambiar arma</div><div><kbd>F</kbd>Usar o recoger arma</div>
+      <div><kbd>Esc</kbd>Pausa</div><div><kbd>Tab</kbd>Clasificación (campo de batalla)</div>
+    </div>
+    <div class="touchHelp">
+      <p><b>Moverse:</b> toca y arrastra en la mitad izquierda; empuja el joystick hasta el borde para correr. Si sigues deslizando hacia arriba, la carrera queda fijada y puedes soltar el dedo.</p>
+      <p><b>Mirar:</b> desliza en la mitad derecha. Mantén pulsado el botón de fuego y arrástralo para disparar y corregir la puntería a la vez; con el fusil, mantenerlo repite el disparo. También puedes mirar arrastrando desde los demás botones.</p>
+      <p><b>Mira:</b> tócala para apuntar y otra vez para dejar de apuntar. Con la asistencia activada, la mira se centra en el enemigo cercano y lo acompaña, pero la altura la eliges tú: sube un poco para acertar en la cabeza.</p>
+      <p><b>Fusil del tirador:</b> mantén el botón de fuego para mirar por el visor, corrige arrastrando y suelta para disparar.</p>
+      <p><b>Granada:</b> mantén el botón para ver dónde caerá, arrastra para corregir y suelta para lanzarla. Recargar o cambiar de arma la guarda.</p>
+      <p><b>A tu medida:</b> en Ajustes puedes mover, agrandar u ocultar cada botón, y activar el disparo automático.</p>
+      <p><b>Culatazo y artillería:</b> sus botones aparecen solos: el culatazo, con un enemigo pegado a ti; la artillería, tras una buena racha de bajas sin caer.</p>
+      <p><b>Usar:</b> aparece un botón grande cuando hay algo que coger o accionar.</p>
+    </div>
+    <p class="note">Consejos: agáchate tras muros y sacos para que no te alcancen. La salud se recupera si dejas de recibir daño. Los disparos a la cabeza hacen mucho más daño. Recoge armas y munición de los caídos con F.</p>
+    <nav class="row"><button data-act="back" class="big">Volver</button></nav>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <div id="cq" hidden><b id="tkA" class="tA"></b><div id="cqPts"></div><b id="tkX" class="tX"></b><div id="cqCap" hidden><span></span><i><u></u></i></div></div>
+  <div id="sv" hidden><div><b></b><span></span><em></em></div><i><u></u></i></div>
+  <div id="feed"></div>
+  <div id="pops"></div>
+  <div id="board" hidden></div>
+  <div id="cmpWrap"><canvas id="compass" width="420" height="34"></canvas></div>
+  <div id="obj"><b id="objTitle"></b><span id="objText"></span></div>
+  <div id="radio"></div>
+  <div id="scope" hidden></div>
+  <div id="strike" hidden></div>
+  <div id="cross"><i></i><i></i><i></i><i></i></div>
+  <div id="hitm"><i></i><i></i><i></i><i></i></div>
+  <div id="dmg"></div>
+  <div id="gwarn"></div>
+  <div id="marker" hidden><span>◆</span><b></b></div>
+  <div id="rl" hidden></div>
+  <div id="low" hidden></div>
+  <div id="tip" hidden></div>
+  <div id="toast" hidden></div>
+  <div id="prompt" hidden><kbd>F</kbd><span></span><i></i></div>
+  <div id="wpn"><div id="wName"></div><div class="am"><span id="ammo"></span><small>/ <span id="reserve"></span></small></div><div class="gr">Granadas <b id="grenN"></b></div></div>
+  <div id="hp"><i></i></div>
+  <div id="st" hidden><i></i></div>
+  <div id="stance" hidden>Agachado</div>
+  <div id="fps" hidden></div>
+</div>
+
+<div id="touch" hidden>
+  <div class="stick"><i></i><span>Correr</span></div>
+  <button id="pauseBtn" data-k="Pause" aria-label="Pausa">❚❚</button>
+  <button class="tbtn b-board" data-k="Board" aria-label="Clasificación">☰</button>
+  <button class="tbtn b-swap" data-k="Swap" aria-label="Cambiar de arma">Arma</button>
+  <button class="tbtn b-fireL" data-k="Fire" data-look="1" aria-label="Disparar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>
+  <button class="tbtn b-fire" data-k="Fire" data-look="1" aria-label="Disparar (arrastra para apuntar)"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M20 3v9M20 28v9M3 20h9M28 20h9" stroke="currentColor" stroke-width="2.5"/></svg></button>
+  <button class="tbtn b-aim" data-k="Aim" data-toggle="1" data-look="2" aria-label="Apuntar con la mira"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12v9M3 12h6M15 12h6"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></button>
+  <button class="tbtn b-jump" data-k="Space" data-look="2" aria-label="Saltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l7-7 7 7M5 19l7-7 7 7"/></svg></button>
+  <button class="tbtn b-crouch" data-k="KeyC" data-look="2" aria-label="Agacharse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="15" cy="5" r="2.2"/><path d="M14 9l-5 3 5 3-1 6M9 12l-3 5H3M14 10l5 3"/></svg></button>
+  <button class="tbtn b-reload" data-k="Reload" data-look="2" aria-label="Recargar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/></svg></button>
+  <button class="tbtn b-gren" data-k="Grenade" data-look="2" aria-label="Lanzar granada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="11" cy="14.5" rx="5.5" ry="6.5"/><path d="M9 8V5h4v3M13 5h4l2 5M6 13h10M7 17.5h8M11 8v13"/></svg><b id="tGren">4</b></button>
+  <button class="tbtn b-melee" data-k="Melee" data-look="2" aria-label="Culatazo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l9-6 3 4-9 6zM14 12l7-5M17 3l1 2M21 11l-2-1"/></svg></button>
+  <button class="tbtn b-strike" data-k="Strike" data-look="2" aria-label="Pedir artillería"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c2 2 3 4 3 7v5H9V9c0-3 1-5 3-7zM9 14l-2 3h10l-2-3M5 21h14"/></svg></button>
+  <div id="editBar" hidden><b id="editName"></b><button data-ed="minus" aria-label="Más pequeño">−</button><button data-ed="plus" aria-label="Más grande">+</button><button data-ed="hide">Ocultar</button><button data-ed="reset">Restablecer</button><button data-ed="done" class="ok">Hecho</button><small>Arrastra cada botón a donde te quede cómodo</small></div>
+  <button class="tbtn b-use" id="useBtn" data-k="Use" hidden><span></span><i></i></button>
+</div>
+
+<div id="spawn" hidden>
+  <div class="panel wide">
+    <h2>Reaparición</h2>
+    <p id="spInfo"></p>
+    <div class="spcols">
+      <canvas id="spMap" width="560" height="360" aria-label="Mapa: toca un punto para reaparecer allí"></canvas>
+      <div class="spside">
+        <div id="spList"></div>
+        <div class="spcls"></div>
+        <nav class="row"><button id="spMenu">Menú</button><button id="spGo" class="big" disabled>Reaparecer</button></nav>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="rotate"><div><b>Gira el dispositivo</b><span>Frente 44 se juega en horizontal.</span></div></div>
+
+<div id="ctxLost" hidden><div class="panel"><h2>Gráficos reiniciados</h2><p>El sistema liberó la memoria gráfica. El juego se recargará en cuanto vuelva.</p><nav><button data-act="reload" class="big">Recargar ahora</button></nav></div></div>
+
+<div id="pause" hidden>
+  <div class="panel">
+    <h2>Pausa</h2>
+    <p id="pauseInfo"></p>
+    <nav>
+      <button data-act="resume" class="big">Continuar</button>
+      <button data-act="cont" hidden>Continuar</button>
+      <button data-act="restart" id="restartBtn">Reiniciar misión</button>
+      <button data-act="pset">Ajustes</button>
+      <button data-act="pctl">Controles</button>
+      <button data-act="quit">Salir al menú</button>
+    </nav>
+  </div>
+</div>
+
+<div id="end" hidden>
+  <div class="panel wide">
+    <h2 id="endTitle"></h2>
+    <p id="endText" class="brief"></p>
+    <div id="endRank" class="svc" hidden></div>
+    <div id="endStats"></div>
+    <nav class="row"><button data-act="quit">Menú</button><button data-act="easier" id="easier" hidden>Bajar a Recluta</button><button data-act="restart" class="big" id="again">Jugar de nuevo</button><button data-act="cont" class="big" hidden>Continuar</button></nav>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
