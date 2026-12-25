@@ -210,12 +210,13 @@ export function genRaw(Q = 1024, only = null) {
   }, { normal: 3 });
   // metal pintado (verde oliva o gris) con arañazos y óxido
   const metal = (base, seed) => build(M, (u, v, o) => {
-    const n = fbm(u, v, 6, 5, seed), rust = fbm(u, v, 4, 5, seed + 2), sc = vnoise(u * 300, v * 8, 8, seed + 4);
-    const ru = clamp01((rust - 0.58) * 4), scratch = sc > 0.93 ? 1 : 0;
+    const n = fbm(u, v, 6, 5, seed), rust = fbm(u, v, 4, 5, seed + 2), chip = fbm(u, v, 48, 3, seed + 4), run = vn2(u * 40, v * 3, 40, 3, seed + 5), grime = fbm(u, v, 3, 3, seed + 6);
+    const ru = clamp01((rust - 0.58 + (run - 0.5) * 0.16) * 4), scratch = clamp01((chip - 0.71) * 14 + (grime - 0.5) * 1.5) * (1 - ru); // óxido que chorrea y pintura saltada
+    const dk = 0.72 + 0.56 * grime;
     let r = base[0] * (0.85 + n * 0.3), g = base[1] * (0.85 + n * 0.3), b = base[2] * (0.85 + n * 0.3);
     r = mix(r, 0.36, ru); g = mix(g, 0.18, ru); b = mix(b, 0.08, ru);
-    if (scratch) { r = mix(r, 0.55, 0.6); g = mix(g, 0.55, 0.6); b = mix(b, 0.55, 0.6); }
-    o[0] = r; o[1] = g; o[2] = b; o[3] = n * 0.2 + ru * 0.3; o[4] = scratch ? 0.4 : 0.55 + ru * 0.4 + n * 0.1;
+    r = mix(r * dk, 0.42, scratch * 0.5); g = mix(g * dk, 0.4, scratch * 0.5); b = mix(b * dk, 0.37, scratch * 0.5);
+    o[0] = r; o[1] = g; o[2] = b; o[3] = n * 0.2 + ru * 0.3; o[4] = 0.55 + ru * 0.4 + n * 0.1 - scratch * 0.15;
   }, { normal: 1.5, metal: 0 });
   _cur = 'metalOlive'; T.metalOlive = metal([0.24, 0.26, 0.17], 121);
   _cur = 'metalGrey'; T.metalGrey = metal([0.27, 0.28, 0.28], 131);

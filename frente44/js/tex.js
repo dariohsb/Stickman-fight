@@ -122,14 +122,23 @@ export function grassTuftTex() {
   return bleedTex(c);
 }
 // humo, destello, chispa, impactos
+// bocanada de humo: rojo y verde llevan hacia dónde mira cada bulto (para que el sol lo ilumine de un lado), azul la
+// sombra de los pliegues y alfa la densidad. Se lee una sola vez por píxel, igual que antes
 export function puffTex() {
-  const N = 128, c = cv(N, N), x = c.getContext('2d'), r = rng(3);
-  for (let k = 0; k < 26; k++) {
-    const px = N / 2 + (r() - 0.5) * N * 0.4, py = N / 2 + (r() - 0.5) * N * 0.4, rad = N * (0.15 + r() * 0.22);
-    const g = x.createRadialGradient(px, py, 0, px, py, rad); g.addColorStop(0, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g; x.fillRect(0, 0, N, N);
+  const N = 128, H = new Float32Array(N * N), out = new Uint8Array(N * N * 4), S = (t) => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N, v = y / N, dx = u * 2 - 1, dy = v * 2 - 1, d = Math.hypot(dx, dy), b = 1 - Math.abs(fbm(u, v, 4, 2, 61) * 2 - 1), c = fbm(u, v, 8, 2, 62); H[y * N + x] = Math.sqrt(Math.max(0, 1 - d * d)) * 0.8 + b * 0.44 + c * 0.12; }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x, h = H[i], l = H[y * N + Math.max(0, x - 1)], r = H[y * N + Math.min(N - 1, x + 1)], d = H[Math.max(0, y - 1) * N + x], t = H[Math.min(N - 1, y + 1) * N + x];
+    let nx = (l - r) * N * 0.22, ny = (d - t) * N * 0.2; const k = 1 / Math.hypot(nx, ny, 1), rad = Math.hypot(x / N * 2 - 1, y / N * 2 - 1);
+    out[i * 4] = (nx * k * 0.5 + 0.5) * 255; out[i * 4 + 1] = (ny * k * 0.5 + 0.5) * 255; out[i * 4 + 2] = S((h - 0.35) / 0.95) * 255; out[i * 4 + 3] = S((0.98 - rad) / 0.62) * S((h - 0.22 - rad * 0.32) / 0.5) * 235;
   }
-  return ctex(c, false);
+  const t = new THREE.DataTexture(out, N, N); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
+// llama: blanco (el color lo pone la partícula) con lenguas en el alfa
+export function flameTex() {
+  const N = 64, out = new Uint8Array(N * N * 4).fill(255);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N, v = y / N, d = Math.hypot(u * 2 - 1, v * 2 - 1), n = fbm(u, v, 4, 4, 63); out[(y * N + x) * 4 + 3] = 255 * Math.max(0, Math.min(1, Math.pow(Math.max(0, 1 - d), 1.3) * 1.5 * (0.35 + 1.3 * n))); }
+  const t = new THREE.DataTexture(out, N, N); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 export function glowTex() {
   const N = 64, c = cv(N, N), x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);

@@ -600,11 +600,12 @@ export function buildLevel(engine, T, q) {
     y = y ?? heightAt(x, z);
     const g = new THREE.BoxGeometry(s, s * 0.8, s * 0.7); g.rotateY(rot); g.translate(x, y + s * 0.4, z); add('wood', worldUV(g));
     for (const dy of [0.08, s * 0.72]) { const b = new THREE.BoxGeometry(s + 0.02, 0.06, s * 0.7 + 0.02); b.rotateY(rot); b.translate(x, y + dy, z); add('darkWood', worldUV(b)); }
+    for (const a of [-1, 1]) for (const c of [-1, 1]) { const b = new THREE.BoxGeometry(0.09, s * 0.8 - 0.02, 0.09); b.vis = 'near'; b.translate(a * (s / 2 - 0.035), y + s * 0.4, c * (s * 0.35 - 0.035)); b.rotateY(rot); b.translate(x, 0, z); add('darkWood', worldUV(b)); }
     const e = Math.max(s, s * 0.7) * 0.55; world.addBox({ x: x - e, y, z: z - e }, { x: x + e, y: y + s * 0.8, z: z + e }, 'wood', { cover: true });
   }
   function barrel(x, z, tipped) {
     const y = heightAt(x, z), g = new THREE.CylinderGeometry(0.3, 0.3, 0.9, 16, 1);
-    for (const h of [-0.32, 0, 0.32]) { const rg = new THREE.TorusGeometry(0.305, 0.015, 4, 20); rg.rotateX(Math.PI / 2); rg.translate(0, h, 0); add('metalBurnt', worldUV(tipped ? rg.rotateZ(Math.PI / 2).translate(x, y + 0.3, z) : rg.translate(x, y + 0.45, z))); }
+    for (const h of [-0.445, -0.15, 0.15, 0.445]) { const rg = new THREE.TorusGeometry(0.302, Math.abs(h) > 0.4 ? 0.02 : 0.014, 3, 14); rg.vis = 'near'; rg.rotateX(Math.PI / 2); rg.translate(0, h, 0); add('metalBurnt', worldUV(tipped ? rg.rotateZ(Math.PI / 2).translate(x, y + 0.3, z) : rg.translate(x, y + 0.45, z))); }
     if (tipped) { g.rotateZ(Math.PI / 2); g.translate(x, y + 0.3, z); } else g.translate(x, y + 0.45, z);
     add('metalOlive', worldUV(g)); world.addBox({ x: x - 0.35, y, z: z - 0.35 }, { x: x + 0.35, y: y + (tipped ? 0.6 : 0.9), z: z + 0.35 }, 'metal', { cover: true });
   }
@@ -639,18 +640,43 @@ export function buildLevel(engine, T, q) {
     }
   }
   // cañón antiaéreo (objetivo)
+  // ---- piezas de vehículos ----
+  // perfil lateral [x, y] extruido a lo ancho (chapas en ángulo, sin cajas)
+  const prof = (pts, w, z = 0) => { const s = new THREE.Shape(); pts.forEach(([a, b], i) => i ? s.lineTo(a, b) : s.moveTo(a, b)); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1 }); g.translate(0, 0, z - w / 2); return g; };
+  const near = (g) => { g.vis = 'near'; return g; };
+  const disc = (r, w, x, y, z, n = 14) => { const g = new THREE.CylinderGeometry(r, r, w, n); g.rotateX(Math.PI / 2); g.translate(x, y, z); return g; };
+  const rod = (r0, r1, len, n = 12) => { const g = new THREE.CylinderGeometry(r1, r0, len, n); g.rotateZ(-Math.PI / 2); g.translate(len / 2, 0, 0); return g; }; // a lo largo de +x
+  // oruga: eslabones a lo largo de una vuelta con extremos redondos
+  const track = (P, x0, x1, y0, r, z, w) => {
+    const L = x1 - x0, per = 2 * L + 2 * Math.PI * r, n = Math.round(per / 0.17);
+    for (let k = 0; k < n; k++) {
+      let d = k / n * per, px, py, a;
+      if (d < L) { px = x0 + d; py = y0 + 2 * r - Math.sin(d / L * Math.PI) * 0.07; a = 0; } else if ((d -= L) < Math.PI * r) { a = -d / r; px = x1 + Math.sin(-a) * r; py = y0 + r + Math.cos(a) * r; } else if ((d -= Math.PI * r) < L) { px = x1 - d; py = y0; a = Math.PI; } else { d -= L; a = Math.PI - d / r; px = x0 - Math.sin(d / r) * r; py = y0 + r - Math.cos(d / r) * r; }
+      const g = new THREE.BoxGeometry(0.14, 0.055, w); g.rotateZ(a); g.translate(px, py, z); g.vis = 'near'; P('metalGrey', g);
+      if (k % 2) { const t = new THREE.BoxGeometry(0.05, 0.05, w * 0.9); t.translate(0, 0.04, 0); t.rotateZ(a); t.vis = 'near'; t.translate(px, py, z); P('metalGrey', t); }
+    }
+    const oval = (R) => { const p = []; for (let q = 0; q <= 5; q++) { const t = q / 5 * Math.PI; p.push([x1 + Math.sin(t) * R, y0 + r + Math.cos(t) * R]); } for (let q = 0; q <= 5; q++) { const t = q / 5 * Math.PI; p.push([x0 - Math.sin(t) * R, y0 + r - Math.cos(t) * R]); } return p; };
+    const s = new THREE.Shape(oval(r + 0.02).map(([a, b]) => new THREE.Vector2(a, b))); s.holes.push(new THREE.Path(oval(r - 0.05).map(([a, b]) => new THREE.Vector2(a, b))));
+    const f = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false }); f.translate(0, 0, z - w / 2); f.vis = 'far'; P('metalGrey', f);
+  };
   function flak(x, z) {
-    const y = heightAt(x, z), parts = [];
-    const P = (m, g) => { g.translate(x, y, z); add(m, worldUV(g)); };
-    for (const r of [0, Math.PI / 2]) { const g = new THREE.BoxGeometry(5, 0.25, 0.4); g.rotateY(r); g.translate(0, 0.35, 0); P('metalOlive', g); }
-    for (const [a, b] of [[2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4]]) { const g = new THREE.CylinderGeometry(0.25, 0.3, 0.3, 10); g.translate(a, 0.15, b); P('metalGrey', g); }
-    const ped = new THREE.CylinderGeometry(0.5, 0.7, 1.1, 14); ped.translate(0, 1.0, 0); P('metalOlive', ped);
-    const cr = new THREE.BoxGeometry(1.6, 0.9, 1.3); cr.translate(0, 1.9, 0); P('metalOlive', cr);
-    const sh = new THREE.BoxGeometry(0.08, 1.4, 2.6); sh.translate(0.9, 2.3, 0); P('metalOlive', sh);
-    const bar = new THREE.CylinderGeometry(0.07, 0.1, 5.2, 12); bar.rotateZ(-Math.PI / 2 + 0.55); bar.translate(2.4, 3.6, 0); P('metalGrey', bar);
-    const rec = new THREE.CylinderGeometry(0.2, 0.2, 1.6, 12); rec.rotateZ(-Math.PI / 2 + 0.55); rec.translate(0.4, 2.45, 0); P('metalGrey', rec);
-    const mb = new THREE.CylinderGeometry(0.11, 0.11, 0.6, 10); mb.rotateZ(-Math.PI / 2 + 0.55); mb.translate(4.6, 5.0, 0); P('metalBurnt', mb);
-    for (const s of [-1, 1]) { const st = new THREE.BoxGeometry(0.4, 0.06, 0.35); st.translate(-0.3, 1.5, s * 0.75); P('metalGrey', st); }
+    const y = heightAt(x, z), EL = 0.55;
+    const P = (m, g) => { g.translate(x, y, z); add(m, worldUV(g)); }, up = (g, a, b, c = 0) => { g.rotateZ(EL); g.translate(a, b, c); return g; };
+    // afuste en cruz con patas y husillos de nivelación
+    for (const r of [0, Math.PI / 2]) { const g = prof([[-2.5, 0.28], [-2.3, 0.44], [-0.5, 0.56], [0.5, 0.56], [2.3, 0.44], [2.5, 0.28], [2.3, 0.22], [-2.3, 0.22]], 0.34); g.rotateY(r); P('metalOlive', g); }
+    for (const [a, b] of [[2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4]]) { const g = new THREE.CylinderGeometry(0.28, 0.34, 0.1, 12); g.translate(a, 0.06, b); P('metalGrey', g); const h = new THREE.CylinderGeometry(0.06, 0.06, 0.62, 8); h.translate(a, 0.36, b); P('metalGrey', h); }
+    const ped = new THREE.CylinderGeometry(0.42, 0.72, 0.85, 16); ped.translate(0, 0.95, 0); P('metalOlive', ped); const ring = new THREE.CylinderGeometry(0.62, 0.62, 0.12, 18); ring.translate(0, 1.4, 0); P('metalGrey', ring);
+    for (const s of [-1, 1]) {
+      P('metalOlive', prof([[-0.8, 1.45], [0.55, 1.45], [0.35, 2.35], [0, 2.6], [-0.35, 2.35]], 0.1, s * 0.42)); // gualderas
+      P('metalOlive', prof([[0.78, 1.35], [0.84, 1.35], [0.62, 2.95], [0.56, 2.95]], 0.95, s * 0.72)); // escudo partido en dos, inclinado
+      const wh = new THREE.TorusGeometry(0.19, 0.018, 6, 18); wh.rotateY(Math.PI / 2 * 0.2); wh.translate(-0.45, 1.95, s * 0.62); P('metalGrey', wh); P('metalGrey', disc(0.03, 0.2, -0.45, 1.95, s * 0.54, 8)); // volantes
+      const st = new THREE.CylinderGeometry(0.2, 0.18, 0.05, 12); st.translate(-1.15, 1.25, s * 0.75); P('metalGrey', st); const ar = new THREE.BoxGeometry(0.8, 0.06, 0.08); ar.rotateZ(0.12); ar.translate(-0.8, 1.3, s * 0.6); P('metalOlive', ar);
+    }
+    P('metalGrey', disc(0.12, 1.05, 0, 2.38, 0)); // muñones
+    P('metalOlive', up(prof([[-1.15, -0.2], [1.7, -0.14], [1.7, 0.02], [-1.15, 0.06]], 0.36), 0, 2.38)); const br = new THREE.BoxGeometry(0.55, 0.46, 0.44); br.translate(-1.1, 0.14, 0); P('metalGrey', up(br, 0, 2.38)); // cuna y cierre
+    for (const [r, o, c] of [[0.075, 0.33, 0.1], [0.075, 0.33, -0.1]]) { const g = rod(r, r, 2.1, 10); g.translate(-0.7, o, c); P('metalOlive', up(g, 0, 2.38)); } // recuperadores
+    for (const [r0, r1, a, l] of [[0.14, 0.13, -0.85, 1.5], [0.105, 0.09, 0.65, 1.9], [0.085, 0.075, 2.5, 2.1]]) { const g = rod(r0, r1, l, 14); g.translate(a, 0.14, 0); P('metalGrey', up(g, 0, 2.38)); }
+    for (const [r, a, l] of [[0.115, 4.55, 0.16], [0.09, 4.7, 0.12], [0.115, 4.8, 0.14]]) { const g = rod(r, r, l, 12); g.translate(a, 0.14, 0); P('metalBurnt', up(g, 0, 2.38)); }
     world.addBox({ x: x - 0.9, y, z: z - 0.9 }, { x: x + 0.9, y: y + 2.8, z: z + 0.9 }, 'metal');
     world.addBox({ x: x - 2.6, y, z: z - 0.25 }, { x: x + 2.6, y: y + 0.5, z: z + 0.25 }, 'metal', { move: false }); world.addBox({ x: x - 0.25, y, z: z - 2.6 }, { x: x + 0.25, y: y + 0.5, z: z + 2.6 }, 'metal', { move: false });
     // munición apilada
@@ -661,9 +687,21 @@ export function buildLevel(engine, T, q) {
   function halftrack(x, z, rot) {
     const y = heightAt(x, z), list = [];
     const P = (m, g) => list.push([m, g]);
-    const hull = new THREE.BoxGeometry(5.6, 1.2, 2.1); hull.translate(0, 1.15, 0); P('metalBurnt', hull);
-    const hood = new THREE.BoxGeometry(1.8, 0.8, 1.7); hood.translate(2.9, 1.2, 0); P('metalBurnt', hood);
-    for (const s of [-1, 1]) { const side = new THREE.BoxGeometry(3.8, 0.7, 0.08); side.rotateX(s * 0.15); side.translate(-0.6, 2.0, s * 1.02); P('metalBurnt', side); const tr = new THREE.BoxGeometry(3.4, 0.8, 0.45); tr.translate(-1.0, 0.45, s * 0.9); P('metalGrey', tr); const wh = new THREE.CylinderGeometry(0.48, 0.48, 0.3, 14); wh.rotateX(Math.PI / 2); wh.translate(2.8, 0.48, s * 0.95); P('metalGrey', wh); }
+    // bañera, capó con rejilla y caja blindada de costados inclinados, abierta por arriba
+    P('metalBurnt', prof([[-2.75, 0.62], [3.3, 0.62], [3.3, 0.85], [-2.75, 0.85]], 1.5));
+    P('metalBurnt', prof([[1.55, 0.85], [3.75, 0.85], [3.7, 1.42], [1.9, 1.62], [1.55, 1.62]], 1.3));
+    for (let k = 0; k < 5; k++) { const g = new THREE.BoxGeometry(0.03, 0.05, 1.0); g.translate(3.76 - k * 0.006, 0.95 + k * 0.1, 0); P('metalGrey', near(g)); }
+    P('metalBurnt', prof([[1.5, 1.6], [1.56, 1.6], [1.2, 2.2], [1.14, 2.2]], 1.75)); for (const s of [-1, 1]) { const v = new THREE.BoxGeometry(0.05, 0.13, 0.5); v.rotateZ(0.54); v.translate(1.4, 1.93, s * 0.42); P('metalGrey', v); }
+    for (const s of [-1, 1]) {
+      const side = prof([[-2.8, 0], [1.5, 0], [1.15, 0.95], [-2.7, 0.95]], 0.05); side.rotateX(s * 0.2); side.translate(0, 1.15, s * 0.92); P('metalBurnt', side);
+      const fl = new THREE.BoxGeometry(4.3, 0.05, 0.5); fl.translate(-0.65, 1.13, s * 0.98); P('metalBurnt', fl);
+      const fen = prof([[2.0, 1.02], [2.2, 1.18], [3.2, 1.18], [3.55, 0.92], [3.5, 0.9], [3.15, 1.13], [2.25, 1.13], [2.04, 1.0]], 0.42, s * 0.92); P('metalBurnt', fen);
+      const ty = new THREE.TorusGeometry(0.36, 0.13, 8, 20); ty.translate(2.85, 0.48, s * 0.95); P('metalBurnt', ty); P('metalGrey', disc(0.27, 0.14, 2.85, 0.48, s * 0.95)); P('metalGrey', disc(0.09, 0.24, 2.85, 0.48, s * 0.98, 8));
+      track(P, -2.35, 0.55, 0.05, 0.4, s * 0.95, 0.36); for (let k = 0; k < 6; k++) { P('metalGrey', disc(k % 5 ? 0.3 : 0.36, 0.2, -2.35 + k * 0.58, 0.44, s * 0.95)); P('metalBurnt', near(disc(0.1, 0.27, -2.35 + k * 0.58, 0.44, s * 0.95, 8))); }
+      const bn = new THREE.BoxGeometry(2.8, 0.06, 0.36); bn.translate(-1.1, 1.5, s * 0.6); P('metalGrey', bn);
+    }
+    const back = new THREE.BoxGeometry(0.05, 0.95, 1.7); back.rotateZ(-0.08); back.translate(-2.75, 1.6, 0); P('metalBurnt', back); const roll = disc(0.13, 1.3, 3.95, 0.72, 0, 12); P('metalGrey', roll);
+    const post = new THREE.CylinderGeometry(0.03, 0.03, 0.6, 8); post.translate(1.05, 2.35, 0.1); P('metalGrey', post); const mg = rod(0.045, 0.03, 1.1, 8); mg.rotateZ(0.12); mg.translate(0.75, 2.66, 0.1); P('metalGrey', mg);
     for (const [m, g] of list) { g.rotateY(rot); g.translate(x, y, z); add(m, worldUV(g)); }
     const c = Math.cos(rot), s = Math.sin(rot), ex = Math.abs(c) * 3.4 + Math.abs(s) * 1.1, ez = Math.abs(s) * 3.4 + Math.abs(c) * 1.1;
     world.addBox({ x: x - ex, y, z: z - ez }, { x: x + ex, y: y + 2.1, z: z + ez }, 'metal', { cover: true });
@@ -671,13 +709,30 @@ export function buildLevel(engine, T, q) {
   }
   function tank(x, z, rot) {
     const y = heightAt(x, z) - 0.15, list = [];
-    const P = (m, g) => list.push([m, g]);
-    const hull = new THREE.BoxGeometry(6.4, 1.1, 2.4); hull.translate(0, 1.35, 0); P('metalBurnt', hull);
-    const glacis = new THREE.BoxGeometry(1.4, 0.9, 2.4); glacis.rotateZ(-0.6); glacis.translate(3.2, 1.2, 0); P('metalBurnt', glacis);
-    for (const s of [-1, 1]) { const tr = new THREE.BoxGeometry(6.8, 1.0, 0.65); tr.translate(0, 0.55, s * 1.5); P('metalGrey', tr); for (let k = 0; k < 6; k++) { const wh = new THREE.CylinderGeometry(0.36, 0.36, 0.7, 12); wh.rotateX(Math.PI / 2); wh.translate(-2.6 + k * 1.04, 0.45, s * 1.5); P('metalBurnt', wh); } const sk = new THREE.BoxGeometry(5.8, 0.55, 0.05); sk.translate(0, 1.4, s * 1.86); P('metalBurnt', sk); }
-    const tur = new THREE.BoxGeometry(2.6, 1.0, 2.1); tur.translate(-0.3, 2.4, 0); tur.rotateY(0.5); P('metalBurnt', tur);
-    const gun = new THREE.CylinderGeometry(0.09, 0.12, 4.2, 10); gun.rotateZ(-Math.PI / 2 - 0.12); gun.translate(2.6, 2.3, 0); gun.rotateY(0.5); P('metalGrey', gun);
-    const mz = new THREE.CylinderGeometry(0.16, 0.16, 0.4, 10); mz.rotateZ(-Math.PI / 2 - 0.12); mz.translate(4.6, 2.05, 0); mz.rotateY(0.5); P('metalBurnt', mz);
+    const P = (m, g) => list.push([m, g]), T = (m, g) => { g.translate(-0.2, 0, 0); g.rotateY(0.5); list.push([m, g]); };
+    // casco: bañera entre las orugas y barcaza superior de chapas en ángulo
+    P('metalBurnt', prof([[-3.0, 0.55], [-3.2, 1.1], [3.25, 1.1], [3.35, 0.85], [2.9, 0.5]], 1.9));
+    P('metalBurnt', prof([[-3.25, 1.12], [-3.05, 1.82], [1.75, 1.9], [3.4, 1.12]], 2.95));
+    for (const s of [-1, 1]) {
+      track(P, -2.75, 2.8, 0.06, 0.5, s * 1.32, 0.52);
+      for (let k = 0; k < 6; k++) { const a = -2.1 + k * 0.84; P('metalGrey', disc(0.4, 0.34, a, 0.5, s * 1.32, 16)); P('metalBurnt', near(disc(0.25, 0.4, a, 0.5, s * 1.32, 12))); P('metalGrey', near(disc(0.09, 0.46, a, 0.5, s * 1.32, 8))); }
+      for (const a of [-2.75, 2.8]) { P('metalGrey', disc(0.42, 0.3, a, 0.58, s * 1.32, 12)); for (let q = 0; q < 6; q++) { const g = disc(0.075, 0.33, Math.cos(q * 1.047) * 0.26, Math.sin(q * 1.047) * 0.26, 0, 8); g.translate(a, 0.58, s * 1.32); P('metalBurnt', near(g)); } }
+      const sk = prof([[-2.9, 1.0], [0.6, 1.0], [0.5, 1.35], [-2.9, 1.35]], 0.03, s * 1.66); P('metalBurnt', sk); // faldones (faltan los delanteros)
+      const box = new THREE.BoxGeometry(0.9, 0.28, 0.34); box.translate(-2.2, 1.98, s * 1.2); P('metalOlive', box);
+      const ex = new THREE.CylinderGeometry(0.09, 0.09, 0.7, 10); ex.translate(-3.3, 1.65, s * 0.45); P('metalGrey', ex);
+      const hk = new THREE.TorusGeometry(0.1, 0.03, 5, 12); hk.translate(3.4, 0.95, s * 0.7); P('metalGrey', hk);
+    }
+    for (let k = 0; k < 4; k++) { const g = new THREE.BoxGeometry(0.16, 0.05, 0.52); g.rotateZ(-0.44); g.translate(2.3 + k * 0.17, 1.68 - k * 0.08, -0.55); P('metalGrey', g); } // eslabones de repuesto en el frontal
+    for (let k = 0; k < 7; k++) { const g = new THREE.BoxGeometry(0.05, 0.03, 1.5); g.translate(-2.9 + k * 0.16, 1.86, 0); P('metalGrey', near(g)); } // rejilla del motor
+    P('metalGrey', disc(0.13, 0.25, 2.6, 1.55, 0.6, 10));
+    // torre: planta alargada de paredes inclinadas, mantelete, cúpula con la trampilla abierta y cajón trasero
+    const plan = [[1.3, 0.55], [1.3, -0.55], [0.7, -1.05], [-0.9, -1.05], [-1.35, -0.6], [-1.35, 0.6], [-0.9, 1.05], [0.7, 1.05]], sh = new THREE.Shape(); plan.forEach(([a, b], i) => i ? sh.lineTo(a, b) : sh.moveTo(a, b)); sh.closePath();
+    const tur = new THREE.ExtrudeGeometry(sh, { depth: 0.82, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 1 }); { const p = tur.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 - 0.2 * p.getZ(i) / 0.82; p.setX(i, p.getX(i) * k); p.setY(i, p.getY(i) * k); } } tur.rotateX(-Math.PI / 2); tur.computeVertexNormals(); tur.translate(0, 1.94, 0); T('metalBurnt', tur);
+    const rg = new THREE.CylinderGeometry(1.05, 1.05, 0.12, 20); rg.translate(0, 1.92, 0); T('metalGrey', rg);
+    T('metalBurnt', disc(0.34, 1.0, 1.2, 2.36, 0, 14));
+    for (const [m, r0, r1, a, l] of [['metalBurnt', 0.2, 0.16, 1.35, 0.55], ['metalGrey', 0.115, 0.095, 1.9, 1.7], ['metalGrey', 0.09, 0.08, 3.6, 1.0], ['metalBurnt', 0.14, 0.14, 4.6, 0.16], ['metalGrey', 0.1, 0.1, 4.76, 0.12], ['metalBurnt', 0.14, 0.14, 4.88, 0.16]]) { const g = rod(r0, r1, l, 14); g.translate(a - 1.2, 0, 0); g.rotateZ(-0.1); g.translate(1.2, 2.36, 0); T(m, g); }
+    const cu = new THREE.CylinderGeometry(0.33, 0.37, 0.24, 14); cu.translate(-0.45, 2.9, 0.38); T('metalBurnt', cu); const ha = new THREE.CylinderGeometry(0.31, 0.31, 0.04, 14); ha.rotateZ(1.25); ha.translate(-0.88, 3.24, 0.38); T('metalGrey', ha);
+    const h2 = new THREE.CylinderGeometry(0.26, 0.26, 0.05, 12); h2.translate(0.2, 2.82, -0.4); T('metalGrey', h2); const bin = new THREE.BoxGeometry(0.45, 0.42, 1.2); bin.translate(-1.5, 2.35, 0); T('metalOlive', bin);
     for (const [m, g] of list) { g.rotateY(rot); g.translate(x, y, z); add(m, worldUV(g)); }
     const c = Math.cos(rot), s = Math.sin(rot), ex = Math.abs(c) * 3.5 + Math.abs(s) * 1.9, ez = Math.abs(s) * 3.5 + Math.abs(c) * 1.9;
     world.addBox({ x: x - ex, y, z: z - ez }, { x: x + ex, y: y + 2.9, z: z + ez }, 'metal', { cover: true });
@@ -945,14 +1000,20 @@ export function buildLevel(engine, T, q) {
   }
   const meshes = [], shadowParts = [], sunFr = (i) => engine.sun && engine.sun.shadow._frustums && engine.sun.shadow._frustums[i], nearFr = () => sunFr(0), farFr = () => sunFr(1);
   for (const [k, arr] of Object.entries(parts)) {
-    const norm = arr.map(g => { let h = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(h.attributes)) if (!['position', 'normal', 'uv'].includes(a) && !(a === 'color' && MATS[k].vertexColors)) h.deleteAttribute(a); if (!h.attributes.uv) worldUV(h); return h; });
-    const m = cellMesh(norm, MATS[k], 20, ['position', 'normal', 'uv', ...(MATS[k].vertexColors ? ['color'] : [])], k === 'sack' ? sackLow : null);
+    const norm = arr.map(g => { let h = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(h.attributes)) if (!['position', 'normal', 'uv'].includes(a) && !(a === 'color' && MATS[k].vertexColors)) h.deleteAttribute(a); if (!h.attributes.uv) worldUV(h); h.vis = g.vis; return h; });
+    // piezas marcadas 'near' (eslabones, tornillería) solo se dibujan de cerca; las 'far' las sustituyen a distancia y en la sombra
+    let lows = k === 'sack' ? sackLow : null;
+    if (!lows && norm.some(g => g.vis)) {
+      const wrap = (g, on) => { const o = new THREE.BufferGeometry(); for (const a in g.attributes) o.setAttribute(a, g.attributes[a]); o.setIndex(on ? [...Array(g.attributes.position.count).keys()] : new THREE.BufferAttribute(new Uint16Array(0), 1)); return o; };
+      lows = norm.map(g => wrap(g, g.vis !== 'near')); norm.forEach((g, i) => { if (g.vis === 'far') norm[i] = Object.assign(wrap(g, false), { vis: 'far', full: lows[i] }); });
+    }
+    const m = cellMesh(norm, MATS[k], 20, ['position', 'normal', 'uv', ...(MATS[k].vertexColors ? ['color'] : [])], lows);
     m.receiveShadow = true; scene.add(m); meshes.push(m);
     // para la sombra todos los materiales opacos son iguales: van juntos en un solo objeto de sombra (abajo), salvo los
     // sacos terreros: muchos triángulos y una sombra de un texel en la cascada lejana; solo proyectan en la cercana
     m.castShadow = k === 'sack';
     if (k === 'sack') m.intersectsFrustum = function (f) { return f !== farFr() && THREE.Mesh.prototype.intersectsFrustum.call(this, f); };
-    else shadowParts.push(...norm);
+    else for (const g of norm) if (g.vis !== 'near') shadowParts.push(g.full || g);
   }
   // objeto solo de sombra (posiciones de todo el escenario opaco); la cámara no lo dibuja nunca
   if (shadowParts.length) {

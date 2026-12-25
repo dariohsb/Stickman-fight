@@ -1,5 +1,6 @@
 // Armas: datos y modelos en primera persona (manos incluidas) con animaciones de puntería, retroceso y recarga
 import * as THREE from 'three';
+import { buildCells } from './cells.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -50,7 +51,7 @@ function finish(L, mats) {
   L.wood = L.wood.map(x => gunUV(x.index ? x.toNonIndexed() : x));
   for (const k of ['metal', 'dark']) L[k] = L[k].map(x => { const box = x.type === 'RoundedBoxGeometry' || x instanceof RoundedBoxGeometry; return wearCol(gunUV(x.index ? x.toNonIndexed() : x), box); });
   const grp = new THREE.Group();
-  for (const k in L) if (L[k].length) { const g = mergeGeometries(L[k].map(x => x.index ? x.toNonIndexed() : x)); const m = new THREE.Mesh(g, mats[k]); grp.add(m); }
+  for (const k in L) if (L[k].length) { const g = buildCells(L[k], 1e6, ['position', 'normal', 'uv', ...(L[k][0].attributes.color ? ['color'] : [])]).geometry; const m = new THREE.Mesh(g, mats[k]); grp.add(m); }
   // silueta para descartar de antemano lo que el arma tapa (ver Pipeline.render): solo las piezas gruesas, que se pueden encoger
   const sz = new THREE.Vector3(), thick = Object.values(L).flat().filter(x => { x.computeBoundingBox(); x.boundingBox.getSize(sz); return Math.min(sz.x, sz.y, sz.z) > 0.026; });
   if (thick.length) {

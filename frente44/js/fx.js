@@ -1,10 +1,10 @@
 // Efectos: partículas (humo, fuego, chispas, polvo, sangre), trazadoras, marcas de impacto y luces dinámicas
 import * as THREE from 'three';
-import { puffTex, glowTex, holeTex, scorchTex, bloodTex } from './tex.js';
+import { puffTex, flameTex, holeTex, scorchTex, bloodTex } from './tex.js';
 
 // sistema de partículas en una sola malla instanciada orientada a cámara
 class Particles {
-  constructor(scene, max, tex, additive) {
+  constructor(scene, max, tex, additive, sun) {
     this.max = max; this.n = 0;
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
@@ -15,13 +15,14 @@ class Particles {
     g.setAttribute('ic', new THREE.InstancedBufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
     g.instanceCount = 0;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: tex }, sunCol: { value: new THREE.Color(1, 0.85, 0.7) }, amb: { value: new THREE.Color(0.45, 0.45, 0.5) }, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 } },
-      vertexShader: `attribute vec3 ip; attribute vec2 isz; attribute vec4 ic; varying vec2 vUv; varying vec4 vC; varying float vFog;
+      uniforms: { map: { value: tex }, sunCol: { value: new THREE.Color(1, 0.85, 0.7) }, amb: { value: new THREE.Color(0.45, 0.45, 0.5) }, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 }, sunDir: { value: sun || new THREE.Vector3(0, 1, 0) } },
+      vertexShader: `attribute vec3 ip; attribute vec2 isz; attribute vec4 ic; uniform vec3 sunDir; varying vec2 vUv; varying vec4 vC; varying float vFog; varying vec3 vS, vU;
         void main(){ vUv = uv; vC = ic; vec4 mv = modelViewMatrix * vec4(ip, 1.0);
           float c = cos(isz.y), s = sin(isz.y); vec2 p = vec2(position.x * c - position.y * s, position.x * s + position.y * c) * isz.x;
+          ${additive ? '' : '// sol y cenit en los ejes de la bocanada (que gira)\n vec3 S = (viewMatrix * vec4(sunDir, 0.0)).xyz, U = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz; vS = vec3(S.x * c + S.y * s, S.y * c - S.x * s, S.z); vU = vec3(U.x * c + U.y * s, U.y * c - U.x * s, U.z);'}
           mv.xy += p; gl_Position = projectionMatrix * mv; vFog = -mv.z; }`,
-      fragmentShader: `uniform sampler2D map; uniform vec3 sunCol, amb, fogColor; uniform float fogDensity; varying vec2 vUv; varying vec4 vC; varying float vFog;
-        void main(){ vec4 t = texture2D(map, vUv); vec3 c = vC.rgb ${additive ? '' : '* (amb + sunCol * 0.55)'}; float a = t.a * vC.a * smoothstep(0.5, 0.28, length(vUv - 0.5));
+      fragmentShader: `uniform sampler2D map; uniform vec3 sunCol, amb, fogColor; uniform float fogDensity; varying vec2 vUv; varying vec4 vC; varying float vFog; varying vec3 vS, vU;
+        void main(){ vec4 t = texture2D(map, vUv); vec3 c = vC.rgb; ${additive ? '' : 'vec3 n = vec3(t.rg * 2.0 - 1.0, 0.0); n.z = sqrt(max(0.0, 1.0 - dot(n.xy, n.xy))); float w = clamp(dot(n, vS) * 0.6 + 0.4, 0.0, 1.0), back = max(0.0, -vS.z); c *= (amb * (0.75 + 0.35 * dot(n, vU)) * (0.55 + 0.6 * t.b) + sunCol * (w * w * 1.25 + back * back * (1.0 - t.a) * 0.5));'} float a = t.a * vC.a * smoothstep(0.5, 0.28, length(vUv - 0.5));
           ${additive ? 'gl_FragColor = vec4(c * t.rgb * a, a);' : 'float f = 1.0 - exp(-fogDensity * fogDensity * vFog * vFog); c = mix(c, fogColor, f); gl_FragColor = vec4(c, a);'}
           #include <colorspace_fragment>
         }`,
@@ -85,8 +86,8 @@ class DecalPool {
 export class FX {
   constructor(engine, quality) {
     const s = this.scene = engine.scene; this.engine = engine; this.qp = quality.particles;
-    this.smoke = new Particles(s, Math.round(900 * this.qp), puffTex(), false);
-    this.glow = new Particles(s, Math.round(700 * this.qp), glowTex(), true);
+    this.smoke = new Particles(s, Math.round(900 * this.qp), puffTex(), false, engine.sunDir);
+    this.glow = new Particles(s, Math.round(700 * this.qp), flameTex(), true);
     // luces dinámicas reutilizables (número fijo: no recompila sombreadores)
     this.lights = [];
     for (let i = 0; i < 3; i++) { const l = new THREE.PointLight(0xffa850, 0, 14, 2); l.castShadow = false; l.position.set(0, -500, 0); s.add(l); this.lights.push({ l, t: 0, max: 0, i0: 0 }); }
@@ -156,8 +157,11 @@ export class FX {
   }
   explosion(p, big = 1) {
     const S = this.smoke, G = this.glow, r = Math.random;
-    for (let k = 0; k < 26 * big; k++) G.emit({ x: p.x, y: p.y + 0.3, z: p.z, vx: (r() - 0.5) * 14 * big, vy: r() * 12 * big, vz: (r() - 0.5) * 14 * big, life: 0, max: 0.2 + r() * 0.3, s0: 1.4 * big, s1: 0.4, rot: r() * 6, r: 3, g: 1.6, b: 0.6, a: 1, drag: 5, fade: 1 });
-    for (let k = 0; k < 30 * big; k++) S.emit({ x: p.x + (r() - 0.5), y: p.y + 0.4, z: p.z + (r() - 0.5), vx: (r() - 0.5) * 9 * big, vy: 2 + r() * 7 * big, vz: (r() - 0.5) * 9 * big, life: 0, max: 2.5 + r() * 3.5, s0: 0.8 * big, s1: 4.5 * big, rot: r() * 6, vr: (r() - 0.5) * 0.6, r: 0.2 + r() * 0.1, g: 0.18 + r() * 0.08, b: 0.15, a: 0.75, drag: 2.2, grav: -0.35 });
+    // bola de fuego, humo negro que la envuelve, surtidor de tierra y anillo de polvo a ras de suelo
+    for (let k = 0; k < 24 * big; k++) G.emit({ x: p.x, y: p.y + 0.3, z: p.z, vx: (r() - 0.5) * 14 * big, vy: r() * 12 * big, vz: (r() - 0.5) * 14 * big, life: 0, max: 0.28 + r() * 0.42, s0: 1.3 * big, s1: 2.1 * big, rot: r() * 6, vr: (r() - 0.5) * 3, r: 1.5, g: 0.5 + r() * 0.25, b: 0.1, a: 0.9, drag: 5, fade: 1.4 });
+    for (let k = 0; k < 9 * big; k++) S.emit({ x: p.x + (r() - 0.5) * 0.6, y: p.y + 0.2, z: p.z + (r() - 0.5) * 0.6, vx: (r() - 0.5) * 3.4, vy: 7 + r() * 9 * big, vz: (r() - 0.5) * 3.4, life: 0, max: 1.3 + r() * 1.2, s0: 0.5 * big, s1: 2.3 * big, rot: r() * 6, vr: (r() - 0.5), r: 0.2, g: 0.155, b: 0.11, a: 0.95, drag: 1.5, grav: 6, fade: 2 });
+    for (let k = 0; k < 10 * big; k++) { const a = r() * 6.28, v = 7 + r() * 5; S.emit({ x: p.x, y: p.y + 0.3, z: p.z, vx: Math.cos(a) * v, vy: 0.5, vz: Math.sin(a) * v, life: 0, max: 1.6 + r() * 1.4, s0: 0.6, s1: 3.2 * big, rot: r() * 6, vr: (r() - 0.5) * 0.5, r: 0.42, g: 0.36, b: 0.28, a: 0.36, drag: 2.6, grav: -0.05, fade: 1.2 }); }
+    for (let k = 0; k < 18 * big; k++) S.emit({ x: p.x + (r() - 0.5), y: p.y + 0.4, z: p.z + (r() - 0.5), vx: (r() - 0.5) * 9 * big, vy: 2 + r() * 7 * big, vz: (r() - 0.5) * 9 * big, life: 0, max: 2.5 + r() * 3.5, s0: 0.8 * big, s1: 4.5 * big, rot: r() * 6, vr: (r() - 0.5) * 0.6, r: 0.12 + r() * 0.08, g: 0.11 + r() * 0.06, b: 0.1, a: 0.75, drag: 2.2, grav: -0.35 });
     for (let k = 0; k < 24 * big; k++) S.emit({ x: p.x, y: p.y + 0.3, z: p.z, vx: (r() - 0.5) * 16, vy: 4 + r() * 10, vz: (r() - 0.5) * 16, life: 0, max: 1.6, s0: 0.08, s1: 0.06, rot: r(), r: 0.2, g: 0.16, b: 0.12, a: 1, grav: 14, fade: 6, floor: p.y });
     this.light(p.x, p.y + 1.5, p.z, 0xff9a40, 260 * big, 0.35, 30);
     this.decal(_v.set(p.x, p.y + 0.02, p.z), _up, 'scorch', 4.5 * big);
