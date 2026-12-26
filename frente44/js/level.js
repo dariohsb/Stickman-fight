@@ -1,4 +1,5 @@
 // Nivel: Le Mesnil-Sauveur, Normandía, junio de 1944. Terreno, pueblo en ruinas, setos, árboles y atrezo
+import { roomLight, gridPlane, furnish, WASH } from './interior.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { World } from './world.js';
@@ -120,7 +121,7 @@ export function buildLevel(engine, T, q) {
   const R = rng(1944);
   const parts = {}; // material -> geometrías
   const add = (mat, g) => { (parts[mat] || (parts[mat] = [])).push(g.index ? g : g); };
-  const UVS = { stone: 0.5, plaster: 0.33, roof: 0.5, wood: 0.5, cobble: 0.33, sack: 1, metalOlive: 0.5, metalGrey: 0.5, metalBurnt: 0.5, bark: 0.5, dirt: 0.25, darkWood: 0.5, bank: 0.25, shutter: 0.5 };
+  const UVS = { stone: 0.5, plaster: 0.33, inner: 0.4, cloth: 1.4, roof: 0.5, wood: 0.5, cobble: 0.33, sack: 1, metalOlive: 0.5, metalGrey: 0.5, metalBurnt: 0.5, bark: 0.5, dirt: 0.25, darkWood: 0.5, bank: 0.25, shutter: 0.5 };
   const MATKIND = { trim: 'stone', slate: 'stone', stone: 'stone', plaster: 'stone', roof: 'stone', wood: 'wood', darkWood: 'wood', shutter: 'wood', cobble: 'stone', sack: 'sand', metalOlive: 'metal', metalGrey: 'metal', metalBurnt: 'metal', bark: 'wood', dirt: 'dirt', bank: 'dirt' };
   // caja visible + colisión
   const solid = (mat, x0, y0, z0, x1, y1, z1, o = {}) => {
@@ -129,10 +130,11 @@ export function buildLevel(engine, T, q) {
     if (o.visual !== false) { const g = boxGeo(x0, y0, z0, x1, y1, z1, UVS[mat] ?? 0.5);
       if (o.cull && o.cull.length) { const ix = g.index.array, keep = []; for (const gr of g.groups) if (!o.cull.includes(gr.materialIndex)) for (let t = gr.start; t < gr.start + gr.count; t++) keep.push(ix[t]); g.setIndex(keep); g.clearGroups(); }
       if (o.color) { const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set(o.color, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
-      add(mat, g); }
+      if (o.near) g.vis = 'near'; add(mat, g); }
     if (o.collide !== false) world.addBox({ x: x0, y: y0, z: z0 }, { x: x1, y: y1, z: z1 }, MATKIND[mat] || 'stone', o);
   };
   const deco = (mat, g) => add(mat, worldUV(g, UVS[mat] ?? 0.5));
+  const tint = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
   const glassGeos = [];
   const info = { spawns: {}, fires: [], smokes: [], doors: [], items: [], zones: {}, mgNests: [], windows: [] };
 
@@ -276,7 +278,7 @@ export function buildLevel(engine, T, q) {
   // pared con huecos (puertas/ventanas) y daños; construida por celdas de 0,4 m y fusionada en rectángulos
   const CELL = 0.4;
   const wallBoxes = [], pendingSides = [], pendingMain = [];
-  function wall(mat, axis, fixed, a0, a1, y0, H, thick, openings, damage, seed) {
+  function wall(mat, axis, fixed, a0, a1, y0, H, thick, openings, damage, seed, out = 0) {
     const nA = Math.round((a1 - a0) / CELL), nY = Math.round(H / CELL), r = rng(seed);
     const solidC = new Uint8Array(nA * nY);
     // perfil superior roto
@@ -307,7 +309,7 @@ export function buildLevel(engine, T, q) {
       const A0 = a0 + i * CELL, A1 = a0 + (i + w) * CELL, Y0 = y0 + j * CELL, Y1 = y0 + (j + h) * CELL, t0 = fixed - thick / 2, t1 = fixed + thick / 2;
       // grupos de BoxGeometry: 0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z
       const gL = axis === 'x' ? 1 : 5, gR = axis === 'x' ? 0 : 4;
-      pendingMain.push({ mat, ai: axis === 'x' ? 0 : 2, s0: i === 0, s1: i + w === nA, cull: [gL, gR, 2, 3], bx: axis === 'x' ? [A0, Y0, t0, A1, Y1, t1] : [t0, Y0, A0, t1, Y1, A1] });
+      pendingMain.push({ mat, ai: axis === 'x' ? 0 : 2, s0: i === 0, s1: i + w === nA, out, wash: houseWash, lim: axis === 'x' ? [a0 + thick, a1 - thick] : [a0, a1], a0, cull: [gL, gR, 2, 3], bx: axis === 'x' ? [A0, Y0, t0, A1, Y1, t1] : [t0, Y0, A0, t1, Y1, A1] });
       const th = 0.002;
       // tramos expuestos de cada lado (agrupando celdas seguidas)
       const runs = (n, open) => { const r = []; let s0 = -1; for (let k = 0; k <= n; k++) { const o = k < n && open(k); if (o && s0 < 0) s0 = k; if (!o && s0 >= 0) { r.push([s0, k]); s0 = -1; } } return r; };
@@ -331,7 +333,7 @@ export function buildLevel(engine, T, q) {
   }
   // pintura de las contraventanas, una por casa (lineal): verde, azul, rojo almagre, gris y verde oliva desvaídos
   const PAINTS = [[0.13, 0.21, 0.14], [0.12, 0.18, 0.27], [0.32, 0.1, 0.06], [0.23, 0.23, 0.2], [0.19, 0.2, 0.09]];
-  let housePaint = PAINTS[0];
+  let housePaint = PAINTS[0], houseWash = WASH[0];
   // ventana: marco de madera y contraventanas
   function windowDeco(axis, fixed, a, w, y0, y1, side, thick, seed, dmg = 0) {
     const r = rng(seed), fw = 0.07;
@@ -363,7 +365,8 @@ export function buildLevel(engine, T, q) {
     const { x0, z0, w, d } = o, floors = o.floors || 1, H = floors * 3.2 + 0.4, th = 0.5, mat = o.mat || 'stone';
     const x1 = x0 + w, z1 = z0 + d, gy = 0, seed = Math.floor(x0 * 31 + z0 * 7);
     const r = rng(seed);
-    { const rp = rng(seed * 7919 + 1013); rp(); rp(); housePaint = PAINTS[Math.floor(rp() * PAINTS.length)]; }
+    { const rp = rng(seed * 7919 + 1013); rp(); rp(); housePaint = PAINTS[Math.floor(rp() * PAINTS.length)]; houseWash = WASH[Math.floor(rp() * WASH.length)]; }
+    Object.assign(o, { floors, H, ruin: o.ruin || 0, roofK: o.roof ?? ((o.ruin || 0) < 0.3 ? 'intact' : o.ruin < 0.6 ? 'broken' : 'none'), open: [], walls: [] });
     const mkOpen = (len, doorAt) => {
       const ops = [];
       const nW = Math.max(1, Math.floor((len - 1.2) / 2.8));
@@ -382,6 +385,12 @@ export function buildLevel(engine, T, q) {
       { axis: 'z', fixed: x0 + th / 2, a0: z0 + th, a1: z1 - th, out: -1, door: o.door === 'w' ? (o.doorAt ?? d / 2) - th : null },
       { axis: 'z', fixed: x1 - th / 2, a0: z0 + th, a1: z1 - th, out: 1, door: o.door === 'e' ? (o.doorAt ?? d / 2) - th : null }
     ];
+    // la puerta se corre unos centímetros hasta que su hueco cuadre con una columna de la rejilla de navegación (celdas de
+    // 1 m con el centro en .5); si no, en dos de cada tres casas los soldados no tenían camino para entrar
+    for (const s of sides) if (s.door != null) {
+      const base = s.door; let best = -1; for (let q = 0; q <= 24; q++) { const c = base + (q % 2 ? 1 : -1) * Math.ceil(q / 2) * 0.05; const i0 = Math.ceil((c - 0.65) / CELL - 0.5 + 1e-6), i1 = Math.floor((c + 0.65) / CELL - 0.5 - 1e-6), A = s.a0 + i0 * CELL, Z = s.a0 + (i1 + 1) * CELL;
+        const m = Math.floor((A + Z) / 2) + 0.5, room = Math.min(m - A, Z - m) - q * 0.004; if (room > best + 1e-6) { best = room; s.door = c; } }
+    }
     const profs = [];
     sides.forEach((s, si) => {
       const len = s.a1 - s.a0;
@@ -389,7 +398,9 @@ export function buildLevel(engine, T, q) {
       // brecha extra en casas muy dañadas
       if (dmg > 0.5 && si === (seed & 3)) ops.push({ a: s.a0 + len * 0.3, w: 1.8, y0: -1, y1: 2.1 + r() * 0.8 });
       const sd = dmg * (0.5 + r() * 0.8) * (si === (seed >> 2 & 3) ? 1.3 : 0.7);
-      profs.push(wall(mat, s.axis, s.fixed, s.a0, s.a1, gy, H, th, ops, Math.min(0.95, sd), seed + si * 101));
+      profs.push(wall(mat, s.axis, s.fixed, s.a0, s.a1, gy, H, th, ops, Math.min(0.95, sd), seed + si * 101, s.out));
+      o.walls.push({ axis: s.axis, fixed: s.fixed, out: s.out, a0: s.a0, ops, pf: profs[profs.length - 1] });
+      for (const p of ops) { const y0 = Math.max(0, p.y0), c = p.a + p.w / 2, X = s.axis === 'x'; o.open.push({ x: X ? c : s.fixed, y: (y0 + p.y1) / 2, z: X ? s.fixed : c, nx: X ? 0 : -s.out, nz: X ? -s.out : 0, area: p.w * (p.y1 - y0), door: !p.win }); }
       // recercado de piedra (jambas, dintel y alféizar) donde el muro sigue en pie
       const pf = profs[profs.length - 1], tr = th / 2, T0 = s.out * (tr - 0.02), T1 = s.out * (tr + 0.045);
       const Tq = (A0, Y0, A1, Y1, ex = 0) => { const lo = s.fixed + T0, hi = s.fixed + T1 + s.out * ex; if (s.axis === 'x') solid('trim', A0, Y0, lo, A1, Y1, hi, { collide: false }); else solid('trim', lo, Y0, A0, hi, Y1, A1, { collide: false }); };
@@ -417,16 +428,22 @@ export function buildLevel(engine, T, q) {
       for (let y = 0; y < hh; y += 0.42) { const l = (Math.floor(y / 0.42) % 2) ? 0.55 : 0.3; const sx = cx === x0 ? 1 : -1, sz = cz === z0 ? 1 : -1; solid('stone', Math.min(cx, cx + sx * l) - 0.02, y, Math.min(cz, cz + sz * 0.12) - 0.02, Math.max(cx, cx + sx * l) + 0.02, y + 0.4, Math.max(cz, cz + sz * 0.12) + 0.02, { collide: false }); }
     }
     // zócalo
-    solid('stone', x0 - 0.06, 0, z0 - 0.06, x1 + 0.06, 0.5, z0 + th, { collide: false }); solid('stone', x0 - 0.06, 0, z1 - th, x1 + 0.06, 0.5, z1 + 0.06, { collide: false });
+    // (solo por fuera, y cortado en puertas y boquetes: antes cruzaba el umbral como un escalón de medio metro)
+    for (const s of o.walls) { const f = s.fixed + s.out * th / 2, A = s.out > 0 ? f - 0.03 : f - 0.06, Z = s.out > 0 ? f + 0.06 : f + 0.03, X = s.axis === 'x', e = X ? 0.06 : 0; let c = (X ? x0 : z0) - e; const end = (X ? x1 : z1) + e;
+      const put = (b) => { if (b - c > 0.05) { if (X) solid('stone', c, 0, A, b, 0.5, Z, { collide: false }); else solid('stone', A, 0, c, Z, 0.5, b, { collide: false }); } };
+      if (X || mat === 'stone') { for (const p of s.ops.filter(p => !p.win).sort((a, b) => a.a - b.a)) { put(p.a - (p.door ? 0.17 : 0)); c = p.a + p.w + (p.door ? 0.17 : 0); } put(end); } }
     // suelo interior de tablas
-    solid('wood', x0 + th, 0, z0 + th, x1 - th, 0.06, z1 - th, { move: true, ray: true });
+    solid('wood', x0 + th, 0, z0 + th, x1 - th, 0.06, z1 - th, { move: true, ray: true, visual: false });
+    const slab = (sg, y) => { const g = gridPlane(1, sg, y, x0 + th, x1 - th, z0 + th, z1 - th, 0.8, x0, z0); deco('wood', g); };
+    slab(1, 0.06);
     // forjado del piso superior
     if (floors > 1) {
-      if (dmg < 0.55) solid('wood', x0 + th, 3.2, z0 + th, x1 - th, 3.4, z1 - th, { move: false });
+      if (dmg < 0.55) { solid('wood', x0 + th, 3.2, z0 + th, x1 - th, 3.4, z1 - th, { move: false, cull: [2, 3] }); slab(-1, 3.2); slab(1, 3.4); }
       else { solid('wood', x0 + th, 3.2, z0 + th, x0 + w * 0.45, 3.4, z1 - th, { move: false }); for (let k = 0; k < 4; k++) { const bx = x0 + w * 0.45 + k * 0.6; solid('darkWood', bx, 3.15, z0 + th, bx + 0.18, 3.35, z0 + th + d * (0.3 + r() * 0.6), { move: false }); } }
     }
     // tejado a dos aguas (intacto, roto o inexistente)
-    const roof = o.roof ?? (dmg < 0.3 ? 'intact' : dmg < 0.6 ? 'broken' : 'none');
+    const roof = o.roofK;
+    if (roof === 'intact') slab(-1, H - 0.02); // techo de tablas: desde la calle ya no se ven las tejas por dentro
     if (roof !== 'none') {
       const along = w >= d ? 'x' : 'z', span = along === 'x' ? d : w, len = along === 'x' ? w : d, rise = span * 0.42, ov = 0.45;
       const slope = Math.atan2(rise, span / 2), sl = Math.hypot(rise, span / 2) + ov;
@@ -475,8 +492,9 @@ export function buildLevel(engine, T, q) {
     // muebles y escombros en el interior
     const fr = rng(seed + 5);
     const ix0 = x0 + th + 0.3, ix1 = x1 - th - 0.3, iz0 = z0 + th + 0.3, iz1 = z1 - th - 0.3;
-    if (fr() < 0.8) { const tx = ix0 + 0.6 + fr() * (ix1 - ix0 - 2.2), tz = iz0 + 0.6 + fr() * (iz1 - iz0 - 2); table(tx, tz, fr() * 0.4 - 0.2); }
-    if (fr() < 0.7) { const along = fr() < 0.5; const cx = along ? ix0 + 0.3 + fr() * (ix1 - ix0 - 1.6) : ix1 - 0.5, cz = along ? iz1 - 0.3 : iz0 + 0.3 + fr() * (iz1 - iz0 - 1.6); solid('wood', cx, 0, cz - 0.25, cx + (along ? 1.3 : 0.5), 1.9, cz + 0.25); }
+    if (fr() < 0.8) { const tx = ix0 + 0.6 + fr() * (ix1 - ix0 - 2.2), tz = iz0 + 0.6 + fr() * (iz1 - iz0 - 2); table(tx, tz, fr() * 0.4 - 0.2); o.table = [tx - 0.1, tz - 0.75, tx + 1.5, tz + 1.3]; }
+    if (fr() < 0.7) { fr(); fr(); }
+    furnish(o, { solid, deco, world, rng, paint: housePaint }, Math.abs(seed));
     if (dmg > 0.3) for (let k = 0; k < 10 * dmg; k++) { const px = ix0 + fr() * (ix1 - ix0), pz = iz0 + fr() * (iz1 - iz0), s = 0.2 + fr() * 0.35; const g = new THREE.DodecahedronGeometry(s, 0); g.scale(1.2, 0.5, 1); g.rotateY(fr() * 6); g.translate(px, s * 0.25, pz); deco('stone', g); }
     o.bounds = { x0, z0, x1, z1 };
     if (dmg > 0.55 && r() < 0.8) info.fires.push({ x: x0 + w * (0.3 + r() * 0.4), y: 0.3, z: z0 + d * (0.3 + r() * 0.4), s: 0.8 });
@@ -509,7 +527,7 @@ export function buildLevel(engine, T, q) {
   H_(38, 5, 8, 7, { mat: 'plaster', floors: 1, ruin: 0.8, door: 'n' });
   // granja en ruinas junto al puesto avanzado
   H_(-70, 12, 10, 7, { mat: 'stone', floors: 1, ruin: 0.6, door: 'n' });
-  H_(-104, -32, 9, 7, { mat: 'stone', floors: 1, ruin: 0.85, door: 'e' });
+  H_(-104, -32, 9, 7, { mat: 'stone', floors: 1, ruin: 0.85, door: 'w' });
   // granja del cruce (extracción)
   H_(112, 16, 10, 8, { mat: 'stone', floors: 2, ruin: 0.2, door: 'n' });
   H_(100, -24, 8, 7, { mat: 'plaster', floors: 1, ruin: 0.5, door: 's' });
@@ -755,7 +773,7 @@ export function buildLevel(engine, T, q) {
   hedgehog(-77, -6, 0.3); hedgehog(-77, 5, 1.2); hedgehog(-86, 1, 0.7);
   crate(-58, -3, 1, 0.3); crate(-57.6, -1.8, 0.8, -0.2); barrel(-56, 3); barrel(-55.3, 3.8, true);
   // pueblo
-  cart(-40, -2.6, 0.15); crate(-30, 3.6, 0.9, 0.4); crate(-29, 3.8, 0.7, 0.1); barrel(-21, -4.2); barrel(-20.3, -4.6); barrel(-7.5, 3.6, true);
+  cart(-40, -2.6, 0.15); crate(-30, 3.6, 0.9, 0.4); crate(-29, 3.8, 0.7, 0.1); barrel(-24.6, -4.2); barrel(-25.3, -4.6); barrel(-7.5, 3.6, true);
   sandbags([[-8, -2.5], [-4, -3]], 3); sandbags([[-18, 1.5], [-15, 2.6]], 3);
   well(17, -14); halftrack(48, -2, 0.25);
   const flakPos = flak(17, -26);
@@ -930,7 +948,12 @@ export function buildLevel(engine, T, q) {
       const buried = (A) => [0.1, 0.5, 0.9].some(f => { const P = [mid(0), mid(1), mid(2)]; P[a] = A; P[tk] = b[tk] + (b[tk + 3] - b[tk]) * f; return inside(P[0], P[1], P[2], m.bx); });
       if (m.s0 && buried(b[a] + 0.01)) b[a] += 0.02;
       if (m.s1 && buried(b[a + 3] - 0.01)) b[a + 3] -= 0.02;
-      solid(m.mat, b[0], b[1], b[2], b[3], b[4], b[5], { cull: m.cull });
+      if (!m.out) { solid(m.mat, b[0], b[1], b[2], b[3], b[4], b[5], { cull: m.cull }); continue; }
+      // la cara de dentro va encalada; de cerca en rejilla (lleva la luz de las ventanas) y de lejos en un solo tramo
+      const gi = m.ai === 0 ? (m.out > 0 ? 5 : 4) : (m.out > 0 ? 1 : 0), sg = -m.out, plane = sg > 0 ? b[tk + 3] : b[tk];
+      solid(m.mat, b[0], b[1], b[2], b[3], b[4], b[5], { cull: [...m.cull, gi] });
+      const u0 = Math.max(b[a], m.lim[0]), u1 = Math.min(b[a + 3], m.lim[1]); if (u1 - u0 < 0.03) continue;
+      for (const vis of ['near', 'far']) { const g = tint(gridPlane(tk, sg, plane, u0, u1, b[1], b[4], vis === 'near' ? 0.8 : 1e3, m.a0 - (vis === 'far' ? 500 : 0), vis === 'far' ? -500 : 0), m.wash); g.vis = vis; deco('inner', g); }
     }
     for (const f of pendingSides) {
       const b = f.bx, ax = f.g >> 1, sg = f.g & 1 ? -1 : 1, plane = sg > 0 ? b[ax + 3] : b[ax];
@@ -949,6 +972,8 @@ export function buildLevel(engine, T, q) {
   const MATS = {
     stone: new THREE.MeshStandardMaterial({ ...T.stone, roughness: 1, metalness: 0 }),
     plaster: new THREE.MeshStandardMaterial({ ...T.plaster, color: 0xcfc6b4, roughness: 1, metalness: 0 }),
+    inner: new THREE.MeshStandardMaterial({ ...T.plaster, color: 0xe2dccd, vertexColors: true, roughness: 1, metalness: 0 }),
+    cloth: new THREE.MeshStandardMaterial({ ...T.sack, vertexColors: true, side: THREE.DoubleSide, roughness: 1, metalness: 0 }),
     trim: new THREE.MeshStandardMaterial({ ...T.trim, roughness: 1, metalness: 0 }),
     slate: new THREE.MeshStandardMaterial({ ...T.roof, color: 0x5d7488, roughness: 0.9, metalness: 0 }),
     roof: new THREE.MeshStandardMaterial({ ...T.roof, roughness: 1, metalness: 0 }),
@@ -992,23 +1017,47 @@ export function buildLevel(engine, T, q) {
       { float wl = dot(diffuseColor.rgb, vec3(0.33)); float worn = smoothstep(0.6, 0.8, atmN(vWP3.xy * 4.0 + vWP3.z * 3.0) * 0.6 + atmN(vWP3.zy * 11.0) * 0.25 + wl * 1.2);
         diffuseColor.rgb = mix(vColor.rgb * (0.55 + wl * 3.0), diffuseColor.rgb * 0.75, worn * 0.7); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor *= 0.85;'); };
+  // cal por dentro, con un zócalo pintado más oscuro y una raya; telas: el color manda y del saco queda solo la trama
+  MATS.inner.customProgramCacheKey = () => 'inner';
+  MATS.inner.onBeforeCompile = (sh) => { sh.vertexShader = wpVS(sh);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP3;').replace('#include <color_fragment>', `#include <color_fragment>
+      { float hy = vWP3.y > 3.3 ? vWP3.y - 3.4 : vWP3.y, n = atmN(vWP3.xz * 1.7 + vWP3.y * 0.9), e = fwidth(vWP3.y);
+        diffuseColor.rgb *= mix(vec3(0.62, 0.56, 0.5), vec3(1.0), smoothstep(0.86 - e, 0.86 + e, hy)) * mix(0.5, 1.0, smoothstep(0.0, e + 0.01, abs(hy - 0.87) - 0.018));
+        diffuseColor.rgb *= 0.86 + 0.22 * n - 0.25 * smoothstep(0.35, 0.0, hy) * n; }`); detailMap(sh, 3.9, 0.35, MATS.inner.map); };
+  MATS.cloth.customProgramCacheKey = () => 'cloth';
+  MATS.cloth.onBeforeCompile = (sh) => { sh.vertexShader = wpVS(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP3;').replace('#include <color_fragment>', `
+      { float wl = dot(diffuseColor.rgb, vec3(0.33)); diffuseColor.rgb = vColor.rgb * clamp(0.45 + wl * 2.6, 0.5, 1.2); }`); };
   for (const [k, m] of Object.entries(MATS)) if (!m.onBeforeCompile.toString().includes('vWY') && !m.onBeforeCompile.toString().includes('vWP3') && m.map) { m.customProgramCacheKey = () => 'detail'; m.onBeforeCompile = (sh) => detailMap(sh, undefined, undefined, m.map); }
   // rugosidad leída del alfa del mapa de normales (misma lectura que la normal): una textura filtrada menos por píxel
   for (const m of Object.values(MATS)) if (m.userData.packedRough) {
     const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
     m.onBeforeCompile = (sh, r) => { prev(sh, r); packRough(sh); }; m.customProgramCacheKey = () => key + '+pr';
   }
+  // luz ambiente de los interiores, por vértice (ver interior.js): dentro de una casa ya no entra la misma claridad que en la calle
+  const LIT = ['stone', 'plaster', 'inner', 'cloth', 'trim', 'wood', 'darkWood', 'shutter', 'roof', 'metalOlive', 'metalBurnt'];
+  for (const k of LIT) { const m = MATS[k], prev = m.onBeforeCompile, key = m.customProgramCacheKey();
+    m.customProgramCacheKey = () => key + '+amb';
+    m.onBeforeCompile = (sh, r) => { prev(sh, r);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float amb; varying float vAmb;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAmb = amb;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAmb;').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n if (vAmb < 0.995) { iblIrradiance = mix(0.5 * (iblIrradiance + getIBLIrradiance(-geometryNormal)), iblIrradiance, vAmb * vAmb) * vAmb; radiance *= vAmb; } // dentro la luz rebota: no depende tanto de hacia dónde mira el muro'); }; }
+  const ambOf = (g) => { const p = g.attributes.position, n = g.attributes.normal, a = new Float32Array(p.count).fill(1); if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox;
+    for (const h of houses) if (b.max.x > h.x0 && b.min.x < h.x0 + h.w && b.max.z > h.z0 && b.min.z < h.z0 + h.d) for (let i = 0; i < p.count; i++) { const v = roomLight(h, p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i)); if (v < a[i]) a[i] = Math.round(v * 255) / 255; }
+    g.setAttribute('amb', new THREE.BufferAttribute(a, 1)); };
   const meshes = [], shadowParts = [], sunFr = (i) => engine.sun && engine.sun.shadow._frustums && engine.sun.shadow._frustums[i], nearFr = () => sunFr(0), farFr = () => sunFr(1);
   for (const [k, arr] of Object.entries(parts)) {
     const norm = arr.map(g => { let h = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(h.attributes)) if (!['position', 'normal', 'uv'].includes(a) && !(a === 'color' && MATS[k].vertexColors)) h.deleteAttribute(a); if (!h.attributes.uv) worldUV(h); h.vis = g.vis; return h; });
     // piezas marcadas 'near' (eslabones, tornillería) solo se dibujan de cerca; las 'far' las sustituyen a distancia y en la sombra
+    const lit = LIT.includes(k); if (lit) norm.forEach(ambOf);
     let lows = k === 'sack' ? sackLow : null;
     if (!lows && norm.some(g => g.vis)) {
       const wrap = (g, on) => { const o = new THREE.BufferGeometry(); for (const a in g.attributes) o.setAttribute(a, g.attributes[a]); o.setIndex(on ? [...Array(g.attributes.position.count).keys()] : new THREE.BufferAttribute(new Uint16Array(0), 1)); return o; };
       lows = norm.map(g => wrap(g, g.vis !== 'near')); norm.forEach((g, i) => { if (g.vis === 'far') norm[i] = Object.assign(wrap(g, false), { vis: 'far', full: lows[i] }); });
     }
-    const m = cellMesh(norm, MATS[k], 20, ['position', 'normal', 'uv', ...(MATS[k].vertexColors ? ['color'] : [])], lows);
+    const m = cellMesh(norm, MATS[k], 20, ['position', 'normal', 'uv', ...(MATS[k].vertexColors ? ['color'] : []), ...(lit ? ['amb'] : [])], lows);
     m.receiveShadow = true; scene.add(m); meshes.push(m);
+    if (k === 'inner' || k === 'cloth' || k === 'shutter') m.lod2 = 26 * 26;
+    // lo de dentro de las casas se dibuja después de las fachadas: la prueba de profundidad descarta casi todo sin sombrearlo
+    if (['inner', 'cloth', 'shutter', 'wood', 'darkWood'].includes(k)) m.renderOrder = 0.5;
     // para la sombra todos los materiales opacos son iguales: van juntos en un solo objeto de sombra (abajo), salvo los
     // sacos terreros: muchos triángulos y una sombra de un texel en la cascada lejana; solo proyectan en la cercana
     m.castShadow = k === 'sack';
@@ -1153,6 +1202,7 @@ export function buildLevel(engine, T, q) {
   world.buildBVH(tg);
   world.buildNav(1);
   world.buildCovers();
+  info.ambient = (x, y, z) => { for (const h of houses) if (x > h.x0 && x < h.x0 + h.w && z > h.z0 && z < h.z0 + h.d) return roomLight(h, x, y, z, 0, 0, 0); return 1; };
   info.houses = houses; info.world = world; info.meshes = meshes; info.MATS = MATS;
   info.roadZ = roadZ;
   // todo lo construido aquí es estático: se fijan sus matrices y three.js deja de recalcularlas cada fotograma

@@ -430,7 +430,8 @@ export class Game {
     // escucha
     this.audio.listener.x = eye.x; this.audio.listener.y = eye.y; this.audio.listener.z = eye.z; this.audio.listener.yaw = p.yaw;
     // ¿le da el sol al arma?
-    this.sunT -= dt; if (this.sunT <= 0) { this.sunT = 0.25; this.sunVis = !this.world.raycast(eye, e.sunDir, 200); }
+    this.sunT -= dt; if (this.sunT <= 0) { this.sunT = 0.25; this.sunVis = !this.world.raycast(eye, e.sunDir, 200); this.eyeAmb = this.level.ambient(eye.x, eye.y, eye.z); }
+    this.vm.light(dt, this.eyeAmb);
     this.updateArc(); cam.updateMatrixWorld();
     const sdc = (this._sdc || (this._sdc = new THREE.Vector3())).copy(e.sunDir).transformDirection(cam.matrixWorldInverse);
     this.vm.update(dt, { ads: p.ads, sprint: p.sprint && p.bobAmp > 0.3, dYaw: Input.mdx * 0.002, dPitch: -Input.mdy * 0.002, bobPh: p.walk, bobAmp: p.bobAmp, t: this.time, sunDirCam: sdc, sunVis: this.sunVis, adsSpeed: p.def.mode === 'bolt' ? 9 : 12 });

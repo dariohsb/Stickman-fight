@@ -234,9 +234,9 @@ export class ViewModel {
     this.ads = 0; this.sway = new THREE.Vector2(); this.kick = 0; this.kickRot = 0; this.reloadT = -1; this.reloadDur = 1;
     this.switchK = 0; this.sprintK = 0; this.boltT = -1; this.bob = 0; this.throwT = -1; this.meleeT = -1;
     // luz de relleno para el arma (escena aparte)
-    const hemi = new THREE.HemisphereLight(0xbfcde0, 0x5a4e3e, 1.25); engine.vmScene.add(hemi);
+    const hemi = new THREE.HemisphereLight(0xbfcde0, 0x5a4e3e, 1.25); engine.vmScene.add(hemi); this.hemi = hemi; this.amb = 1;
     this.sun = new THREE.DirectionalLight(0xffd2a0, 2.2); engine.vmScene.add(this.sun, this.sun.target);
-    engine.vmScene.environment = engine.scene.environment; engine.vmScene.environmentIntensity = 0.5;
+    engine.vmScene.environment = engine.scene.environment; engine.vmScene.environmentIntensity = 0.5; this.engine = engine;
     this.flash = new THREE.PointLight(0xffb060, 0, 2, 2); this.root.add(this.flash);
   }
   // animaciones a medias fuera (vida nueva, partida nueva)
@@ -248,6 +248,8 @@ export class ViewModel {
   }
   fire(def) { this.kick = 1; this.kickRot = 1 + Math.random() * 0.3; this.flash.intensity = 4; this.flashT = 0.05; if (def.mode === 'bolt') this.boltT = 0; }
   reload(dur) { this.reloadT = 0; this.reloadDur = dur; }
+  // bajo techo el arma recibe la misma penumbra que la habitación
+  light(dt, amb) { if (Math.abs(amb - this.amb) < 0.004) return; this.amb += (amb - this.amb) * Math.min(1, dt * 5); const k = 0.35 + 0.65 * this.amb; this.hemi.intensity = 1.25 * k; this.engine.vmScene.environmentIntensity = 0.5 * k; }
   update(dt, st) {
     if (!this.cur) return;
     const k = (r) => 1 - Math.exp(-dt * r);
