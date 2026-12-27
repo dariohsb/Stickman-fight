@@ -1,5 +1,6 @@
 // Nivel: Le Mesnil-Sauveur, Normandía, junio de 1944. Terreno, pueblo en ruinas, setos, árboles y atrezo
 import { roomLight, gridPlane, furnish, WASH } from './interior.js';
+import { dressVillage, CHURCH } from './village.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { World } from './world.js';
@@ -20,7 +21,8 @@ function trenchDist(x, z) { let d = 1e9; for (let i = 0; i < TRENCH.length - 1; 
 export function heightAt(x, z) {
   // el pueblo y la carretera son llanos; los campos ondulan
   const rz = roadZ(x), dr = Math.abs(z - rz);
-  const inVillage = ss(62, 52, x) * ss(-58, -48, x) * ss(46, 38, Math.abs(z + 10));
+  const chx = Math.max(CHURCH.x0 - x, x - CHURCH.x1, CHURCH.z0 - z, z - CHURCH.z1); // el solar de la iglesia es llano
+  const inVillage = chx < 6 ? Math.max(ss(6, 1, chx), ss(46, 38, Math.abs(z + 10))) : ss(62, 52, x) * ss(-58, -48, x) * ss(46, 38, Math.abs(z + 10));
   let amp = 1.9 * ss(4, 26, dr) * (1 - inVillage);
   let h = (vnoise(x * 0.018 + 50, z * 0.018 + 50, 1e6, 3) - 0.5) * 2 * amp + (vnoise(x * 0.07 + 9, z * 0.07 + 9, 1e6, 5) - 0.5) * 0.5 * amp;
   // colinas al fondo, fuera de la zona jugable
@@ -156,6 +158,7 @@ export function buildLevel(engine, T, q) {
     const pn = vnoise(x * 0.06, z * 0.06, 1e6, 11); dirt = Math.max(dirt, ss(0.68, 0.8, pn) * 0.8);
     // el suelo del pueblo, fuera de calles: tierra pisada
     const inV = x > -52 && x < 58 && Math.abs(z) < 30 ? 0.5 : 0; dirt = Math.max(dirt, inV * (1 - cob));
+    if (x > CHURCH.x0 && x < CHURCH.x1 && z > CHURCH.z0 && z < CHURCH.z1) { dirt = 1; cob = 0; }
     dirt *= 1 - cob;
     splat[i * 3] = Math.max(0, 1 - dirt - cob); splat[i * 3 + 1] = dirt; splat[i * 3 + 2] = cob;
   }
@@ -245,6 +248,8 @@ export function buildLevel(engine, T, q) {
         if (hB) nT += texture2D(nB, uA) * w.y;
         if (hC) nT += texture2D(nC, uC) * w.z; nT = mix(vec4(0.5, 0.5, 1.0, 0.92), nT, nk); }
         float roughnessFactor = mix(mix(roughness * nT.a, 0.45, wet), 0.06, pud);`)
+      // el agua turbia de un charco refleja un cielo apagado, no el azul puro
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n if (pud > 0.0) { float rl = dot(radiance, vec3(0.3, 0.55, 0.15)); radiance = mix(radiance, vec3(rl) * vec3(1.06, 1.0, 0.9), pud * 0.72); }')
       .replace('#include <normal_fragment_maps>', `
         vec3 mapN = nT.xyz * 2.0 - 1.0;
         mapN.xy *= normalScale * (1.0 - pud * 0.92) * (1.0 - 0.45 * w.x); // el césped es blando: con todo el relieve parecía plástico ondulado
@@ -535,7 +540,7 @@ export function buildLevel(engine, T, q) {
   // ================= iglesia =================
   {
     const x0 = 9, x1 = 25, z0 = -62, z1 = -38, th = 0.8, H = 8.5, r = rng(77);
-    const ops = (len, n, door) => { const o = []; for (let k = 0; k < n; k++) { const c = (k + 0.5) / n * len; o.push({ a: c - 0.6, w: 1.2, y0: 2.6, y1: 6.6 }); } if (door != null) o.push({ a: door - 1, w: 2, y0: -1, y1: 3.6 }); return o; };
+    const ops = (len, n, door) => { const o = []; for (let k = 0; k < n; k++) { const c = (k + 0.5) / n * len; o.push({ a: c - 0.6, w: 1.2, y0: 2.6, y1: 6.6 }); } if (door != null) o.push({ a: door - 1.2, w: 2.4, y0: -1, y1: 3.6 }); return o; };
     wall('stone', 'z', x0 + th / 2, z0, z1, 0, H, th, ops(z1 - z0, 4).map(p => ({ ...p, a: p.a + z0 })), 0.45, 901);
     wall('stone', 'z', x1 - th / 2, z0, z1, 0, H, th, ops(z1 - z0, 4).map(p => ({ ...p, a: p.a + z0 })), 0.7, 903);
     wall('stone', 'x', z1 - th / 2, x0 + th, x1 - th, 0, H + 2, th, ops(x1 - x0 - 2 * th, 0, (x1 - x0) / 2 - th).map(p => ({ ...p, a: p.a + x0 + th })), 0.25, 905);
@@ -557,7 +562,7 @@ export function buildLevel(engine, T, q) {
       if (axis === 'z') { g.rotateY(-Math.PI / 2); g.translate(fixed, 0, a); } else g.translate(a, 0, fixed); g.computeVertexNormals(); deco('stone', g); } };
     const snap = (a, w, a0) => { const i0 = Math.ceil((a - a0) / CELL - 0.5 + 1e-6), i1 = Math.floor((a + w - a0) / CELL - 0.5 - 1e-6); return [a0 + i0 * CELL, (i1 - i0 + 1) * CELL]; };
     for (let k = 0; k < 4; k++) { const c = z0 + (k + 0.5) / 4 * (z1 - z0), [a, w] = snap(c - 0.6, 1.2, z0); arch('z', x0 + th / 2, a, w, 6.4, 1.1, th); for (const s of [-1, 1]) solid('trim', x0 - 0.05, 2.5, c + s * 0.72 - 0.12, x0 + 0.05, 6.6, c + s * 0.72 + 0.12, { collide: false }); solid('trim', x0 - 0.12, 2.35, a - 0.3, x0 + 0.1, 2.55, a + w + 0.3, { collide: false }); }
-    { const c = (x0 + x1) / 2, [a, w] = snap(c - 1, 2, x0 + th); arch('x', z1 - th / 2, a, w, 3.6, 1.5, th);
+    { const c = (x0 + x1) / 2, [a, w] = snap(c - 1.2, 2.4, x0 + th); arch('x', z1 - th / 2, a, w, 3.6, 1.5, th);
       for (const s of [-1, 1]) for (let q = 0; q < 3; q++) { const g = new THREE.CylinderGeometry(0.1, 0.1, 3.3, 10); g.translate(a + w / 2 + s * (w / 2 + 0.14 + q * 0.22), 1.65, z1 + 0.26 - q * 0.09); deco('trim', g); }
       solid('trim', a - 0.75, 3.3, z1 - 0.02, a + w + 0.75, 3.52, z1 + 0.36, { collide: false }); solid('trim', x0 - 0.05, 4.75, z1 - 0.02, x1 - 0.2, 4.95, z1 + 0.14, { collide: false });
       // rosetón con tracería
@@ -572,9 +577,6 @@ export function buildLevel(engine, T, q) {
     // plataforma del francotirador en la torre
     solid('wood', tx0 + th, 10.9, tz0 + th, tx0 + tw - th, 11.05, tz0 + tw - th, { move: false });
     info.sniperSpot = { x: tx0 + tw / 2, y: 11.05, z: tz0 + tw / 2 };
-    // bancos volcados
-    for (let k = 0; k < 7; k++) { const z = z0 + 3 + k * 2.6; if (r() < 0.25) continue; const tilt = r() < 0.4; const g = new THREE.BoxGeometry(5, tilt ? 0.9 : 0.45, 0.5); g.rotateY((r() - 0.5) * 0.4); g.translate((x0 + x1) / 2 + (r() - 0.5), tilt ? 0.45 : 0.45, z); deco('wood', g); world.addBox({ x: (x0 + x1) / 2 - 2.5, y: 0, z: z - 0.3 }, { x: (x0 + x1) / 2 + 2.5, y: 0.9, z: z + 0.3 }, 'wood', { cover: true }); }
-    solid('stone', x0 + th, 0, z0 + th, x1 - th, 0.05, z1 - th, { collide: false });
     info.smokes.push({ x: (x0 + x1) / 2, y: 6, z: (z0 + z1) / 2 + 3, s: 1.4 });
     info.fires.push({ x: x0 + 4, y: 0.4, z: z0 + 7, s: 1.2 });
   }
@@ -779,7 +781,7 @@ export function buildLevel(engine, T, q) {
   const flakPos = flak(17, -26);
   sandbags(arc(17, -26, 5, 0.2, Math.PI * 2 - 0.6, 12), 3);
   sandbags([[5, -10], [9, -8]], 3); sandbags([[27, -9], [30, -11]], 3); sandbags([[13, -34], [19, -34]], 3);
-  crate(7, -30, 1, 0.5); crate(8, -31, 0.8, 0.1); crate(28, -31, 1, -0.3); barrel(29, -29); barrel(5, -20, true);
+  crate(7, -30, 1, 0.5); crate(8, -31, 0.8, 0.1); crate(28, -31, 1, -0.3); barrel(29, -29); barrel(8.5, -17.5, true);
   crate(27, 3.5, 0.9, 0.2); crate(28.2, 3.4, 0.7, -0.3);
   hedgehog(56, -5, 0.4); hedgehog(56, 5, 1.1);
   sandbags([[52, -8], [55, -6], [55, -2]], 3);
@@ -912,8 +914,9 @@ export function buildLevel(engine, T, q) {
   for (let i = 0; i < 22 * tq; i++) tree(-95 + (R() - 0.5) * 2, -70 + i * 6.5 + R() * 2, 0.9 + R() * 0.5, R() < 0.1);
   for (let i = 0; i < 14 * tq; i++) tree(-58 + (R() - 0.5) * 2, (i < 7 ? -45 - i * 4.5 : 45 + (i - 7) * 4.5), 0.9 + R() * 0.4, false, true);
   for (let i = 0; i < 16 * tq; i++) tree(84 + i * 3 + R() * 2, -64 + R() * 3, 1 + R() * 0.4, R() < 0.15, i % 3 !== 1);
-  for (let i = 0; i < 10 * tq; i++) tree(-30 + R() * 70, -68 + R() * 10, 0.9 + R() * 0.5);
+  for (let i = 0; i < 10 * tq; i++) { const x = -30 + R() * 70, z = -68 + R() * 10, k = 0.9 + R() * 0.5; if (x > CHURCH.x0 - 2.5 && x < CHURCH.x1 + 7 && z > CHURCH.z0 - 6) tree(x, CHURCH.z0 - 7 - R() * 4, k); else tree(x, z, k); }
   tree(14, -10, 0.85, true); tree(-46, -26, 1.1); tree(-20, -30, 1.0); tree(44, -30, 1.1); tree(46, 24, 1.0); tree(-36, 24, 1.1, true);
+  const dress = dressVillage({ solid, deco, tint, world, rng, houses, heightAt, tree });
   // bosque lejano: masas de copas grandes en varias filas sobre las lomas (pocas tarjetas y muy grandes: cubre el
   // horizonte con menos triángulos que los árboles sueltos que había) y setos que parten los prados de las laderas
   const farTree = (x, z, s) => {
@@ -1024,6 +1027,13 @@ export function buildLevel(engine, T, q) {
       { float hy = vWP3.y > 3.3 ? vWP3.y - 3.4 : vWP3.y, n = atmN(vWP3.xz * 1.7 + vWP3.y * 0.9), e = fwidth(vWP3.y);
         diffuseColor.rgb *= mix(vec3(0.62, 0.56, 0.5), vec3(1.0), smoothstep(0.86 - e, 0.86 + e, hy)) * mix(0.5, 1.0, smoothstep(0.0, e + 0.01, abs(hy - 0.87) - 0.018));
         diffuseColor.rgb *= 0.86 + 0.22 * n - 0.25 * smoothstep(0.35, 0.0, hy) * n; }`); detailMap(sh, 3.9, 0.35, MATS.inner.map); };
+  // tejas: cada hilera cambia de tono, y con los años salen musgo, líquenes y manchas oscuras; cada casa tiene su color
+  for (const k of ['roof', 'slate']) { MATS[k].customProgramCacheKey = () => 'roofOld';
+    MATS[k].onBeforeCompile = (sh) => { sh.vertexShader = wpVS(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP3;').replace('#include <color_fragment>', `#include <color_fragment>
+      { float big = atmN(vWP3.xz * 0.055 + 3.7), mid = atmN(vWP3.xz * 0.8 + vWP3.y), fine = atmN(vWP3.xz * 4.3 + vWP3.y * 3.1);
+        float g = dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15));
+        diffuseColor.rgb = mix(vec3(g) * vec3(1.25, 0.98, 0.8), diffuseColor.rgb, 0.52 + big * 0.42) * (0.62 + 0.5 * fine) * (1.0 - 0.35 * smoothstep(0.5, 0.85, mid));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.115, 0.05) * (0.6 + fine), smoothstep(0.52, 0.8, mid * 0.6 + fine * 0.42) * 0.6); }`); }; } // (sin detalle fino: un tejado nunca se ve a menos de tres metros)
   MATS.cloth.customProgramCacheKey = () => 'cloth';
   MATS.cloth.onBeforeCompile = (sh) => { sh.vertexShader = wpVS(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP3;').replace('#include <color_fragment>', `
       { float wl = dot(diffuseColor.rgb, vec3(0.33)); diffuseColor.rgb = vColor.rgb * clamp(0.45 + wl * 2.6, 0.5, 1.2); }`); };
@@ -1071,6 +1081,7 @@ export function buildLevel(engine, T, q) {
     const big = shadowParts.filter(g => { if (!g.boundingBox) g.computeBoundingBox(); g.boundingBox.getSize(sz); const a = [sz.x, sz.y, sz.z].sort((p, q) => q - p); return a[0] > 0.3 && a[1] > 0.14; });
     put(shadowParts, nearFr); put(big, farFr);
   }
+  { const m = new THREE.Mesh(mergeGeometries(dress.signs), dress.material); m.receiveShadow = true; scene.add(m); }
   if (glassGeos.length) {
     // vidrio: refleja el cielo del entorno y deja ver algo del interior
     const gm = new THREE.MeshStandardMaterial({ color: 0x1c2428, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.62, envMapIntensity: 2.4, side: THREE.DoubleSide, depthWrite: false });
@@ -1139,6 +1150,7 @@ export function buildLevel(engine, T, q) {
       const rz = roadZ(x); if (Math.abs(z - rz) < 4.5) continue;
       if (x > -54 && x < 58 && z > -40 && z < 20 && !(x > 30 && x < 58 && z < -25)) { if (R() < 0.85) continue; }
       if (x > 0.5 && x < 33.5 && z < -2 && z > -38.5) continue; // la plaza está adoquinada
+      if (x > CHURCH.x0 && x < CHURCH.x1 && z > CHURCH.z0 && z < CHURCH.z1) continue;
       if (houses.some(h => x > h.x0 - 0.3 && x < h.x0 + h.w + 0.3 && z > h.z0 - 0.3 && z < h.z0 + h.d + 0.3)) continue;
       if (x > 8 && x < 26 && z > -63 && z < -37) continue;
       if (trenchDist(x, z) < 1.8) continue;
