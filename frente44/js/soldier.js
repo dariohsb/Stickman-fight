@@ -1,6 +1,7 @@
 // Soldados: esqueleto articulado con piezas fusionadas (color por vértice), uniformes de 1944,
 // cinemática inversa de brazos para sujetar el arma y caída animada al morir
 import * as THREE from 'three';
+import { Ragdoll } from './ragdoll.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const U = 0.0268; // 1 unidad del modelo en metros (el modelo mide ~66 u)
@@ -116,9 +117,10 @@ function helmetGeo(kind) {
 }
 
 const UNIF = {
-  ally: { tunic: '#5c5538', tunic2: '#504b31', pants: '#4a4530', web: '#6f6645', boots: '#3a281b', legg: '#6d6447', helmet: '#373b29', skin: ['#c4977a', '#b58669', '#a67858', '#74503a'], hair: ['#3a2a1c', '#6b4a2b', '#2a2018', '#9a7044'] },
-  axis: { tunic: '#53584f', tunic2: '#4a4f47', pants: '#484b44', web: '#1c1a18', boots: '#141312', legg: null, helmet: '#4d514c', skin: ['#c99e80', '#bb8f70', '#ad8262'], hair: ['#5a4630', '#2a2018', '#a07850', '#3a2a1c'] }
+  ally: { tunic: '#5c5538', tunic2: '#504b31', pants: '#4a4530', web: '#6f6645', boots: '#3a281b', legg: '#6d6447', helmet: '#373b29', skin: ['#c4977a', '#b58669', '#a67858', '#74503a'], hair: ['#3a2a1c', '#6b4a2b', '#2a2018', '#6e5230'] },
+  axis: { tunic: '#53584f', tunic2: '#4a4f47', pants: '#484b44', web: '#1c1a18', boots: '#141312', legg: null, helmet: '#4d514c', skin: ['#c99e80', '#bb8f70', '#ad8262'], hair: ['#5a4630', '#2a2018', '#77592f', '#3a2a1c'] }
 };
+const HELM = 8.5; // altura del hueso del casco sobre el cuello
 const cache = new Map();
 function bodyParts(team, v, low) {
   const key = team + v + (low ? 'L' + low : ''); let P = cache.get(key); if (P) return P;
@@ -128,12 +130,16 @@ function bodyParts(team, v, low) {
 function buildBody(team, v, key) {
   let P;
   const u = UNIF[team], h = hashS(team + v); // (sin el nivel de detalle: si no, el soldado cambiaba de tez y de uniforme al acercarse)
-  const skin = u.skin[h % u.skin.length], hair = u.hair[(h >> 3) % u.hair.length];
+  const skin = u.skin[h % u.skin.length], hair = u.hair[(h >>> 3) % u.hair.length];
   const cloth = (h >> 6) & 1 ? u.tunic : u.tunic2, pants = u.pants, web = u.web, boots = u.boots;
+  // variantes de equipo: aliados (0 raso, 1 red y bandolera, 2 sargento con prismáticos, 3 manta cruzada, 4 bufanda, 5 red);
+  // eje (0 raso, 1 blusón mimetizado, 2 gorra de campaña, 3 ramas en el casco, 4 lona enrollada, 5 casco mimetizado y gafas)
+  const ally = team === 'ally', smock = !ally && v === 1, camo = (base) => { const A = new THREE.Color(base), B = new THREE.Color('#5a4a30'), D = new THREE.Color('#39402a'), k = h % 11; return (c, x, y, z) => { const n = Math.sin(x * 0.75 + y * 0.42 + k) + Math.sin(z * 0.8 - y * 0.55 + k * 2) + Math.sin(y * 0.9 + x * 0.3 - z * 0.4); c.copy(n > 0.75 ? B : n < -0.65 ? D : A); }; };
+  const cam = smock ? camo('#77745a') : null;
   const pelvis = [
     { g: Lathe([[0.01, 23.6], [6.0, 24.2], [7.2, 26.4], [7.7, 29], [7.4, 31.4], [0.01, 32]]), s: [0.7, 1, 1], c: pants },
     // faldón de la guerrera por debajo del cinturón
-    { g: Cloth([[8.5, 26.2], [8.35, 28], [8.0, 30.5], [7.5, 32.4]], 20, 0.035, h % 7), s: [0.72, 1, 1], c: cloth, grad: (x, y) => 0.72 + Math.min(1, (32 - y) / 5) * 0.28 },
+    { g: Cloth([[8.9, smock ? 23.6 : 25.4], [8.6, 26.6], [8.35, 28], [8.0, 30.5], [7.5, 32.4]], 20, 0.035, h % 7), s: [0.72, 1, 1], c: cloth, paint: cam, grad: (x, y) => 0.72 + Math.min(1, (32 - y) / 5) * 0.28 },
     { g: Box(11.2, 2.4, 17), t: [0, 32.6, 0], c: web },
     { g: Box(0.8, 2.4, 3), t: [5.8, 32.6, 0], c: team === 'ally' ? '#8a8060' : '#6a6a62' }
   ];
@@ -143,9 +149,9 @@ function buildBody(team, v, key) {
   else { pelvis.push({ g: Cyl(2.6, 2.6, 9, 12), r: [0, 0, 0.2], t: [-6, 26, 3], c: '#4f5642' }); pelvis.push({ g: Box(3, 6, 7), t: [-5.5, 28, -6], c: '#5a5a48' }); }
   const torso = [
     // tronco: cintura, pecho ancho y caída de hombros
-    { g: Cloth([[0.01, -1], [7.0, -1], [7.5, 2], [8.1, 6], [8.9, 10], [9.4, 13.5], [9.3, 16.5], [8.5, 19], [6.6, 21], [3.6, 22.6], [0.01, 22.9]], 22, 0.028, h % 5), s: [0.63, 1, 0.92], c: cloth, grad: (x, y, z) => (0.7 + 0.3 * Math.min(1, Math.max(0, y + 1) / 5)) * (1 - 0.3 * Math.max(0, Math.min(1, (Math.abs(z) - 6.6) / 2)) * (y < 16 ? 1 : 0)) },
-    { g: Sph(2.9, 12, 9), s: [1, 0.85, 1.25], t: [-0.1, 19.1, -6.9], c: cloth },
-    { g: Sph(2.9, 12, 9), s: [1, 0.85, 1.25], t: [-0.1, 19.1, 6.9], c: cloth },
+    { g: Cloth([[0.01, -1], [7.0, -1], [7.5, 2], [8.1, 6], [8.9, 10], [9.4, 13.5], [9.3, 16.5], [8.5, 19], [6.6, 21], [3.6, 22.6], [0.01, 22.9]], 22, 0.028, h % 5), s: [0.63, 1, 0.92], c: cloth, paint: cam, grad: (x, y, z) => (0.7 + 0.3 * Math.min(1, Math.max(0, y + 1) / 5)) * (1 - 0.3 * Math.max(0, Math.min(1, (Math.abs(z) - 6.6) / 2)) * (y < 16 ? 1 : 0)) },
+    { g: Sph(2.9, 12, 9), s: [1, 0.85, 1.25], t: [-0.1, 19.1, -6.9], c: cloth, paint: cam },
+    { g: Sph(2.9, 12, 9), s: [1, 0.85, 1.25], t: [-0.1, 19.1, 6.9], c: cloth, paint: cam },
     { g: Lathe([[3.1, 20.5], [2.75, 23], [2.7, 26], [0.01, 26.4]], 14), t: [-0.3, 0, 0], c: shade(skin, 0.56), m: SKIN },
     { g: new THREE.TorusGeometry(3.3, 1.15, lo(8, 4), lo(18, 8)), r: [RX, 0.0, -0.22], t: [0.5, 21.9, 0], s: [1, 1, 1], c: shade(cloth, 0.8) }, // cuello de la guerrera
     { g: Box(1.1, 4.2, 2.6), r: [0.5, 0, 0.35], t: [4.3, 19.8, 1.9], c: shade(cloth, 0.88), fine: 1 }, { g: Box(1.1, 4.2, 2.6), r: [-0.5, 0, 0.35], t: [4.3, 19.8, -1.9], c: shade(cloth, 0.88), fine: 1 },
@@ -161,7 +167,18 @@ function buildBody(team, v, key) {
   }
   if (team === 'ally') { torso.push({ g: Box(5, 11, 12), t: [-7.2, 12, 0], c: '#7d7354' }); torso.push({ g: Cap(2.6, 10, 3, 8), r: [RX, 0, 0], t: [-7.8, 19, 0], c: '#5d5a44' }); } // mochila y manta
   else torso.push({ g: Box(3.5, 7, 9), t: [-6.5, 13, 0], c: '#3e4034' });
-  const H = new THREE.Color(hair), HK = new THREE.Color(skin).multiplyScalar(0.42), LP = new THREE.Color(skin).lerp(new THREE.Color('#8a3f36'), 0.5).multiplyScalar(0.62), ST = new THREE.Color(skin).lerp(H, 0.6).multiplyScalar(0.5), stub = 0.45 + ((h >> 4) % 4) * 0.18;
+  const band = (z0, y0, z1, y1, w, c, fx = 5.9, bx = -5.7) => torso.push({ ...Strap([fx, y0, z0], [fx - 0.5, y1, z1], w, 1.1), c }, { ...Strap([bx, y0, z0], [bx, y1, z1], w, 1.1), c });
+  if (ally) {
+    if (v === 1 || v === 5) { band(6, 19, -6.4, 3, 2.2, '#77704e'); for (let i = 0; i < 5; i++) torso.push({ g: Box(1.5, 2.5, 2.5), r: [0.66, 0, 0], t: [6.1, 16.4 - i * 2.7, 4 - i * 2.1], c: '#6d6646' }); } // bandolera de tela con cartuchos
+    if (v === 2) { for (const s of [-1, 1]) torso.push({ g: Cyl(1.15, 1.35, 4, 10), t: [7.3, 9.4, s * 1.5], c: '#1d1c1a', m: HARD }, { ...Strap([6.4, 11, s * 1.6], [3.2, 21, s * 4], 0.6, 0.35), c: '#2a2018' }); }
+    if (v === 3) torso.push({ g: new THREE.TorusGeometry(10.6, 1.9, lo(8, 5), lo(24, 10)), s: [0.66, 1.1, 1], r: [0.68, 0, 0], t: [0, 11, 0], c: '#5d5a42' }); // manta en bandolera
+    if (v === 4) torso.push({ g: new THREE.TorusGeometry(3.5, 1.5, lo(8, 5), lo(18, 8)), r: [RX, 0, -0.2], t: [0.5, 22.9, 0], c: '#6e6a58' }, { g: Box(1, 6, 3), r: [0.1, 0, 0.12], t: [5.7, 18.6, 1.2], c: '#66624f' });
+  } else {
+    torso.push({ g: Cyl(0.42, 0.42, 0.5, 6), r: [0, 0, RX], t: [6.2, 16.6, 0], c: '#5f625b', fine: 1 }, { g: Cyl(0.42, 0.42, 0.5, 6), r: [0, 0, RX], t: [6.3, 11, 0], c: '#5f625b', fine: 1 }, { g: Cyl(0.42, 0.42, 0.5, 6), r: [0, 0, RX], t: [6.2, 6, 0], c: '#5f625b', fine: 1 });
+    if (v === 4) torso.push({ g: new THREE.TorusGeometry(10.6, 1.8, lo(8, 5), lo(24, 10)), s: [0.66, 1.1, 1], r: [-0.68, 0, 0], t: [0, 11, 0], c: '#5b5f48', paint: camo('#686a50') });
+    if (v === 3 || v === 0) band(-5.6, 19, 6, 4, 1.1, '#4a4a3c');
+  }
+  const H = new THREE.Color(hair), HK = new THREE.Color(skin).multiplyScalar(0.42), LP = new THREE.Color(skin).lerp(new THREE.Color('#8a3f36'), 0.5).multiplyScalar(0.62), ST = new THREE.Color(skin).lerp(H, 0.6).multiplyScalar(0.5), stub = 0.45 + ((h >>> 4) % 4) * 0.18;
   const face = (c, x, y, z) => { const az = Math.abs(z);
     if (x > 0.6) {
       c.r *= 1 + 0.1 * G2(y - 5, az - 2.9, 1.4, 1.3); // mejillas
@@ -175,37 +192,57 @@ function buildBody(team, v, key) {
     if (y < 0.4) c.multiplyScalar(0.7); if (y > 8.4) c.multiplyScalar(0.6);
   };
   const strap = team === 'ally' ? '#6c6248' : '#1a1816';
-  const head = [{ g: headGeo(h >> 5), c: skin, m: SKIN, paint: face }];
+  const helm = [], cap = !ally && v === 2;
+  const head = [{ g: headGeo(h >>> 5), c: skin, m: SKIN, paint: face }];
   for (const s of [-1, 1]) {
     head.push({ g: Sph(1.45, 9, 7), s: [0.62, 1.1, 0.42], r: [0, s * -0.35, 0], t: [-0.5, 5.7, s * 5.35], c: shade(skin, 0.9), m: SKIN, fine: 1 });
-    head.push({ g: Sph(0.84, 10, 8), t: [4.42, 6.95, s * 2.2], c: '#7d756b', m: SKIN, fine: 1 }, { g: Sph(0.4, 8, 6), s: [0.5, 1, 1], t: [5.12, 6.88, s * 2.16], c: (h >> 7) % 3 ? '#1d140e' : '#31404a', m: SKIN, fine: 1 });
+    head.push({ g: Sph(0.84, 10, 8), t: [4.42, 6.95, s * 2.2], c: '#7d756b', m: SKIN, fine: 1 }, { g: Sph(0.4, 8, 6), s: [0.5, 1, 1], t: [5.12, 6.88, s * 2.16], c: (h >>> 7) % 3 ? '#1d140e' : '#31404a', m: SKIN, fine: 1 });
     head.push({ g: Sph(1.0, 10, 6), s: [1, 0.6, 1.2], r: [0, 0, -0.2], t: [4.42, 7.36, s * 2.24], c: shade(skin, 0.5), m: SKIN, fine: 1 }); // párpado
     // barboquejo pegado a la mandíbula
-    head.push({ ...Strap([0.9, 9, s * 5.7], [1.5, 2.6, s * 4.95], 0.7, 0.35), c: strap }, { ...Strap([1.5, 2.7, s * 4.95], [3.0, -0.95, s * 0.3], 0.7, 0.35), c: strap });
+    if (!cap) helm.push({ ...Strap([0.9, 9, s * 5.7], [1.5, 2.6, s * 4.95], 0.7, 0.35), c: strap }, { ...Strap([1.5, 2.7, s * 4.95], [3.0, -0.95, s * 0.3], 0.7, 0.35), c: strap });
   }
-  // casco
-  head.push({ g: helmetGeo(team === 'ally' ? 'm1' : 'ger'), t: [0, 9.95, 0], c: u.helmet, m: HARD });
-  if (team === 'ally' && (h >> 8) % 3 === 0) head.push({ g: new THREE.TorusGeometry(8.15, 0.42, lo(6, 4), lo(26, 10)), r: [RX, 0, 0], t: [0, 11, 0], c: '#4f523a' }); // banda elástica del casco
-  const thigh = [{ g: Cloth([[0.01, -15.4], [3.0, -15], [3.3, -12], [3.8, -6], [4.3, -1.5], [3.9, 1], [0.01, 1.8]], 16, 0.05, 1), c: pants, grad: (x, y, z) => 0.86 + 0.14 * Math.min(1, -y / 8) }];
-  const shin = [
-    { g: Cloth([[0.01, -13], [2.6, -12.5], [2.7, -9], [3.3, -4.5], [3.4, -2], [3.1, 0.5], [0.01, 1.3]], 16, 0.06, 3), c: pants },
-    // bota: caña, empeine, puntera redonda y suela
-    { g: Cap(2.55, 4.6, 5, 12), r: [0, 0, RX], s: [1, 1, 1], t: [2.1, -12.7, 0], c: boots, m: HARD }, { g: Sph(2.75, 12, 9), s: [1.15, 0.78, 1], t: [5.3, -13.0, 0], c: boots, m: HARD },
-    { g: Cyl(3.0, 2.8, 3.4, 12), t: [0.1, -11.4, 0], c: boots, m: HARD }, { g: Box(9.6, 0.9, 5.3), t: [2.4, -14.7, 0], c: shade(boots, 0.55) }
+  head.push({ g: new THREE.SphereGeometry(1, lo(14, 6), lo(6, 3), 0, TAU, 0, 1.12), s: [6.5, 7.35, 5.45], t: [-0.4, 6.5, 0], c: shade(hair, 0.7) }); // coronilla: se ve si pierde el casco
+  // casco o gorra (en su propio hueso: puede salir despedido)
+  if (cap) helm.push({ g: Lathe([[6.4, 8.2], [6.75, 9.2], [6.7, 11.6], [6.2, 13.4], [4.4, 14.5], [0.01, 14.8]], 18), s: [1.03, 1, 0.9], c: u.tunic }, { g: Lathe([[6.75, 8.3], [7.0, 9], [6.95, 11.2], [6.6, 11.4]], 18), s: [1.03, 1, 0.9], c: shade(u.tunic, 0.8) }, { g: Cyl(4.6, 4.8, 0.5, 14), s: [1, 1, 1.05], r: [0, 0, -0.2], t: [5.4, 8.5, 0], c: shade(u.tunic, 0.7) });
+  else {
+    const cover = !ally && (v === 1 || v === 5); helm.push({ g: helmetGeo(ally ? 'm1' : 'ger'), t: [0, 9.95, 0], c: u.helmet, m: cover ? SOFT : HARD, paint: cover ? camo('#77745a') : null });
+    // forro: por dentro se ve cuando rueda por el suelo
+    const lin = helmetGeo(ally ? 'm1' : 'ger'), ia = lin.index.array; for (let i = 0; i < ia.length; i += 3) { const a = ia[i]; ia[i] = ia[i + 1]; ia[i + 1] = a; } const na = lin.attributes.normal.array; for (let i = 0; i < na.length; i++) na[i] = -na[i];
+    helm.push({ g: lin, s: [0.965, 0.965, 0.965], t: [0, 9.95, 0], c: '#2b2418', fine: 1 });
+    if (ally && (v === 1 || v === 5 || v === 2)) { // red de camuflaje con tiras
+      helm.push({ g: new THREE.TorusGeometry(8.15, 0.42, lo(6, 4), lo(26, 10)), r: [RX, 0, 0], t: [0, 11, 0], c: '#4f523a' });
+      if (v !== 2) for (let i = 0; i < 16; i++) { const a = i * 2.4, e = 0.25 + (i * 0.618 % 1) * 1.05; helm.push({ g: Box(0.5, 2.6, 1.3), r: [i, a, 0.5], t: [Math.cos(a) * Math.cos(e) * 8.3, 10 + Math.sin(e) * 7.9, Math.sin(a) * Math.cos(e) * 8.3], c: i % 2 ? '#5d5f3c' : '#4a4029', fine: 1 }); }
+    }
+    if (!ally && v === 3) { helm.push({ g: new THREE.TorusGeometry(8.1, 0.35, lo(6, 4), lo(26, 10)), r: [RX, 0, 0], t: [0, 11.2, 0], c: '#2c2a24' }); // ramitas sujetas con una goma
+      for (let i = 0; i < 26; i++) { const a = i * 2.39996, w = 0.8 + (i * 0.37 % 1) * 0.6, e = 0.12 + (i * 0.618 % 1) * 0.95, n = new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)), d = new THREE.Vector3(Math.sin(i * 1.7), 0.5 + Math.cos(i * 2.3), Math.cos(i * 1.1)); d.addScaledVector(n, 0.45 - d.dot(n)).normalize(); // hoja casi pegada al casco
+        helm.push({ g: new THREE.ConeGeometry(1.25 * w, 4.4 * w, 4), s: [1, 1, 0.3], q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d), t: [n.x * 8.4, 10.6 + n.y * 7.6, n.z * 8.4], c: ['#39431f', '#465028', '#4c472a'][i % 3] }); } }
+    if (!ally && v === 5) { helm.push({ g: new THREE.TorusGeometry(8.0, 0.5, lo(6, 4), lo(26, 10)), r: [RX, 0, 0], t: [0, 12, 0], c: '#26231e' }); for (const s of [-1, 1]) helm.push({ g: Cyl(1.9, 1.9, 1, 12), r: [0, 0, RX], t: [8.0, 12.2, s * 2.1], c: '#26231e' }, { g: Cyl(1.45, 1.45, 1.1, 12), r: [0, 0, RX], t: [8.15, 12.2, s * 2.1], c: '#6f7a78', m: HARD, fine: 1 }); } // gafas
+  }
+  const thigh = [{ g: Cloth([[0.01, -15.4], [2.9, -15], [3.2, -12], [3.7, -6], [4.25, -1.5], [3.9, 1], [0.01, 1.8]], 16, 0.05, 1), c: pants, grad: (x, y, z) => 0.86 + 0.14 * Math.min(1, -y / 8) }];
+  const shin = [{ g: Cloth(ally ? [[0.01, -7], [3.2, -6.6], [3.75, -5.2], [3.5, -3.6], [3.2, -2], [3.0, 0.5], [0.01, 1.3]] : [[0.01, -5], [3.3, -4.6], [3.7, -3], [3.3, -1.6], [3.0, 0.5], [0.01, 1.3]], 16, 0.06, 3), c: pants }];
+  if (ally) { shin.push({ g: Lathe([[2.55, -13], [2.6, -11], [2.95, -8.5], [3.2, -6], [3.0, -5.4]], 14), c: u.legg }); for (let i = 0; i < 4; i++) shin.push({ g: Box(0.5, 0.45, 1.5), t: [2.5 + i * 0.12, -11.4 + i * 1.6, 1.4], c: '#3a3222', fine: 1 }); } // polainas con sus cordones
+  else shin.push({ g: Lathe([[2.5, -13], [2.6, -11.4], [3.0, -8.5], [3.35, -5], [3.5, -3.4], [3.2, -3.3]], 14), c: boots, m: HARD });
+  // bota (en su propio hueso: el tobillo dobla): empeine, puntera redonda, talón, tacón y suela
+  const foot = [
+    { g: Cap(2.35, 4.4, 5, 12), r: [0, 0, RX], t: [2.1, -0.5, 0], c: boots, m: HARD }, { g: Sph(2.6, 12, 9), s: [1.15, 0.76, 1], t: [5.3, -0.8, 0], c: boots, m: HARD },
+    { g: Cyl(2.65, 2.7, 3.4, 12), t: [0.1, 0.6, 0], c: boots, m: HARD }, { g: Box(9.6, 0.8, 4.9), t: [2.6, -2.4, 0], c: shade(boots, 0.5) }, { g: Box(3, 0.9, 4.6), t: [-0.7, -2.6, 0], c: shade(boots, 0.4) }
   ];
-  if (team === 'ally') shin.push({ g: Cyl(3.45, 3.0, 7, 12), t: [0, -8.5, 0], c: u.legg });
-  else shin.push({ g: Cyl(3.55, 3.2, 10, 14), t: [0, -7.5, 0], c: boots, m: HARD });
-  const upper = [{ g: Cloth([[0.01, -12.4], [2.5, -11.6], [2.75, -8], [2.95, -3], [2.95, -0.4], [2.65, 1], [1.8, 2.0], [0.01, 2.5]], 16, 0.06, 2), c: cloth }];
+  if (ally) foot.push({ g: Box(3.4, 0.6, 5.2), t: [0.9, -2.0, 0], c: '#4a3c28', fine: 1 });
+  const upper = [{ g: Cloth([[0.01, -12.4], [2.2, -11.6], [2.4, -8], [2.65, -3], [2.7, -0.6], [2.35, 0.9], [1.5, 1.8], [0.01, 2.2]], 16, 0.06, 2), c: cloth, paint: cam }];
+  // galones: sargento aliado en las dos mangas; cabo del eje, un ángulo sencillo
+  const chev = ally ? (v === 2 ? 3 : v === 0 ? 1 : 0) : v === 5 ? 1 : 0;
+  for (const s of chev ? [-1, 1] : []) for (let i = 0; i < chev; i++) for (const d of [-1, 1]) upper.push({ g: Box(1.9, 0.5, 0.35), r: [0, 0, d * -0.55], t: [d * 0.75, -3.4 - i * 0.95, s * 2.75], c: ally ? '#a39a72' : '#a9aca0', fine: 1 });
   const fore = [
-    { g: Cloth([[0.01, -10.6], [2.1, -10], [2.5, -6], [2.8, -2], [2.7, 0.5], [0.01, 1.3]], 16, 0.075, 5), c: cloth },
-    { g: Cyl(2.8, 2.8, 1.6, 10), t: [0, -10, 0], c: shade(cloth, 0.85) },
+    { g: Cloth([[0.01, -10.6], [1.85, -10], [2.15, -6], [2.45, -2], [2.35, 0.5], [0.01, 1.3]], 16, 0.075, 5), c: cloth, paint: cam },
+    { g: Cyl(2.2, 2.3, 1.6, 10), t: [0, -10, 0], c: shade(cloth, 0.85) },
     // mano: palma, cuatro dedos doblados y pulgar
     { g: Box(3.3, 3.7, 1.7), t: [0.4, -12.2, 0], c: skin, m: SKIN },
     ...[0, 1, 2, 3].map(i => ({ g: Cap(0.47, 1.7, 3, 7), r: [0.35, 0, 0.12], t: [-0.85 + i * 0.86, -14.3 + Math.abs(i - 1.6) * 0.16, -0.25], c: shade(skin, 0.93), m: SKIN, fine: 1 })),
     { g: Cap(0.55, 2.0, 3, 7), r: [0, 0, 0.75], t: [2.2, -12.2, 0.5], c: skin, m: SKIN, fine: 1 }
   ];
   const hg = mergeParts(head); hg.scale(0.8, 0.8, 0.8); hg.translate(0, 0.5, 0);
-  P = { pelvis: mergeParts(pelvis), torso: mergeParts(torso), head: hg, thigh: mergeParts(thigh), shin: mergeParts(shin), upper: mergeParts(upper), fore: mergeParts(fore) };
+  const hm = mergeParts(helm); hm.scale(0.8, 0.8, 0.8); hm.translate(0, 0.5 - HELM, 0);
+  P = { pelvis: mergeParts(pelvis), torso: mergeParts(torso), head: hg, helm: hm, foot: mergeParts(foot), thigh: mergeParts(thigh), shin: mergeParts(shin), upper: mergeParts(upper), fore: mergeParts(fore) };
   return P;
 }
 
@@ -213,8 +250,8 @@ function buildBody(team, v, key) {
 const GUNS = {};
 export function gunModel(kind) {
   if (GUNS[kind]) return GUNS[kind];
-  const wd = '#5a3a22', wd2 = '#4a2f1b', mt = '#232427', mt2 = '#2f3135';
-  let parts, grips, tip;
+  const wd = '#4c3423', wd2 = '#3f2a1a', sling = '#4a3d29', mt = '#232427', mt2 = '#2f3135';
+  let parts, grips, tip, bolt = null;
   if (kind === 'kar98' || kind === 'garand' || kind === 'spring') {
     const L = kind === 'garand' ? 0.96 : 1;
     parts = [
@@ -223,10 +260,11 @@ export function gunModel(kind) {
       { g: Cyl(0.6, 0.6, 36 * L, 8), r: [0, 0, RX], t: [14, 1.9, 0], c: mt }, { g: Box(9, 2, 2), t: [1, 2.2, 0], c: mt2 },
       { g: Box(0.6, 1.6, 0.6), t: [30.5 * L, 2.8, 0], c: mt }
     ];
+    parts.push({ ...Strap([20 * L, -1, 0], [4, -4.6, 0], 0.9, 0.35), c: sling }, { ...Strap([4, -4.6, 0], [-13, -3.6, 0], 0.9, 0.35), c: sling });
     if (kind === 'spring') parts.push({ g: Cyl(0.9, 0.9, 13, 8), r: [0, 0, RX], t: [1, 5, 0], c: mt }, { g: Box(1, 2, 1), t: [-2, 3.8, 0], c: mt2 }, { g: Box(1, 2, 1), t: [4, 3.8, 0], c: mt2 });
     if (kind !== 'garand') parts.push({ g: Cyl(0.35, 0.35, 3, 6), r: [RX, 0, 0], t: [-1.5, 2.6, 1.8], c: mt }, { g: Sph(0.8, 6, 5), t: [-1.5, 2.6, 3.4], c: mt });
     else parts.push({ g: Box(2.4, 1.6, 1.6), t: [-2, 3.4, 0], c: mt2 });
-    grips = { r: [-3, -1, 0], l: [12, -0.2, 0] }; tip = [32 * L, 1.9, 0];
+    grips = { r: [-3, -1, 0], l: [12, -0.2, 0] }; tip = [32 * L, 1.9, 0]; if (kind !== 'garand') bolt = [-1.5, 2.4, 3];
   } else if (kind === 'mp40') {
     parts = [
       { g: Cyl(1.5, 1.5, 15, 10), r: [0, 0, RX], t: [4, 1.6, 0], c: mt }, { g: Cyl(0.55, 0.55, 8, 8), r: [0, 0, RX], t: [15, 1.6, 0], c: mt },
@@ -262,7 +300,7 @@ export function gunModel(kind) {
   const sc = { kar98: 0.8, spring: 0.8, bar: 0.8, garand: 0.8, mp40: 0.9, thompson: 0.9, mg42: 0.85 }[kind] || 1;
   const geo = mergeParts(parts); geo.scale(sc, sc, sc);
   const S = (a) => a.map(v => v * sc);
-  return (GUNS[kind] = { geo, grips: { r: S(grips.r), l: S(grips.l) }, tip: S(tip) });
+  return (GUNS[kind] = { geo, grips: { r: S(grips.r), l: S(grips.l) }, tip: S(tip), bolt: bolt && S(bolt) });
 }
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4();
@@ -282,6 +320,19 @@ function ik(sh, el, target, pole) {
   const handW = _v2.copy(S).addScaledVector(d, L).sub(E).normalize();
   _q.copy(sh.quaternion).invert(); handW.applyQuaternion(_q);
   el.quaternion.setFromUnitVectors(DOWN, handW);
+}
+
+// pierna de dos huesos con rodilla hacia delante; el pie acaba con la inclinación pedida (pt: + punta arriba)
+const LT = 13.5, LS = 12.2, ANK = 2.95; // muslo, espinilla y altura del tobillo sobre la suela
+const _feet = [{ x: 0, y: 0, z: 0, p: 0 }, { x: 0, y: 0, z: 0, p: 0 }], _bx = new THREE.Vector3(), _by = new THREE.Vector3(), _bz = new THREE.Vector3();
+function legIK(hip, knee, ank, x, y, z, hz, pt, out) {
+  _v.set(x, y - 28, z - hz); const L = Math.min(LT + LS - 0.05, Math.max(4, _v.length())); _v.normalize();
+  const ca = (LT * LT + L * L - LS * LS) / (2 * LT * L), sa = Math.sqrt(Math.max(0, 1 - ca * ca)), ck = (LT * LT + LS * LS - L * L) / (2 * LT * LS);
+  _v2.set(1, 0, out); _v2.addScaledVector(_v, -_v2.dot(_v)).normalize(); // hacia dónde dobla la rodilla
+  _by.copy(_v).multiplyScalar(-ca).addScaledVector(_v2, -sa); _bz.crossVectors(_v, _v2); _bx.crossVectors(_by, _bz);
+  hip.quaternion.setFromRotationMatrix(_m.makeBasis(_bx, _by, _bz));
+  const kz = -(Math.PI - Math.acos(Math.max(-1, Math.min(1, ck)))); knee.rotation.set(0, 0, kz);
+  ank.rotation.set(0, 0, pt - (Math.atan2(-_by.x, _by.y) + kz));
 }
 
 // detalle de tela: variación de tono y trama fina sobre el color por vértice (programa compartido)
@@ -345,17 +396,18 @@ export class Soldier {
     const bodyB = new THREE.Bone(); body.add(bodyB);
     const parts = [['pelvis', bodyB]];
     this.spine = piv(body, 0, 31, 0); parts.push(['torso', this.spine]);
-    this.head = piv(this.spine, 0, 24, 0); parts.push(['head', this.head]);
+    this.head = piv(this.spine, 0, 24, 0); parts.push(['head', this.head]); this.helm = piv(this.head, 0, HELM, 0); parts.push(['helm', this.helm]);
     this.hipL = piv(body, 0, 28, -4.4); this.hipR = piv(body, 0, 28, 4.4);
     this.kneeL = piv(this.hipL, 0, -13.5, 0); this.kneeR = piv(this.hipR, 0, -13.5, 0);
-    for (const [a, b] of [[this.hipL, this.kneeL], [this.hipR, this.kneeR]]) parts.push(['thigh', a], ['shin', b]);
+    this.ankL = piv(this.kneeL, 0, -LS, 0); this.ankR = piv(this.kneeR, 0, -LS, 0);
+    for (const [a, b, c] of [[this.hipL, this.kneeL, this.ankL], [this.hipR, this.kneeR, this.ankR]]) parts.push(['thigh', a], ['shin', b], ['foot', c]);
     this.shL = piv(this.spine, 0, 19.2, -9.1); this.shR = piv(this.spine, 0, 19.2, 9.1);
     this.elL = piv(this.shL, 0, -UA, 0); this.elR = piv(this.shR, 0, -UA, 0);
     for (const [a, b] of [[this.shL, this.elL], [this.shR, this.elR]]) parts.push(['upper', a], ['fore', b]);
     // el arma es un hueso más (colgado del torso): cuerpo y arma se dibujan juntos, en 1 llamada en vez de 2
     const gm = gunModel(this.weapon); this.gunInfo = gm;
     this.gun = new THREE.Bone(); this.spine.add(this.gun); parts.push(['gun', this.gun]);
-    const bones = [bodyB, this.spine, this.head, this.hipL, this.hipR, this.kneeL, this.kneeR, this.shL, this.shR, this.elL, this.elR, this.gun];
+    const bones = [bodyB, this.spine, this.head, this.hipL, this.hipR, this.kneeL, this.kneeR, this.shL, this.shR, this.elL, this.elR, this.gun, this.helm, this.ankL, this.ankR];
     g.updateMatrixWorld(true);
     // geometría con piel (una por variante y nivel de detalle, compartida por todos los soldados iguales): vértices indexados
     // y comprimidos (32 bytes) con [hueso, dureza, piel] en skinIndex
@@ -383,84 +435,84 @@ export class Soldier {
     sm.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 30, 0), 80); // holgada: cubre también el cuerpo caído
     this.meshes.push(sm);
     this.flash = null; this.gunShown = true;
-    this.J = { spine: this.spine, head: this.head, hipL: this.hipL, hipR: this.hipR, kneeL: this.kneeL, kneeR: this.kneeR };
-    this.T = {}; for (const k in this.J) this.T[k] = [0, 0, 0];
-    this.yaw = 0; this.walk = 0; this.spd = 0; this.aimK = 0; this.crouchK = 0; this.fall = 0; this.seed = (o.seed || 0) * 1.37;
-    this.recoil = 0; this.reloadK = 0; this.throwT = -1;
+    this.yaw = 0; this.walk = (o.seed || 0) * 0.37 % 1; this.spd = 0; this.mx = this.mz = 0; this.aimK = 0; this.crouchK = 0; this.kneelK = 0; this.turnK = 0; this.seed = (o.seed || 0) * 1.37;
+    this.recoil = 0; this.reloadK = 0; this.throwT = -1; this.boltT = 9; this.flx = this.flz = 0; this.by = 0; this.hy = 0; this.rag = null; this.sx = this.sy = this.sz = 0;
     scene.add(g);
   }
-  setT(k, x, y, z) { const a = this.T[k]; a[0] = x; a[1] = y; a[2] = z; }
-  // s: {x,y,z, yaw, pitch, vx, vz, crouch, aim, reload, dead, hitDir, t, alert}
+  // s: {x,y,z, yaw, pitch, vx, vz, crouch, aim, reload, dead, hit, world, t, alert}
   update(dt, s) {
-    const g = this.g; g.position.set(s.x, s.y, s.z);
-    const dy = ((s.yaw - this.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI; this.yaw += dy * (1 - Math.exp(-dt * 10));
-    g.rotation.y = -this.yaw;
-    const sp = Math.hypot(s.vx || 0, s.vz || 0); this.spd += (sp - this.spd) * (1 - Math.exp(-dt * 8));
-    const k = (r) => 1 - Math.exp(-dt * r);
-    this.crouchK += ((s.crouch ? 1 : 0) - this.crouchK) * k(8);
-    this.aimK += ((s.aim ? 1 : 0) - this.aimK) * k(9);
-    this.reloadK += ((s.reload ? 1 : 0) - this.reloadK) * k(7);
-    this.recoil *= Math.exp(-dt * 14);
-    const moving = this.spd > 0.25, run = Math.max(0, Math.min(1, (this.spd - 3.2) / 1.6)), amp = Math.min(1, this.spd / 1.6);
-    // dirección de la marcha respecto al cuerpo (para andar de lado o hacia atrás)
-    const fwd = moving ? ((s.vx || 0) * Math.cos(this.yaw) + (s.vz || 0) * Math.sin(this.yaw)) / Math.max(this.spd, 0.01) : 1;
-    this.walk += this.spd * dt * 2.35 * (fwd < -0.3 ? -1 : 1);
-    const ph = this.walk, sn = Math.sin(ph), cs = Math.cos(ph), A = (0.42 + run * 0.32) * amp, breath = Math.sin(s.t * 1.7 + this.seed) * 0.025;
-    const ck = this.crouchK;
-    this.setT('hipL', 0, 0, sn * A + ck * 0.95); this.setT('hipR', 0, 0, -sn * A + ck * 0.95);
-    this.setT('kneeL', 0, 0, -(0.08 + (0.75 + run * 0.6) * Math.max(0, cs) * amp) - ck * 1.6);
-    this.setT('kneeR', 0, 0, -(0.08 + (0.75 + run * 0.6) * Math.max(0, -cs) * amp) - ck * 1.6);
-    const pitch = s.pitch || 0;
-    this.setT('spine', 0, sn * 0.06 * amp + this.aimK * 0.18, -0.03 - run * 0.2 * (1 - this.aimK) - ck * 0.22 + breath + pitch * 0.45 * this.aimK - this.recoil * 0.08);
-    let hy = -this.aimK * 0.16, hz = pitch * 0.35;
-    if (!s.alert && !moving) hy += Math.sin(s.t * 0.37 + this.seed) * 0.35;
-    this.setT('head', 0, hy, hz + run * 0.1);
-    let by = moving ? (Math.abs(cs) - 1) * (1.1 + run * 1.4) * amp : 0; by -= ck * 10;
-    // muerte: se dobla y cae hacia el lado del impacto
-    const downed = !!s.dead;
-    if (downed) {
-      if (!this.deathDir) { this.deathDir = s.hitDir || (Math.random() < 0.5 ? 1 : -1); this.deathSide = (Math.random() - 0.5) * 0.6; this.fallV = 0; this.fall = 0; this.crumple = 0; }
-      this.crumple = Math.min(1, this.crumple + dt * 3.2);
-      if (this.crumple > 0.35) { this.fallV += dt * 9 * Math.cos(this.fall * Math.PI / 2 * 0.6 + 0.2); this.fall = Math.min(1, this.fall + this.fallV * dt); if (this.fall >= 1 && this.fallV > 0.5) { this.fallV *= -0.25; this.fall = 0.97; } }
-      this.setT('hipL', 0.2, 0, 0.5 * this.crumple); this.setT('hipR', -0.1, 0, 0.15 * this.crumple);
-      this.setT('kneeL', 0, 0, -1.2 * this.crumple * (1 - this.fall * 0.7)); this.setT('kneeR', 0, 0, -0.6 * this.crumple * (1 - this.fall * 0.6));
-      this.setT('spine', 0, 0.2, this.deathDir > 0 ? 0.25 : -0.35); this.setT('head', 0.4 * this.deathSide, 0.3, this.deathDir > 0 ? 0.35 : -0.25);
-      by = -6 * this.crumple * (1 - this.fall);
+    if (this.rag) { this.rag.update(dt); return; }
+    if (s.dead) { this.showGun(false); if (this.flash) this.flash.visible = false; this.rag = new Ragdoll(this, s.world, s.hit || { x: -Math.cos(this.yaw), z: -Math.sin(this.yaw), zone: 'body' }, this.wvx || 0, this.wvz || 0, U); this.rag.update(dt); return; }
+    const g = this.g, k = (r) => 1 - Math.exp(-dt * r); g.position.set(s.x, s.y, s.z); this.wvx = s.vx || 0; this.wvz = s.vz || 0;
+    const dy = (((s.yaw - this.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI) * k(10); this.yaw += dy; g.rotation.y = -this.yaw;
+    const c = Math.cos(this.yaw), sn = Math.sin(this.yaw), k8 = k(8);
+    // velocidad en el espacio del cuerpo: de frente (mx) y de lado (mz)
+    this.mx += (this.wvx * c + this.wvz * sn - this.mx) * k8; this.mz += (-this.wvx * sn + this.wvz * c - this.mz) * k8;
+    const spd = this.spd = Math.hypot(this.mx, this.mz), amp = Math.min(1, spd / 1.3), run = Math.max(0, Math.min(1, (spd - 2.8) / 1.6));
+    this.crouchK += ((s.crouch ? 1 : 0) - this.crouchK) * k8; this.aimK += ((s.aim ? 1 : 0) - this.aimK) * k(9); this.reloadK += ((s.reload ? 1 : 0) - this.reloadK) * k(7);
+    this.turnK += (Math.min(1, Math.abs(dy) / Math.max(dt, 1e-3) / 2.2) * (1 - amp) - this.turnK) * k(9); this.recoil *= Math.exp(-dt * 14); this.boltT += dt;
+    const fd = Math.exp(-dt * 7); this.flx *= fd; this.flz *= fd;
+    const ck = this.crouchK, aim = this.aimK, pitch = s.pitch || 0, breath = Math.sin(s.t * 1.7 + this.seed), sway = Math.sin(s.t * 0.55 + this.seed) * (1 - amp) * (1 - ck);
+    // agachado y quieto, rodilla en tierra; agachado y andando, encorvado
+    this.kneelK += (ck * (1 - Math.min(1, spd / 0.7)) - this.kneelK) * k(9); const kn = this.kneelK, cw = Math.max(0, ck - kn);
+    // ---- piernas: cada pie sigue su huella (apoyo quieto en el suelo y vuelta por el aire) y la pierna se resuelve con IK ----
+    const uz = spd > 0.05 ? this.mz / spd : 0, cyc = (0.8 + 0.4 * spd) * (1 - 0.4 * Math.abs(uz)), stance = 0.6 - run * 0.24, half = Math.min(13.5, cyc * stance / U / 2) * (1 - cw * 0.15), ux = spd > 0.05 ? this.mx / spd : 1;
+    this.walk = (this.walk + (spd / cyc + this.turnK * 1.5) * dt) % 1;
+    const step = Math.max(amp, this.turnK * 0.5), hip = 28; let top = 99, sw = 0;
+    for (let i = 0; i < 2; i++) {
+      const f = _feet[i], sd = i ? 1 : -1, p = (this.walk + i * 0.5) % 1; let off, up = 0, pt = 0;
+      if (p < stance) { const t = p / stance; off = 1 - 2 * t; pt = (t < 0.18 ? 0.32 * (1 - t / 0.18) : t > 0.62 ? -(t - 0.62) / 0.38 * (0.75 + run * 0.35) : 0); if (pt < 0) up = -pt * 4.2; }
+      else { const t = (p - stance) / (1 - stance), e = t * t * (3 - 2 * t); off = -1 + 2 * e; up = Math.sin(t * Math.PI) * (3 + run * 9) + (1 - t) * 3.2 * (1 + run); pt = -(0.75 + run * 0.7) * (1 - e) + 0.32 * e; }
+      if (!i) sw = off;
+      const fw = ux < -0.2 ? 0.25 : Math.abs(ux); pt *= amp * fw; up *= step; // de espaldas o de lado, el pie va plano
+      const sx = (i ? -2 - 3 * aim : 1.5 + 3.5 * aim) * (1 - amp), sz = sd * (5.3 - amp * 2.2 + aim * (1 - amp) * 0.7);
+      let x = sx + off * half * ux * amp - run * 1.5, z = sz + off * half * uz * amp, y = ANK + up;
+      if (kn > 0.001) { x += ((i ? -12 : 9.5) - x) * kn; z += (sd * 5.6 - z) * kn; y += ((i ? 4.6 : ANK) - y) * kn; pt += ((i ? -1.25 : 0) - pt) * kn; }
+      f.x = x; f.y = y; f.z = z; f.p = pt;
+      if (p < stance || amp < 0.3) top = Math.min(top, y + Math.sqrt(Math.max(60, 650 - x * x - (z - sd * 4.4) ** 2))); // hasta dónde deja subir la cadera la pierna de apoyo
     }
-    const f = this.fall, fe = f;
-    const b = this.body;
-    // caer hacia atrás (deathDir>0) o de bruces (<0), pivotando en los pies
-    const ang = fe * Math.PI / 2 * (this.deathDir || 1);
-    b.rotation.set(this.deathSide ? this.deathSide * fe : 0, 0, ang);
-    b.position.set(fe * 22 * (this.deathDir || 1), fe * 6 + (1 - fe) * by, 0);
-    // persecución suavizada
-    const kk = k(downed ? 10 : 13);
-    for (const key in this.T) { const r = this.J[key].rotation, a = this.T[key]; r.x += (a[0] - r.x) * kk; r.y += (a[1] - r.y) * kk; r.z += (a[2] - r.z) * kk; }
+    // altura de la cadera: la que permite la pierna de apoyo, menos lo que se agacha
+    const want = Math.min(hip - 0.4, top) - 12 * kn - 6.5 * cw - run * 0.8 - hip; this.by += (want - this.by) * k(kn > 0.05 ? 16 : 22); const by = this.by, b = this.body;
+    const sideX = sway * 0.9 + sw * uz * 0.4; b.position.set(0, by, sideX); b.rotation.set(0, 0, 0);
+    legIK(this.hipL, this.kneeL, this.ankL, _feet[0].x, _feet[0].y - by, _feet[0].z - sideX, -4.4, _feet[0].p, -0.12 - kn * 0.15);
+    legIK(this.hipR, this.kneeR, this.ankR, _feet[1].x, _feet[1].y - by, _feet[1].z - sideX, 4.4, _feet[1].p, 0.14);
+    // ---- tronco y cabeza ----
+    const thr = this.throwT >= 0 ? Math.min(1, this.throwT / 0.8) : -1, tw = thr < 0 ? 0 : thr < 0.5 ? -0.75 * Math.sin(thr * Math.PI) : -0.75 + 1.25 * Math.min(1, (thr - 0.5) / 0.22) - 0.5 * Math.max(0, (thr - 0.72) / 0.28);
+    const kk = k(14), fwd = Math.max(-0.4, ux) * amp;
+    const tx = this.flz * 0.3 + this.mz * 0.022 - sway * 0.02, ty = sw * 0.13 * amp * fwd * (1 - aim * 0.7) - aim * 0.32 + tw + this.flz * 0.35, tz = -0.03 - fwd * 0.05 - run * 0.2 * (1 - aim * 0.5) - aim * 0.09 - kn * 0.12 - cw * 0.5 + breath * 0.018 + pitch * 0.45 * aim + this.recoil * 0.07 - this.flx * 0.42 - this.reloadK * 0.1 + (thr >= 0 ? Math.cos(thr * Math.PI) * 0.18 : 0);
+    this.sx += (tx - this.sx) * kk; this.sy += (ty - this.sy) * kk; this.sz += (tz - this.sz) * kk; this.spine.rotation.set(this.sx, this.sy, this.sz);
+    // la cabeza se queda mirando al frente aunque el tronco gire; al apuntar, la mejilla baja a la culata
+    let look = 0; if (!s.alert && spd < 0.25) look = Math.sin(s.t * 0.37 + this.seed) * 0.5 + Math.sin(s.t * 0.13 + this.seed * 2) * 0.25; this.hy += (look - this.hy) * k(4);
+    this.head.rotation.set(-this.sx * 0.7 + aim * 0.13 * (1 - this.reloadK), -this.sy + this.hy, -this.sz * 0.8 + pitch * (0.35 + 0.45 * aim) - aim * 0.05 - this.reloadK * 0.28);
     // ---- arma y brazos (IK) ----
-    const gun = this.gun, gi = this.gunInfo;
-    if (downed) { this.showGun(false); this.limpArms(dt); }
-    else if (this.throwT >= 0) { this.throwT += dt; this.throwPose(); this.showGun(true); this.placeGun(0, pitch); this.ikArm(this.shL, this.elL, gi.grips.l, new THREE.Vector3(0, -1, -1)); if (this.throwT > 1.0) this.throwT = -1; }
+    const gi = this.gunInfo; this.showGun(true); this.placeGun(aim * (thr >= 0 ? 0 : 1), pitch, run * (1 - aim), sw * amp);
+    if (thr >= 0) { this.throwT += dt; this.throwPose(); this.ikArm(this.shL, this.elL, gi.grips.l, _pL); if (this.throwT > 1.0) this.throwT = -1; }
     else {
-      this.showGun(true);
-      this.placeGun(this.aimK, pitch);
-      this.ikArm(this.shR, this.elR, gi.grips.r, _pR);
-      if (this.reloadK > 0.05) { const t = s.t * 5; _gl[0] = gi.grips.l[0] - 4 * this.reloadK; _gl[1] = gi.grips.l[1] - 6 * this.reloadK + Math.sin(t) * 1.2 * this.reloadK; _gl[2] = gi.grips.l[2]; this.ikArm(this.shL, this.elL, _gl, _pL); }
-      else this.ikArm(this.shL, this.elL, gi.grips.l, _pL);
+      // cerrojo: tras cada disparo, la mano derecha lo abre y lo cierra
+      const bt = this.boltT, B = gi.bolt; let r = gi.grips.r;
+      if (B && bt > 0.28 && bt < 1.12) { const e = Math.min(1, (bt - 0.28) / 0.16, (1.12 - bt) / 0.16), pl = Math.max(0, Math.sin((bt - 0.44) / 0.52 * Math.PI)) * (bt > 0.44 && bt < 0.96 ? 1 : 0); _gl[0] = r[0] + (B[0] - pl * 4.5 - r[0]) * e; _gl[1] = r[1] + (B[1] + 0.6 - r[1]) * e; _gl[2] = r[2] + (B[2] - r[2]) * e; r = _gl; }
+      this.ikArm(this.shR, this.elR, r, _pR);
+      if (this.reloadK > 0.05) { // recarga: la mano izquierda va de la cartuchera al arma
+        const q = (s.t * 0.75 + this.seed) % 1, e = q < 0.35 ? 0 : q < 0.55 ? (q - 0.35) / 0.2 : q < 0.85 ? 1 : 1 - (q - 0.85) / 0.15, w = this.reloadK, m = e * e * (3 - 2 * e);
+        this.gun.updateMatrix(); _rl.set(gi.grips.l[0] * 0.35, gi.grips.l[1] - 2.2, 0).applyMatrix4(this.gun.matrix); _rl.lerp(_pouch, 1 - m); _v3.set(...gi.grips.l).applyMatrix4(this.gun.matrix); _rl.lerp(_v3, 1 - w); ik(this.shL, this.elL, _rl, _pL);
+      } else this.ikArm(this.shL, this.elL, gi.grips.l, _pL);
     }
     if (this.flash) { this.flash.visible = this.flashT > 0; this.flashT -= dt; if (this.flash.visible) this.flash.material.rotation = Math.random() * 6; }
   }
+  // le han dado: el cuerpo cede hacia donde iba la bala (dirección en el mundo)
+  flinch(x, z, k = 1) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); this.flx = (x * c + z * s) * k; this.flz = (-x * s + z * c) * k; }
   // posición del arma en el espacio de la columna: apuntando (al hombro) o baja
   // el arma forma parte de la malla del cuerpo: se oculta encogiendo su hueso
   showGun(v) { if (v !== this.gunShown) { this.gunShown = v; this.gun.scale.setScalar(v ? 1 : 1e-4); } }
-  placeGun(aim, pitch) {
-    const gun = this.gun, lowP = _lowP, aimP = _aimP;
-    const big = this.weapon === 'mg42';
-    gun.position.set(lowP.x + (aimP.x - lowP.x) * aim, lowP.y + (aimP.y - lowP.y) * aim, lowP.z + (aimP.z - lowP.z) * aim);
-    // el arma compensa la inclinación de la columna para apuntar al blanco
-    const sp = this.spine.rotation;
-    gun.rotation.set(0, -sp.y * aim + (1 - aim) * -0.5 - this.reloadK * 0.4, (1 - aim) * -0.55 + aim * (pitch - sp.z) + this.recoil * 0.15 + this.reloadK * 0.4);
-    gun.position.x -= this.recoil * 2;
-    if (big) gun.position.y -= 2;
+  placeGun(aim, pitch, run, sw) {
+    const gun = this.gun, a = 1 - aim, r = run, w = 1 - r, rk = this.reloadK;
+    // baja y cruzada hacia la izquierda; corriendo, en alto delante del pecho y al compás del paso
+    const lx = _lowP.x * w + 7.5 * r, ly = _lowP.y * w + (8.5 + Math.abs(sw) * 0.8) * r, lz = _lowP.z * w + (5 + sw * 1.2) * r;
+    gun.position.set(lx + (_aimP.x - lx) * aim - this.recoil * 1.8, ly + (_aimP.y - ly) * aim - rk * 4 * aim, lz + (_aimP.z - lz) * aim);
+    // el arma compensa el giro y la inclinación del tronco para apuntar al blanco
+    const sp = this.spine.rotation, bc = this.gunInfo.bolt && this.boltT < 1.12 ? Math.sin(Math.max(0, this.boltT - 0.2) / 0.92 * Math.PI) : 0;
+    gun.rotation.set(-rk * 0.45 - bc * 0.12, -sp.y * aim + a * (0.55 * w + (0.95 + sw * 0.08) * r) + rk * 0.25, a * (-0.5 * w + 0.5 * r) + aim * (pitch - sp.z) + this.recoil * 0.12 + rk * 0.35 * aim + bc * 0.05);
+    if (this.weapon === 'mg42') gun.position.y -= 2;
   }
   ikArm(sh, el, grip, pole) {
     this.gun.updateMatrix();
@@ -471,18 +523,12 @@ export class Soldier {
   throwPose() {
     const t = Math.min(1, this.throwT / 0.8);
     const back = t < 0.55 ? t / 0.55 : 1 - (t - 0.55) / 0.45;
-    const dir = new THREE.Vector3(-0.6 + (t > 0.55 ? 1.8 * (t - 0.55) / 0.45 : 0), t < 0.55 ? 1 : 0.6, 0.15).normalize();
+    const dir = _v.set(-0.6 + (t > 0.55 ? 1.8 * (t - 0.55) / 0.45 : 0), t < 0.55 ? 1 : 0.6, 0.35).normalize();
     this.shR.quaternion.setFromUnitVectors(DOWN, dir);
-    this.elR.quaternion.setFromAxisAngle(_z, -back * 1.8);
-  }
-  limpArms(dt) {
-    const k = 1 - Math.exp(-dt * 6);
-    _q.setFromEuler(new THREE.Euler(0.9, 0, 0.6 * (this.deathDir || 1))); this.shL.quaternion.slerp(_q, k);
-    _q.setFromEuler(new THREE.Euler(-0.7, 0, 0.3)); this.shR.quaternion.slerp(_q, k);
-    _q.setFromEuler(new THREE.Euler(0, 0, 0.4)); this.elL.quaternion.slerp(_q, k); this.elR.quaternion.slerp(_q, k);
+    this.elR.quaternion.setFromAxisAngle(_z, back * 1.5);
   }
   fire() {
-    this.recoil = 1; this.flashT = 0.05;
+    this.recoil = 1; this.flashT = 0.05; this.boltT = 0;
     if (!this.flash) { this.flash = new THREE.Sprite(_flashMat()); this.flash.scale.setScalar(this.weapon === 'mg42' ? 26 : 20); const tp = this.gunInfo.tip; this.flash.position.set(tp[0] + 4, tp[1], tp[2]); this.gun.add(this.flash); }
   }
   // posición de la boca del arma en el mundo
@@ -502,7 +548,8 @@ export class Soldier {
 }
 const _z = new THREE.Vector3(0, 0, 1);
 const _pR = new THREE.Vector3(0, -0.6, 1), _pL = new THREE.Vector3(0, -1, -0.7);
-const _lowP = new THREE.Vector3(6, 6, 3), _aimP = new THREE.Vector3(4, 15.5, 7.5);
+const _rl = new THREE.Vector3(), _pouch = new THREE.Vector3(7, 2.5, -4);
+const _lowP = new THREE.Vector3(6, 5.5, 5.5), _aimP = new THREE.Vector3(4, 15.5, 7.5);
 let _fm = null;
 export function _flashMat() {
   if (_fm) return _fm;

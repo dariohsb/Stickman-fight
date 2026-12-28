@@ -29,6 +29,7 @@ function rayCapsule(o, d, a, b, r) {
   return best;
 }
 
+const _qd = new THREE.Quaternion(), _yd = new THREE.Vector3(0, 1, 0);
 export class Game {
   constructor(app, o) {
     this.app = app; this.engine = app.engine; this.scene = app.engine.scene; this.level = app.level; this.world = app.level.world;
@@ -198,7 +199,7 @@ export class Game {
       if (this.world.los(e, b.aimPoint(_v2))) { best = b; bs = c - d * 0.1; }
     }
     if (!best) return;
-    const dx = Math.cos(p.yaw), dz = Math.sin(p.yaw), killed = best.damage(130, this.player, dx, dz);
+    const dx = Math.cos(p.yaw), dz = Math.sin(p.yaw), killed = best.damage(130, this.player, dx, dz, 'body', 'melee');
     this.audio.thud(); this.shake = Math.min(1, this.shake + 0.35); this.hud.hit(false, killed); if (killed) this.audio.killmark();
     if (killed) this.onKill(best, this.player, 'body', 'melee');
   }
@@ -245,7 +246,7 @@ export class Game {
       }
       const n = dir.clone().negate();
       this.fx.impact(end, n, 'flesh'); this.audio.impact('flesh', end.x, end.y, end.z);
-      const killed = best.damage(dmg, shooter, dir.x, dir.z);
+      const killed = best.damage(dmg, shooter, dir.x, dir.z, zone);
       if (shooter.isPlayer) { this.p.stats.hits++; this.hud.hit(zone === 'head', killed); this.audio.hitmark(zone === 'head'); if (killed) this.audio.killmark(); }
       if (killed) this.onKill(best, shooter, zone);
       // sangre en el suelo detrás
@@ -267,7 +268,7 @@ export class Game {
     else if (by.isPlayer && b.team !== 'ally') popScore(zone === 'head' ? 'Tiro a la cabeza' : how === 'melee' ? 'Culatazo' : how === 'grenade' ? 'Granada' : 'Baja', zone === 'head' ? 125 : 100);
     // deja su arma en el suelo
     const key = b.weapon === 'mg42' ? null : b.weapon;
-    if (key) this.dropWeapon(key, b.pos.x + Math.cos(b.yaw) * 0.6, b.pos.z + Math.sin(b.yaw) * 0.6, Math.floor(WEAPONS[key].mag * (2 + Math.random() * 1.5)));
+    if (key) this.dropWeapon(key, b.pos.x + Math.cos(b.yaw) * 0.6, b.pos.z + Math.sin(b.yaw) * 0.6, Math.floor(WEAPONS[key].mag * (2 + Math.random() * 1.5)), 1.15);
     this.hud.kill(by.isPlayer, zone === 'head', b.team);
   }
   dropMatGet() { return this.dropMat || (this.dropMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 })); }
@@ -286,11 +287,12 @@ export class Game {
     r.setRenderTarget(prevRT);
     box.dispose(); geoC.dispose();
   }
-  dropWeapon(key, x, z, ammo) {
+  // drop: altura desde la que cae (se le escapa de las manos)
+  dropWeapon(key, x, z, ammo, drop = 0) {
     const gm = gunModel(key); const m = new THREE.Mesh(gm.geo, this.dropMatGet());
     m.scale.setScalar(SOLDIER_SCALE); const y = this.world.groundAt(x, z, 50);
     m.position.set(x, y + 0.05, z); m.rotation.set(0, Math.random() * 6, 0); m.rotateX(Math.PI / 2); m.castShadow = true;
-    this.scene.add(m); this.pickups.push({ key, x, z, y, ammo, m });
+    this.scene.add(m); const pk = { key, x, z, y, ammo, m }; if (drop) { pk.fall = drop; pk.vy = 0.6; pk.q = m.quaternion.clone(); pk.spin = Math.random() < 0.5 ? 1 : -1; m.position.y += drop; } this.pickups.push(pk);
     if (this.pickups.length > 24) { const o = this.pickups.shift(); this.scene.remove(o.m); }
   }
   // ---------------- granadas ----------------
@@ -352,7 +354,7 @@ export class Game {
       if (!this.world.los(c, ap)) continue;
       const dmg = 200 * big * Math.pow(1 - d / R, 1.4);
       if (a.isPlayer) { this.p.lastHit = owner && owner.isPlayer ? null : owner; this.p.lastZone = 'body'; this.p.lastHow = o.how || 'grenade'; this.p.damage(dmg * 0.7, p); }
-      else { const dir = ap.clone().sub(c).normalize(); const mine = owner && owner.isPlayer && a.team !== 'ally', k = a.damage(dmg, owner || null, dir.x, dir.z); if (mine) this.hud.hit(false, k); if (k) { if (mine) this.audio.killmark(); this.onKill(a, owner || {}, 'body', o.how || 'grenade'); } }
+      else { const dir = ap.clone().sub(c).normalize(); const mine = owner && owner.isPlayer && a.team !== 'ally', k = a.damage(dmg, owner || null, dir.x, dir.z, 'body', 'grenade'); if (mine) this.hud.hit(false, k); if (k) { if (mine) this.audio.killmark(); this.onKill(a, owner || {}, 'body', o.how || 'grenade'); } }
     }
     const dp = this.p.pos.distanceTo(p);
     this.shake = Math.min(1.5, this.shake + Math.max(0, 1.3 - dp / 25) * big);
@@ -426,6 +428,7 @@ export class Game {
     this.sprK = (this.sprK || 0) + ((p.sprint ? 1 : 0) - (this.sprK || 0)) * Math.min(1, dt * 6);
     const base = this.settings.fov || 72; cam.fov = (base + this.sprK * 5) / this.zoomK; cam.updateProjectionMatrix();
     e.vmCam.fov = 52 / Math.sqrt(this.zoomK); e.vmCam.updateProjectionMatrix();
+    for (const k of this.pickups) if (k.fall > 0) { k.vy -= 9.8 * dt; k.fall += k.vy * dt; if (k.fall <= 0) { k.fall = 0; } k.m.quaternion.copy(k.q).multiply(_qd.setFromAxisAngle(_yd, k.fall * k.spin)); k.m.position.y = k.y + 0.05 + k.fall; }
     for (const b of this.bots) b.model.lod(Math.hypot(b.pos.x - eye.x, b.pos.z - eye.z));
     // escucha
     this.audio.listener.x = eye.x; this.audio.listener.y = eye.y; this.audio.listener.z = eye.z; this.audio.listener.yaw = p.yaw;

@@ -140,8 +140,8 @@ export class Bot {
   // estado que se pasa al modelo: el mismo objeto cada fotograma (antes uno nuevo por soldado y fotograma)
   mstate(dead, crouch, aim, alert) {
     const s = this._ms || (this._ms = {}); s.x = this.pos.x; s.y = this.pos.y; s.z = this.pos.z; s.yaw = this.yaw; s.t = this.g.time;
-    if (dead) { s.dead = true; s.hitDir = this.hitDir; s.pitch = s.vx = s.vz = s.crouch = s.aim = s.reload = s.alert = undefined; }
-    else { s.dead = undefined; s.hitDir = undefined; s.pitch = this.pitch; s.vx = this.vel.x; s.vz = this.vel.z; s.crouch = crouch; s.aim = aim; s.reload = this.reloadT > 0; s.alert = alert; }
+    if (dead) { s.dead = true; s.hit = this.hit; s.world = this.g.world; s.pitch = s.vx = s.vz = s.crouch = s.aim = s.reload = s.alert = undefined; }
+    else { s.dead = undefined; s.pitch = this.pitch; s.vx = this.vel.x; s.vz = this.vel.z; s.crouch = crouch; s.aim = aim; s.reload = this.reloadT > 0; s.alert = alert; }
     return s;
   }
   // ---------- actualización ----------
@@ -389,18 +389,17 @@ export class Bot {
     if (this.team === 'axis') g.radio(null, '¡Granada!', true); else g.radio(this.name, '¡Granada fuera!');
     g.later(0.55, () => { if (this.alive) g.throwGrenade(this, this.team === 'axis' ? 'stick' : 'mk2', p); });
   }
-  damage(n, from, dirx, dirz) {
+  damage(n, from, dirx, dirz, zone = 'body', how = 'gun') {
     if (!this.alive) return false;
     if (this.follow != null) n *= 0.35; // la escuadra de la campaña aguanta más: acompaña al jugador toda la misión
     this.hp -= n; this.hitT = 0.12; this.aware = 1.5; this.suppress = Math.min(1.5, this.suppress + 0.5);
     if (from && from.pos && from.team !== this.team) { this.attacker = from; this.attackT = this.g.time; if (this.last) this.last.copy(from.pos); else this.last = from.pos.clone(); this.lastSeenT = this.g.time; if (this.state !== 'combat') { this.state = 'combat'; this.phaseT = 0.3; } if (!this.target) this.target = from;
       // le dan por donde su cobertura no tapa: hay que cambiar de sitio
       if (this.cover && !this.path) { const c = this.cover, dx = from.pos.x - this.pos.x, dz = from.pos.z - this.pos.z; if ((dx * -c.nx + dz * -c.nz) / (Math.hypot(dx, dz) || 1) < 0.2) { this.coverBad = true; this.repathT = 0; } } }
-    this.model.recoil = 1.5;
+    this.model.flinch(dirx, dirz, Math.min(1.3, 0.55 + n / 90));
     if (this.hp <= 0) {
       this.alive = false; this.dropCover(); // (soltarla ya: al retirar el cuerpo podría ser de otro)
-      // cae hacia atrás si le dan de frente
-      const fwd = Math.cos(this.yaw) * dirx + Math.sin(this.yaw) * dirz; this.hitDir = fwd < 0 ? 1 : -1;
+      this.hit = { x: dirx, z: dirz, zone, how }; // para la caída
       return true;
     }
     return false;
