@@ -91,7 +91,10 @@ export class Pipeline {
       // resplandor solo en lo muy brillante (fuego, sol, fogonazos) y de radio corto: no vela la imagen
       const b = this.bloom = new Bloom(new THREE.Vector2(256, 256), 0.2, 0.22, 2.6);
       // tope a lo que entra en el resplandor: un brillo de sol en un charco no puede convertirse en una mancha enorme
-      const hp = b.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('gl_FragColor = mix( outputColor, texel, alpha );', 'gl_FragColor = min( mix( outputColor, texel, alpha ), vec4( 4.0 ) );');
+      const hp = b.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('gl_FragColor = mix( outputColor, texel, alpha );', 'gl_FragColor = min( mix( outputColor, texel, alpha ), vec4( 4.0 ) );')
+        // cuatro lecturas que promedian 4x4 píxeles: un brillo pequeño no parpadea al moverse
+        .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse; uniform vec2 px;').replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = 0.25 * ( min( texture2D( tDiffuse, vUv + px ), vec4( 16.0 ) ) + min( texture2D( tDiffuse, vUv - px ), vec4( 16.0 ) ) + min( texture2D( tDiffuse, vUv + vec2( px.x, - px.y ) ), vec4( 16.0 ) ) + min( texture2D( tDiffuse, vUv + vec2( - px.x, px.y ) ), vec4( 16.0 ) ) );');
+      b.highPassUniforms.px = hp.uniforms.px = { value: new THREE.Vector2() };
       if (r11) for (const t of [b.renderTargetBright, ...b.renderTargetsHorizontal, ...b.renderTargetsVertical]) { t.texture.format = THREE.RGBFormat; t.texture.type = THREE.UnsignedInt101111Type; }
     }
     if (q.smaa) { this.smaa = new SMAAPass(); this.out2 = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }); }
@@ -122,7 +125,9 @@ export class Pipeline {
     w = Math.max(1, Math.floor(w * this.pr)); h = Math.max(1, Math.floor(h * this.pr));
     this.readBuffer.setSize(w, h); this.out.setSize(w, h); if (this.out2) this.out2.setSize(w, h);
     if (this.ao) this.ao.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1)); // a media resolución: sin diferencia visible
-    if (this.bloom) this.bloom.setSize(w, h); if (this.smaa) this.smaa.setSize(w, h); if (this.rays) this.rays.setSize(w, h);
+    if (this.bloom) this.bloom.setSize(w >> 1, h >> 1); // el resplandor es un difuminado: desde un cuarto de resolución se ve igual y cuesta cuatro veces menos
+    if (this.bloom) this.bloom.highPassUniforms.px.value.set(1 / w, 1 / h);
+    if (this.smaa) this.smaa.setSize(w, h); if (this.rays) this.rays.setSize(w, h);
   }
   // modo de ahorro (equipos que no llegan ni con la resolución mínima): sin oclusión y con la mitad de muestras
   setLite(on) {

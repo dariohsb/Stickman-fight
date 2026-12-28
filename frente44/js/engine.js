@@ -206,7 +206,7 @@ function installAtmosphere(sunDir) {
   if (S.lights_fragment_begin.includes(L)) S.lights_fragment_begin = S.lights_fragment_begin.replace(L, L + '\n #ifdef USE_FOG\n directLight.color *= vCloud;\n #endif');
 }
 
-// rayos de sol a media resolución (en cada eje): lo brillante cerca del sol se difumina en dirección radial
+// rayos de sol a un tercio de resolución (en cada eje): lo brillante cerca del sol se difumina en dirección radial
 class RaysPass extends Pass {
   constructor(grade) {
     super(); this.needsSwap = false; this.grade = grade;
@@ -217,16 +217,16 @@ class RaysPass extends Pass {
       fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 sunUV; uniform float aspect, time; varying vec2 vUv;
         float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
         void main(){
-          vec2 st = (sunUV - vUv) / 22.0, uv = vUv + st * h(vUv * 731.0 + time); float acc = 0.0, dec = 1.0;
-          for (int i = 0; i < 22; i++) {
+          vec2 st = (sunUV - vUv) / 14.0, uv = vUv + st * h(vUv * 731.0 + time); float acc = 0.0, dec = 1.0;
+          for (int i = 0; i < 14; i++) {
             uv += st; vec3 s = texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb;
-            acc += smoothstep(0.9, 1.0, dot(s, vec3(0.3, 0.55, 0.15))) * exp(-length((uv - sunUV) * vec2(aspect, 1.0)) * 4.0) * dec; dec *= 0.96;
+            acc += smoothstep(0.9, 1.0, dot(s, vec3(0.3, 0.55, 0.15))) * exp(-length((uv - sunUV) * vec2(aspect, 1.0)) * 4.0) * dec; dec *= 0.938;
           }
-          gl_FragColor = vec4(acc / 22.0, 0.0, 0.0, 1.0);
+          gl_FragColor = vec4(acc / 14.0, 0.0, 0.0, 1.0);
         }`, depthTest: false, depthWrite: false });
     this.fsq = new FullScreenQuad(this.mat); grade.uniforms.tRays.value = this.rt.texture;
   }
-  setSize(w, h) { this.rt.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1)); }
+  setSize(w, h) { this.rt.setSize(Math.max(1, Math.round(w / 3)), Math.max(1, Math.round(h / 3))); }
   render(renderer, writeBuffer, readBuffer) {
     const u = this.grade.uniforms, on = u.rays.value > 0 && u.rayAmt.value > 0.001;
     u.useRays.value = on ? 1 : 0; if (!on) return; // sin el sol en pantalla no cuesta nada

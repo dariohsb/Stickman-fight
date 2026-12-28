@@ -185,6 +185,7 @@ function buildBody(team, v, key) {
       const beard = Math.max(0, Math.min(1, (3.9 - y) / 1.2)) * (1 - G2(y - 2.1, z, 0.75, 1.7)); c.lerp(ST, beard * stub);
       if (!LOW) c.lerp(LP, 0.85 * G2(y - 2.1, z, 0.62, 1.55)); if (!LOW && Math.abs(y - 2.12) < 0.12 && az < 1.7) c.multiplyScalar(0.45); // labios y su línea
       c.lerp(HK, (LOW ? 0.5 : 1) * G2(y - 6.95, az - 2.2, 0.8, 1.2)); if (!LOW) c.lerp(HK, 0.6 * G2(y - 3.55, az - 0.7, 0.35, 0.6)); // cuencas y ventanas de la nariz
+      if (!LOW) { c.multiplyScalar(1 - 0.2 * G2(y - 2.9 - (2.0 - az) * 0.9, az - 2.0, 0.34, 0.9)); c.multiplyScalar(1 - 0.16 * G2(y - 4.0, az - 3.9, 1.3, 0.8)); c.multiplyScalar(1 - 0.22 * G2(y - 6.0, az - 2.2, 0.28, 1.1)); c.r *= 1 + 0.09 * G2(y - 4.3, z, 0.8, 1.0); } // surco de la nariz a la boca, pómulos, ojeras y punta de la nariz
       if (y > 7.65 && y < 8.5 && az > 0.7 && az < 3.7) c.copy(H).multiplyScalar(0.7);
     } else if (y > 5.4 + Math.max(0, x + 1) * 0.6 || (y > 3.6 && x < -2.2)) c.copy(H);
     // sombra bajo cejas, pómulos y mandíbula, y algo de polvo y tizne de la batalla
@@ -337,12 +338,12 @@ function legIK(hip, knee, ank, x, y, z, hz, pt, out) {
 
 // detalle de tela: variación de tono y trama fina sobre el color por vértice (programa compartido)
 function clothDetail(mat) {
-  mat.customProgramCacheKey = () => 'cloth5';
+  mat.customProgramCacheKey = () => 'cloth6';
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCP; varying float vGun, vSkin;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCP = position; vGun = skinIndex.y / 255.0; vSkin = skinIndex.z / 255.0;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vCP; varying float vGun, vSkin; vec3 cloG = vec3(0.0);
-      float cH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+      float cH(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
       // ruido de valor con su gradiente exacto (yzw): un solo cálculo da el tono y el relieve
       vec4 cN(vec3 p) { vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
         float a = cH(i), b = cH(i + vec3(1,0,0)), c = cH(i + vec3(0,1,0)), d = cH(i + vec3(1,1,0)), e = cH(i + vec3(0,0,1)), g = cH(i + vec3(1,0,1)), h = cH(i + vec3(0,1,1)), k = cH(i + vec3(1,1,1));
@@ -352,7 +353,8 @@ function clothDetail(mat) {
       .replace('#include <color_fragment>', `#include <color_fragment>
       { float tz = length(vViewPosition), hard = max(vGun, vSkin), n = 0.5, weave = 0.0;
         // piel, metal y todo lo lejano no llevan trama: se ahorran los dos ruidos
-        if (hard < 0.9 && tz < 30.0) { vec4 n1 = cN(vCP * vec3(0.4, 0.26, 0.4)), n2 = cN(vCP * 1.1 + 7.0); float nr = 1.0 - smoothstep(8.0, 22.0, tz); n = mix(n1.x * 0.6 + n2.x * 0.4, 0.5, smoothstep(20.0, 30.0, tz));
+        if (hard < 0.9 && tz < 30.0) { vec4 n1 = cN(vCP * vec3(0.4, 0.26, 0.4)), n2 = vec4(0.5, 0.0, 0.0, 0.0); if (tz < 14.0) n2 = mix(cN(vCP * 1.1 + 7.0), n2, smoothstep(9.0, 14.0, tz)); // el grano fino, solo de cerca
+          float nr = 1.0 - smoothstep(8.0, 22.0, tz); n = mix(n1.x * 0.6 + n2.x * 0.4, 0.5, smoothstep(20.0, 30.0, tz));
           cloG = (n1.yzw * vec3(0.4, 0.26, 0.4) + n2.yzw * 0.33) * (1.0 - hard) * nr; weave = sin(vCP.x * 9.0 + vCP.y * 9.0) * sin(vCP.y * 9.0 - vCP.z * 9.0) * nr; }
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.33))) * vec3(1.62, 1.66, 1.62), uFar * 0.75); diffuseColor.rgb *= mix(0.74 + n * 0.42 + weave * 0.045, 1.0, hard); }`)
       // arrugas y bultos de la tela: relieve sacado del gradiente del mismo ruido (sin texturas ni ruido extra)

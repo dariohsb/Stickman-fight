@@ -223,9 +223,11 @@ export function buildLevel(engine, T, q) {
           vec4 cB = texture2D(mapB, uA); cB.rgb *= 1.0 + (vMac.z - 0.5) * 0.3;
           cT += cB * w.y;
           // charcos en el barro: más oscuros, lisos y reflejan el cielo
-          float pn = atmN(vW * 0.21) * 0.65 + atmN(vW * 0.63 + 5.3) * 0.35, dW = smoothstep(0.55, 0.9, w.y);
+          float dW = smoothstep(0.55, 0.9, w.y);
+          if (dW > 0.0) { // (sin barro de sobra no hay charco: se ahorran los dos ruidos)
+          float pn = atmN(vW * 0.21) * 0.65 + atmN(vW * 0.63 + 5.3) * 0.35;
           dW *= smoothstep(0.985, 0.998, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)); // el agua no se queda en las cuestas
-          wet = smoothstep(0.5, 0.62, pn) * dW; pud = smoothstep(0.61, 0.69, pn) * dW;
+          wet = smoothstep(0.5, 0.62, pn) * dW; pud = smoothstep(0.61, 0.69, pn) * dW; }
         }
         if (hC) cT += texture2D(mapC, uC) * w.z;
         diffuseColor *= cT;
@@ -249,7 +251,7 @@ export function buildLevel(engine, T, q) {
         if (hC) nT += texture2D(nC, uC) * w.z; nT = mix(vec4(0.5, 0.5, 1.0, 0.92), nT, nk); }
         float roughnessFactor = mix(mix(roughness * nT.a, 0.45, wet), 0.06, pud);`)
       // el agua turbia de un charco refleja un cielo apagado, no el azul puro
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n if (pud > 0.0) { float rl = dot(radiance, vec3(0.3, 0.55, 0.15)); radiance = mix(radiance, vec3(rl) * vec3(1.06, 1.0, 0.9), pud * 0.72); }')
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n if (pud > 0.0) { float rl = dot(radiance, vec3(0.3, 0.55, 0.15)); radiance = mix(radiance, vec3(rl) * vec3(1.06, 1.0, 0.9), pud * 0.72); }\n if (hC) { float il = dot(iblIrradiance, vec3(0.3, 0.55, 0.15)), rl = dot(radiance, vec3(0.3, 0.55, 0.15)); iblIrradiance = mix(iblIrradiance, vec3(il) * vec3(1.02, 1.0, 0.95), w.z * 0.6); radiance = mix(radiance, vec3(rl) * vec3(1.02, 1.0, 0.95), w.z * 0.6); } // las juntas de los adoquines salían de un azul irreal')
       .replace('#include <normal_fragment_maps>', `
         vec3 mapN = nT.xyz * 2.0 - 1.0;
         mapN.xy *= normalScale * (1.0 - pud * 0.92) * (1.0 - 0.45 * w.x); // el césped es blando: con todo el relieve parecía plástico ondulado
@@ -1008,9 +1010,9 @@ export function buildLevel(engine, T, q) {
   // en verdes, azules y rojos desvaídos, con la pintura gastada donde la madera tiene más relieve
   const wpVS = (sh) => sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP3;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP3 = (modelMatrix * vec4(position, 1.0)).xyz;');
   { const prev = MATS.plaster.onBeforeCompile; MATS.plaster.customProgramCacheKey = () => 'plasterTint';
-    MATS.plaster.onBeforeCompile = (sh) => { prev(sh); sh.vertexShader = wpVS(sh);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP3;').replace('#include <color_fragment>', `#include <color_fragment>
-        { float n1 = atmN(vWP3.xz * 0.045 + 2.3), n2 = atmN(vWP3.xz * 0.06 + 7.1), hV = atmN(vWP3.xz * 0.21 + vWP3.y * 0.13);
+    MATS.plaster.onBeforeCompile = (sh) => { prev(sh); sh.vertexShader = wpVS(sh).replace('#include <common>', '#include <common>\nvarying vec2 vTone;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvTone = vec2(atmN(vWP3.xz * 0.045 + 2.3), atmN(vWP3.xz * 0.06 + 7.1));'); // el tono cambia cada 20 m: por vértice
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP3; varying vec2 vTone;').replace('#include <color_fragment>', `#include <color_fragment>
+        { float n1 = vTone.x, n2 = vTone.y, hV = atmN(vWP3.xz * 0.21 + vWP3.y * 0.13);
           vec3 tint = mix(vec3(1.03, 0.98, 0.9), vec3(1.08, 0.94, 0.74), smoothstep(0.35, 0.75, n1));
           tint = mix(tint, vec3(0.95, 0.96, 0.96), smoothstep(0.55, 0.85, n2) * 0.85);
           diffuseColor.rgb *= tint * (0.94 + hV * 0.1); }`); }; }
@@ -1029,8 +1031,8 @@ export function buildLevel(engine, T, q) {
         diffuseColor.rgb *= 0.86 + 0.22 * n - 0.25 * smoothstep(0.35, 0.0, hy) * n; }`); detailMap(sh, 3.9, 0.35, MATS.inner.map); };
   // tejas: cada hilera cambia de tono, y con los años salen musgo, líquenes y manchas oscuras; cada casa tiene su color
   for (const k of ['roof', 'slate']) { MATS[k].customProgramCacheKey = () => 'roofOld';
-    MATS[k].onBeforeCompile = (sh) => { sh.vertexShader = wpVS(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP3;').replace('#include <color_fragment>', `#include <color_fragment>
-      { float big = atmN(vWP3.xz * 0.055 + 3.7), mid = atmN(vWP3.xz * 0.8 + vWP3.y), fine = atmN(vWP3.xz * 4.3 + vWP3.y * 3.1);
+    MATS[k].onBeforeCompile = (sh) => { sh.vertexShader = wpVS(sh).replace('#include <common>', '#include <common>\nvarying float vTone;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvTone = atmN(vWP3.xz * 0.055 + 3.7);'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP3; varying float vTone;').replace('#include <color_fragment>', `#include <color_fragment>
+      { float big = vTone, mid = atmN(vWP3.xz * 0.8 + vWP3.y), fine = atmN(vWP3.xz * 4.3 + vWP3.y * 3.1);
         float g = dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15));
         diffuseColor.rgb = mix(vec3(g) * vec3(1.25, 0.98, 0.8), diffuseColor.rgb, 0.52 + big * 0.42) * (0.62 + 0.5 * fine) * (1.0 - 0.35 * smoothstep(0.5, 0.85, mid));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.115, 0.05) * (0.6 + fine), smoothstep(0.52, 0.8, mid * 0.6 + fine * 0.42) * 0.6); }`); }; } // (sin detalle fino: un tejado nunca se ve a menos de tres metros)
