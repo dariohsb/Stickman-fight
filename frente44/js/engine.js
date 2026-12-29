@@ -147,7 +147,7 @@ function installAtmosphere(sunDir) {
     #else
       uniform float fogNear; uniform float fogFar;
     #endif
-    ${noise}
+    uniform sampler2D tNz; float atmN(vec2 p) { return texture2D(tNz, p * 0.015625).r; } // horneado (ver noise.js); quien lo use pone tNz
     varying float vCloud;
   #endif`;
   S.fog_fragment = `#ifdef USE_FOG
@@ -156,7 +156,7 @@ function installAtmosphere(sunDir) {
       float fH = max(0.0, (vFogWP.y + cameraPosition.y) * 0.5 + 2.0);
       float fDen = fogDensity * (0.6 + 0.7 * exp(-fH * 0.08));
       float fogFactor = 1.0 - exp(- fDen * fDen * fD * fD);
-      float fSun = pow(max(dot(fDir, ${sun}), 0.0), 6.0);
+      float fSun = max(dot(fDir, ${sun}), 0.0); fSun *= fSun; fSun *= fSun * fSun;
       // bruma azulada a lo lejos y dorada hacia el sol: da profundidad y separa los planos
       vec3 fCol = mix(mix(fogColor, vec3(0.5, 0.62, 0.78), 0.55 * smoothstep(20.0, 260.0, fD)), vec3(1.0, 0.76, 0.5), fSun * 0.65);
       gl_FragColor.rgb = mix(gl_FragColor.rgb, fCol, fogFactor);
@@ -293,20 +293,20 @@ const GradeShader = {
 export class Engine {
   constructor(canvas) {
     this.canvas = canvas;
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance', stencil: false });
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.15;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
-    // para la sombra basta el cuerpo ligero: los soldados cambian de malla solo mientras se dibuja el mapa de sombras
-    { const base = r.shadowMap.render, was = []; this.shadowSwap = new Set();
-      r.shadowMap.render = (...a) => { was.length = 0; for (const m of this.shadowSwap) { was.push(m, m.geometry); m.geometry = m.userData.shadowGeo; } try { base.apply(r.shadowMap, a); } finally { for (let i = 0; i < was.length; i += 2) was[i].geometry = was[i + 1]; } }; }
-    this.scene = new THREE.Scene(); this.scene.userData.shadowSwap = this.shadowSwap;
+    // aviso justo después de las sombras y antes de la escena (ver Pipeline.render)
+    { const base = r.shadowMap.render; r.shadowMap.render = (...a) => { base.apply(r.shadowMap, a); const h = this.afterShadow; if (h) { this.afterShadow = null; h(); } }; }
+    this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(72, 1, 0.05, 900);
     this.scene.add(this.camera);
     // arma en primera persona: escena aparte encima de todo (no atraviesa paredes)
     this.vmScene = new THREE.Scene();
     this.vmCam = new THREE.PerspectiveCamera(52, 1, 0.01, 10);
     this.vmScene.add(this.vmCam);
+    this.vm = { scene: this.vmScene, cam: this.vmCam, after: (h) => { this.afterShadow = h; } };
     this.q = QUALITY.alta;
     this.fovBase = 72;
     this.frame = 0; this.resScale = 1; this.ftAvg = 16.7; this.adaptT = 0; this.dynRes = true;
@@ -438,7 +438,9 @@ export class Engine {
     if (s > top + 0.001) { this.adaptT = 0; this.resScale = top; this.resize(); return; } // ha cambiado la prioridad o la pantalla
     if (s > 1 && r > 1.07) { this.supWait = Math.min(400, (this.supWait || 12) * (this.sinceUp < 20 ? 3 : 1.5)); this.sinceDown = this.adaptT = 0; this.resScale = r > 1.5 ? 1 : Math.max(1, s - 0.17); this.resize(); return; }
     // primero se recortan detalles poco visibles (sombras menos frecuentes, hierba más cerca); luego la resolución
-    if (r > 1.26) {
+    // (antes se conformaba con 48 fps: ahora actúa en cuanto baja de unos 55, empezando por lo que no se nota)
+    const lim = pri === 'nitidez' ? 1.26 : d < 1 ? 1.1 : 1.17, slow = r > lim;
+    if (slow) {
       if (this.sinceUp < 8) this.upWait = Math.min(60, (this.upWait || 4) * 2);
       if (r > 1.7) { d = Math.max(d + 1, 2); s = Math.max(min, s * Math.max(0.7, 1.1 / Math.sqrt(r))); if (this.resScale <= min + 0.01) d = 3; if (this.detailCut >= 3) s = Math.max(floor, Math.min(s, this.resScale - 0.1)); }
       else if (d < 1) d = 1; else if (pri === 'nitidez' && d < 2) d = 2; else if (s > min + 0.001) s = Math.max(min, s - 0.08); else if (d < 3) d++; else if (s > floor) s = Math.max(floor, s - 0.08); else { this.adaptT = 0; return; }
@@ -447,7 +449,7 @@ export class Engine {
       if (s < min - 0.001) s = Math.min(min, s + 0.05); else if (d >= 3) d = 2; else if (pri === 'nitidez' && s < 1) s = Math.min(1, s + 0.05); else if (d >= 2) d = 1; else if (s < 1) s = Math.min(1, s + 0.05); else if (d > 0) d = 0; else if (s < top - 0.01 && Math.min(this.sinceUp, this.sinceDown) > (this.supWait || 12)) s = Math.min(top, s + 0.17); else { this.sinceDown += this.adaptT; this.adaptT = 0; return; }
       this.sinceUp = 0;
     } else { this.sinceDown = (this.sinceDown || 0) + this.adaptT; this.adaptT = 0; return; }
-    if (r > 1.26) this.sinceDown = 0; else this.sinceDown += this.adaptT;
+    if (slow) this.sinceDown = 0; else this.sinceDown += this.adaptT;
     this.adaptT = 0; this.detailCut = d; this.applyCut();
     if (Math.abs(s - this.resScale) > 0.01) { this.resScale = s; this.resize(); }
   }
@@ -480,12 +482,7 @@ export class Engine {
     }
     if (g) { g.uniforms.time.value = (g.uniforms.time.value + dt * 7.3) % 100; g.uniforms.hurt.value = fx.hurt || 0; g.uniforms.flash.value = fx.flash || 0; }
     if (this.dust && this.dust.visible) { const u = this.dust.material.uniforms; u.uT.value += dt; u.uPx.value = this.scenePr || 1; }
-    this.composer.render(dt, fx.viewmodel && this.vmMask ? { mask: this.vmMask, scene: this.vmScene, cam: this.vmCam } : null);
-    if (fx.viewmodel) {
-      const r = this.renderer; r.autoClear = false; r.clearDepth();
-      // el arma se dibuja directamente con su propio mapeo de tonos
-      r.render(this.vmScene, this.vmCam); r.autoClear = true;
-    }
+    this.composer.render(dt, fx.viewmodel ? this.vm : null);
   }
 }
 const _sp = new THREE.Vector3();

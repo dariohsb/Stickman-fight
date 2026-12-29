@@ -132,7 +132,7 @@ export class Ragdoll {
       bone(a, b, _q2); hip.quaternion.copy(_qp).invert().multiply(_q2); bone(b, c, _q); kn.quaternion.copy(_q2.invert()).multiply(_q);
       an.rotation.set(0, 0, an.rotation.z + (-0.5 - an.rotation.z) * 0.08); // el pie queda caído
     }
-    S.skin.boundingSphere.center.set(p[M * 3], p[M * 3 + 1], p[M * 3 + 2]);
+    S.mid.set(p[M * 3], p[M * 3 + 1], p[M * 3 + 2]);
   }
   update(dt) {
     if (this.done) return;

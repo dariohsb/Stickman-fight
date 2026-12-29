@@ -1,6 +1,8 @@
 // Soldados: esqueleto articulado con piezas fusionadas (color por vértice), uniformes de 1944,
 // cinemática inversa de brazos para sujetar el arma y caída animada al morir
 import * as THREE from 'three';
+import { noise3, N3 } from './noise.js';
+import { SoldierBatch } from './soldierbatch.js';
 import { Ragdoll } from './ragdoll.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -337,19 +339,13 @@ function legIK(hip, knee, ank, x, y, z, hz, pt, out) {
 }
 
 // detalle de tela: variación de tono y trama fina sobre el color por vértice (programa compartido)
-function clothDetail(mat) {
-  mat.customProgramCacheKey = () => 'cloth6';
+function clothDetail(mat, batch) {
+  mat.customProgramCacheKey = () => 'cloth8';
   mat.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCP; varying float vGun, vSkin;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCP = position; vGun = skinIndex.y / 255.0; vSkin = skinIndex.z / 255.0;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCP; varying float vGun, vSkin; flat varying vec4 vTone;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvColor.rgb *= vColor.rgb; vCP = position; vGun = skin.y / 255.0; vSkin = skin.z / 255.0; vTone = texelFetch(tSoldier, ivec2(45, gl_DrawID), 0);'); batch().patch(sh);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vCP; varying float vGun, vSkin; vec3 cloG = vec3(0.0);
-      float cH(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-      // ruido de valor con su gradiente exacto (yzw): un solo cálculo da el tono y el relieve
-      vec4 cN(vec3 p) { vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
-        float a = cH(i), b = cH(i + vec3(1,0,0)), c = cH(i + vec3(0,1,0)), d = cH(i + vec3(1,1,0)), e = cH(i + vec3(0,0,1)), g = cH(i + vec3(1,0,1)), h = cH(i + vec3(0,1,1)), k = cH(i + vec3(1,1,1));
-        float k1 = b - a, k2 = c - a, k3 = e - a, k4 = a - b - c + d, k5 = a - c - e + h, k6 = a - b - e + g, k7 = -a + b + c - d + e - g - h + k;
-        return vec4(a + k1 * u.x + k2 * u.y + k3 * u.z + k4 * u.x * u.y + k5 * u.y * u.z + k6 * u.z * u.x + k7 * u.x * u.y * u.z,
-          du * vec3(k1 + k4 * u.y + k6 * u.z + k7 * u.y * u.z, k2 + k5 * u.z + k4 * u.x + k7 * u.z * u.x, k3 + k6 * u.x + k5 * u.y + k7 * u.x * u.y)); }`)
+      ${N3} // ruido de valor con su gradiente (yzw): una lectura da el tono y el relieve`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       { float tz = length(vViewPosition), hard = max(vGun, vSkin), n = 0.5, weave = 0.0;
         // piel, metal y todo lo lejano no llevan trama: se ahorran los dos ruidos
@@ -364,15 +360,15 @@ function clothDetail(mat) {
       // el arma: más lisa y algo metálica (antes era otra malla con su propio material)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(mix(roughnessFactor, 0.5, vGun), 0.62, vSkin);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, 0.35, vGun);')
-      .replace('#include <common>', '#include <common>\nuniform float uRim, uFogK, uFar;')
+      .replace('#include <common>', '#include <common>\nflat varying vec4 vTone; // contorno, niebla, aclarado de lejos y destello al recibir un tiro\n#define uRim vTone.x\n#define uFogK vTone.y\n#define uFar vTone.z')
       // luz de contorno: separa la silueta del fondo (más fuerte cuanto más lejos)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      { float fr = 1.0 - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vec3(0.95, 0.9, 0.8) * pow(fr, 1.8) * uRim * smoothstep(3.0, 26.0, length(vViewPosition)); }`)
+      { float fr = 1.0 - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vec3(0.95, 0.9, 0.8) * pow(fr, 1.8) * uRim * smoothstep(3.0, 26.0, length(vViewPosition)); totalEmissiveRadiance.r += vTone.w; }`)
       // la niebla afecta menos a los soldados para que se distingan a distancia
       .replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace('float fogFactor = 1.0 - exp(- fDen * fDen * fD * fD);', 'float fogFactor = (1.0 - exp(- fDen * fDen * fD * fD)) * uFogK;'));
-    sh.uniforms.uRim = mat.userData.uRim; sh.uniforms.uFogK = mat.userData.uFogK; sh.uniforms.uFar = mat.userData.uFar;
+    sh.uniforms.tN3 = { value: noise3() };
   };
-  mat.userData.uRim = { value: 0.12 }; mat.userData.uFogK = { value: 1 }; mat.userData.uFar = { value: 0 };
+  return mat;
 }
 
 // cada combinación de bando, arma y variante se construye una sola vez, pero cuesta decenas de ms: si se deja para cuando
@@ -383,16 +379,20 @@ export function warmSoldiers(scene, ms = 0) {
   const t0 = performance.now(); while (KINDS.length) { const [team, weapon, seed] = KINDS.shift(); new Soldier(scene, { team, weapon, seed }).dispose(scene); if (performance.now() - t0 >= ms) break; }
   return KINDS.length > 0;
 }
-// cada vértice sigue a un solo hueso: se lee una matriz de huesos en vez de cuatro
-Object.assign(THREE.ShaderChunk, { skinbase_vertex: '#ifdef USE_SKINNING\n mat4 boneMatX = getBoneMatrix( skinIndex.x );\n#endif', skinning_vertex: '#ifdef USE_SKINNING\n transformed = ( bindMatrixInverse * ( boneMatX * ( bindMatrix * vec4( transformed, 1.0 ) ) ) ).xyz;\n#endif', skinnormal_vertex: '#ifdef USE_SKINNING\n objectNormal = ( bindMatrixInverse * ( boneMatX * ( bindMatrix * vec4( objectNormal, 0.0 ) ) ) ).xyz;\n#endif' });
+// la malla que dibuja a todos (una por escena)
+function batchOf(scene) {
+  let b = scene.userData.soldiers; if (b) return b;
+  b = scene.userData.soldiers = new SoldierBatch(clothDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 }), () => b));
+  scene.add(b); scene.onBeforeRender = () => b.sync(); return b;
+}
 export class Soldier {
   constructor(scene, o) {
     this.team = o.team; this.weapon = o.weapon || 'kar98';
     const P = bodyParts(o.team, (o.seed || 0) % 6);
-    const mat = this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 }); clothDetail(mat);
+    const batch = this.batch = batchOf(scene); this.tone = [0.12, 1, 0, 0];
     const g = this.g = new THREE.Group(), root = this.root = new THREE.Group(), body = this.body = new THREE.Group();
     g.add(root); root.add(body); root.scale.setScalar(U);
-    this.meshes = []; this.shadowOn = true;
+    this.shadowOn = true;
     const piv = (parent, x, y, z) => { const p = new THREE.Bone(); p.position.set(x, y, z); parent.add(p); return p; };
     // el cuerpo es una sola malla con piel rígida (cada vértice sigue a un hueso): 1 llamada de dibujo en vez de 11
     const bodyB = new THREE.Bone(); body.add(bodyB);
@@ -411,32 +411,27 @@ export class Soldier {
     this.gun = new THREE.Bone(); this.spine.add(this.gun); parts.push(['gun', this.gun]);
     const bones = [bodyB, this.spine, this.head, this.hipL, this.hipR, this.kneeL, this.kneeR, this.shL, this.shR, this.elL, this.elR, this.gun, this.helm, this.ankL, this.ankR];
     g.updateMatrixWorld(true);
-    // geometría con piel (una por variante y nivel de detalle, compartida por todos los soldados iguales): vértices indexados
-    // y comprimidos (32 bytes) con [hueso, dureza, piel] en skinIndex
+    // geometría (una por variante y nivel de detalle, compartida por todos los soldados iguales): vértices indexados y
+    // comprimidos (28 bytes) con [hueso, dureza, piel] en skin
     const skinGeo = (P) => {
       const ck = 'skin_' + this.weapon; if (P[ck]) return P[ck];
       const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), m = new THREE.Matrix4(), nm = new THREE.Matrix3(), list = parts.map(([key, bone]) => [key === 'gun' ? gm.geo : P[key], bones.indexOf(bone), key === 'gun', bone]);
       let nv = 0, ni = 0; for (const [g] of list) { nv += g.attributes.position.count; ni += g.index.count; }
-      const pos = new Float32Array(nv * 3), nor = new Int16Array(nv * 4), col = new Uint16Array(nv * 4), sk = new Uint8Array(nv * 4), idx = new (nv < 65536 ? Uint16Array : Uint32Array)(ni); let v = 0, k = 0;
+      const pos = new Float32Array(nv * 3), nor = new Int16Array(nv * 4), col = new Uint8Array(nv * 4), sk = new Uint8Array(nv * 4), idx = new (nv < 65536 ? Uint16Array : Uint32Array)(ni); let v = 0, k = 0;
       for (const [g, bi, isGun, bone] of list) { const pa = g.attributes.position, na = g.attributes.normal, ca = g.attributes.color.array, mt = g.attributes.mt.array, ia = g.index.array, v0 = v; m.multiplyMatrices(inv, bone.matrixWorld); nm.getNormalMatrix(m);
         for (let i = 0; i < pa.count; i++, v++) {
           _v.fromBufferAttribute(pa, i).applyMatrix4(m); pos[v * 3] = _v.x; pos[v * 3 + 1] = _v.y; pos[v * 3 + 2] = _v.z;
           // oclusión por altura: piernas y botas más en sombra que el pecho (da volumen a la figura; el arma no)
-          const ao = isGun ? 1 : 0.7 + 0.3 * Math.min(1, Math.max(0, _v.y / 42)); for (let q = 0; q < 3; q++) col[v * 4 + q] = Math.min(1, ca[i * 3 + q] * ao) * 65535; col[v * 4 + 3] = 65535;
+          const ao = isGun ? 1 : 0.7 + 0.3 * Math.min(1, Math.max(0, _v.y / 42)); for (let q = 0; q < 3; q++) col[v * 4 + q] = Math.round(Math.sqrt(Math.min(1, ca[i * 3 + q] * ao)) * 255); col[v * 4 + 3] = 255;
           _v.fromBufferAttribute(na, i).applyMatrix3(nm).normalize(); nor[v * 4] = _v.x * 32767; nor[v * 4 + 1] = _v.y * 32767; nor[v * 4 + 2] = _v.z * 32767;
           sk[v * 4] = bi; sk[v * 4 + 1] = isGun ? 255 : mt[i * 2]; sk[v * 4 + 2] = mt[i * 2 + 1];
         }
         for (let i = 0; i < ia.length; i++) idx[k++] = v0 + ia[i]; }
-      const sg = P[ck] = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); sg.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); sg.setAttribute('skinIndex', new THREE.BufferAttribute(sk, 4)); sg.setIndex(new THREE.BufferAttribute(idx, 1));
-      return sg;
+      return (P[ck] = batch.addGeometry({ position: pos, normal: nor, color: col, skin: sk }, idx));
     };
-    this.geoHi = skinGeo(P); this.geoLo = skinGeo(bodyParts(o.team, (o.seed || 0) % 6, 1)); this.geoXl = skinGeo(bodyParts(o.team, (o.seed || 0) % 6, 2)); this.lowOn = 0;
-    const sm = this.skin = new THREE.SkinnedMesh(this.geoHi, mat); sm.castShadow = true; sm.receiveShadow = true;
-    sm.userData.shadowGeo = this.geoXl; this.swap = scene.userData.shadowSwap; if (this.swap) this.swap.add(sm);
-    root.add(sm); sm.updateMatrixWorld(true); sm.bind(new THREE.Skeleton(bones));
-    sm.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 30, 0), 80); // holgada: cubre también el cuerpo caído
-    this.meshes.push(sm);
-    this.flash = null; this.gunShown = true;
+    this.lods = [0, 1, 2].map(l => skinGeo(l ? bodyParts(o.team, (o.seed || 0) % 6, l) : P)); this.lowOn = 0; this.mid = new THREE.Vector3(0, 30, 0); this.reach = 80 * U; // holgado: cubre también el cuerpo caído
+    this.bones = bones; this.bindK = bones.map(b => b.matrixWorld.clone().invert().multiply(root.matrixWorld)); batch.add(this);
+    this.flash = null; this.gunShown = true; root.visible = false; // los huesos no se dibujan: así el motor no los recorre en cada pasada (solo mientras hay fogonazo)
     this.yaw = 0; this.walk = (o.seed || 0) * 0.37 % 1; this.spd = 0; this.mx = this.mz = 0; this.aimK = 0; this.crouchK = 0; this.kneelK = 0; this.turnK = 0; this.seed = (o.seed || 0) * 1.37;
     this.recoil = 0; this.reloadK = 0; this.throwT = -1; this.boltT = 9; this.flx = this.flz = 0; this.by = 0; this.hy = 0; this.rag = null; this.sx = this.sy = this.sz = 0;
     scene.add(g);
@@ -444,7 +439,7 @@ export class Soldier {
   // s: {x,y,z, yaw, pitch, vx, vz, crouch, aim, reload, dead, hit, world, t, alert}
   update(dt, s) {
     if (this.rag) { this.rag.update(dt); return; }
-    if (s.dead) { this.showGun(false); if (this.flash) this.flash.visible = false; this.rag = new Ragdoll(this, s.world, s.hit || { x: -Math.cos(this.yaw), z: -Math.sin(this.yaw), zone: 'body' }, this.wvx || 0, this.wvz || 0, U); this.rag.update(dt); return; }
+    if (s.dead) { this.showGun(false); if (this.flash) this.flash.visible = false; this.root.visible = false; this.rag = new Ragdoll(this, s.world, s.hit || { x: -Math.cos(this.yaw), z: -Math.sin(this.yaw), zone: 'body' }, this.wvx || 0, this.wvz || 0, U); this.rag.update(dt); return; }
     const g = this.g, k = (r) => 1 - Math.exp(-dt * r); g.position.set(s.x, s.y, s.z); this.wvx = s.vx || 0; this.wvz = s.vz || 0;
     const dy = (((s.yaw - this.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI) * k(10); this.yaw += dy; g.rotation.y = -this.yaw;
     const c = Math.cos(this.yaw), sn = Math.sin(this.yaw), k8 = k(8);
@@ -499,7 +494,7 @@ export class Soldier {
         this.gun.updateMatrix(); _rl.set(gi.grips.l[0] * 0.35, gi.grips.l[1] - 2.2, 0).applyMatrix4(this.gun.matrix); _rl.lerp(_pouch, 1 - m); _v3.set(...gi.grips.l).applyMatrix4(this.gun.matrix); _rl.lerp(_v3, 1 - w); ik(this.shL, this.elL, _rl, _pL);
       } else this.ikArm(this.shL, this.elL, gi.grips.l, _pL);
     }
-    if (this.flash) { this.flash.visible = this.flashT > 0; this.flashT -= dt; if (this.flash.visible) this.flash.material.rotation = Math.random() * 6; }
+    if (this.flash) { this.flash.visible = this.flashT > 0; this.flashT -= dt; if (this.flash.visible) this.flash.material.rotation = Math.random() * 6; this.root.visible = this.flash.visible; }
   }
   // le han dado: el cuerpo cede hacia donde iba la bala (dirección en el mundo)
   flinch(x, z, k = 1) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); this.flx = (x * c + z * s) * k; this.flz = (-x * s + z * c) * k; }
@@ -543,10 +538,10 @@ export class Soldier {
   // un soldado se distinga del fondo (más cuanto más lejos) sin parecer un objeto brillante de cerca
   lod(dist) {
     // a partir de ~20 m, el cuerpo de pocos polígonos (con margen para que no alterne en el límite)
-    const L = this.lowOn, low = dist > (L > 1 ? 43 : 48) ? 2 : dist > (L ? 17 : 20) ? 1 : 0; if (low !== L) { this.lowOn = low; this.skin.geometry = low === 2 ? this.geoXl : low ? this.geoLo : this.geoHi; }
-    const vis = dist < 260, sh = dist < 45, k = Math.min(1, Math.max(0, (dist - 10) / 70)); this.mat.userData.uRim.value = 0.2 + k * (this.team === 'axis' ? 0.75 : 0.6); /* el enemigo lejano se aclara a gris pálido: destaca sobre la calzada y la hierba */ this.mat.userData.uFar.value = this.team === 'axis' ? Math.min(1, Math.max(0, (dist - 8) / 25)) : 0; this.mat.userData.uFogK.value = 1 - k * 0.7; this.g.visible = vis; if (sh !== this.shadowOn) { this.shadowOn = sh; for (const m of this.meshes) m.castShadow = sh; } }
-  setHit(v) { this.mat.emissive.setRGB(v * 0.5, 0, 0); }
-  dispose(scene) { scene.remove(this.g); if (this.swap) this.swap.delete(this.skin); this.mat.dispose(); this.skin.skeleton.dispose(); }
+    const L = this.lowOn, low = dist > (L > 1 ? 43 : 48) ? 2 : dist > (L ? 17 : 20) ? 1 : 0; this.lowOn = low;
+    const vis = dist < 260, sh = dist < 45, k = Math.min(1, Math.max(0, (dist - 10) / 70)); this.tone[0] = 0.2 + k * (this.team === 'axis' ? 0.75 : 0.6); /* el enemigo lejano se aclara a gris pálido: destaca sobre la calzada y la hierba */ this.tone[2] = this.team === 'axis' ? Math.min(1, Math.max(0, (dist - 8) / 25)) : 0; this.tone[1] = 1 - k * 0.7; this.g.visible = vis; this.shadowOn = sh; }
+  setHit(v) { this.tone[3] = v * 0.5; }
+  dispose(scene) { scene.remove(this.g); this.batch.remove(this); }
 }
 const _z = new THREE.Vector3(0, 0, 1);
 const _pR = new THREE.Vector3(0, -0.6, 1), _pL = new THREE.Vector3(0, -1, -0.7);

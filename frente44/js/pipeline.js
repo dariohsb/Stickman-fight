@@ -40,7 +40,7 @@ class DepthAO {
         float Z(vec2 uv) { float d = textureLod(tDepth, uv, 0.0).r; return nf.x * nf.y / (nf.y - d * (nf.y - nf.x)); }
         vec3 P(vec2 uv, float z) { return vec3((uv * 2.0 - 1.0) * k * z, -z); }
         void main() {
-          float z = Z(vUv); if (z > FAR - 3.0) { gl_FragColor = vec4(1.0, 1.0, 1.0, 1.0); return; } // cielo y lejanía: sin coste
+          float z = Z(vUv); if (z > FAR - 3.0 || z < nf.x * 1.03) { gl_FragColor = vec4(1.0, 1.0, 1.0, 1.0); return; } // cielo, lejanía y arma: sin coste
           vec3 p = P(vUv, z); vec2 dx = vec2(px.x, 0.0), dy = vec2(0.0, px.y);
           // normal: de cada lado se usa el vecino más próximo en profundidad, para no mezclar superficies en los bordes
           float l = Z(vUv - dx), r = Z(vUv + dx), b = Z(vUv - dy), t = Z(vUv + dy);
@@ -117,8 +117,6 @@ export class Pipeline {
           gl_FragColor = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0, 1.0); // tramado: sin bandas en el cielo
         }` });
     this.fsq = new FullScreenQuad(this.mat); this.msaa = q.msaa || 0; this.lite = false;
-    this.mask = new THREE.ShaderMaterial({ colorWrite: false, uniforms: { k: { value: 0 } }, fragmentShader: 'void main(){ gl_FragColor = vec4(0.0); }',
-      vertexShader: 'uniform float k; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.0); p.xyz -= normalize(normalMatrix * normal) * k * max(-p.z, 0.0); gl_Position = projectionMatrix * p; gl_Position.z = -0.9999 * gl_Position.w; }' });
   }
   setPixelRatio(p) { this.pr = p; }
   setSize(w, h) {
@@ -136,14 +134,14 @@ export class Pipeline {
   }
   render(dt, vm) {
     const r = this.r; let t = this.out;
-    r.setRenderTarget(this.readBuffer);
+    const rb = this.readBuffer; r.setRenderTarget(rb);
     if (vm) {
-      // el arma tapa buena parte de la pantalla: su silueta (encogida unos píxeles, para que no asome en el borde) se
-      // marca antes en la profundidad y la GPU no llega a sombrear nada de lo que queda detrás
-      const u = this.mask.uniforms; u.k.value = 4 * 2 * Math.tan(vm.cam.fov * Math.PI / 360) / this.readBuffer.height;
-      vm.mask.material = this.mask; r.clear(); r.autoClear = false;
-      const kids = vm.mask.parent.children; for (const c of kids) c.visible = c === vm.mask; r.render(vm.scene, vm.cam); for (const c of kids) c.visible = c !== vm.mask;
-      r.render(this.scene, this.camera); r.autoClear = true;
+      // el arma va la primera, en el mismo búfer y con la profundidad más cercana: lo que tapa ya no se sombrea, y ni el
+      // lienzo ni otro pase necesitan suavizado propio. Se dibuja justo después de las sombras, para que la GPU no tenga
+      // que guardar y recuperar el búfer multimuestreado a mitad de imagen (en móvil es de lo más caro)
+      const gl = r.getContext(); r.autoClear = false;
+      vm.after(() => { r.clear(); gl.depthRange(0, 0.02); const n = rb.samples; rb.samples = 0; /* aún no se resuelve */ try { r.render(vm.scene, vm.cam); } finally { rb.samples = n; gl.depthRange(0, 1); } });
+      try { r.render(this.scene, this.camera); } finally { r.autoClear = true; }
     } else r.render(this.scene, this.camera);
     if (this.ao && !this.lite) this.ao.render(r, this.camera);
     if (this.bloom) this.bloom.draw(r, this.readBuffer.texture);
@@ -154,7 +152,7 @@ export class Pipeline {
     this.grade.renderToScreen = true; this.grade.render(r, null, t);
   }
   dispose() {
-    for (const x of [this.readBuffer, this.out, this.out2, this.ao, this.bloom, this.smaa, this.rays, this.grade, this.mat, this.mask, this.fsq]) if (x && x.dispose) x.dispose();
+    for (const x of [this.readBuffer, this.out, this.out2, this.ao, this.bloom, this.smaa, this.rays, this.grade, this.mat, this.fsq]) if (x && x.dispose) x.dispose();
     if (this.bloom) this.bloom.materialHighPassFilter.dispose();
   }
 }

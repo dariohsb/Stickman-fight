@@ -8,6 +8,7 @@ THREE.ShaderChunk.batching_pars_vertex = '';
 THREE.ShaderChunk.batching_vertex = '#ifdef USE_BATCHING\n const mat4 batchingMatrix = mat4( 1.0 );\n#endif';
 
 const _m = new THREE.Matrix4(), _f = new THREE.Frustum(), _p = new THREE.Vector3();
+const depthMat = new THREE.MeshDepthMaterial();
 const byKey = (a, b) => a.k - b.k;
 
 export class CellMesh extends THREE.Mesh {
@@ -17,6 +18,7 @@ export class CellMesh extends THREE.Mesh {
     this.isBatchedMesh = true; this._colorsTexture = this._matricesTexture = this._indirectTexture = null;
     this.cells = ranges.map(r => ({ start: r.start, count: r.count, bx: r.box.min.x, by: r.box.min.y, bz: r.box.min.z, tx: r.box.max.x, ty: r.box.max.y, tz: r.box.max.z, cx: (r.box.min.x + r.box.max.x) / 2, cy: (r.box.min.y + r.box.max.y) / 2, cz: (r.box.min.z + r.box.max.z) / 2, k: 0, s0: 0, n0: 0, lo: r.lo }));
     this._multiDrawStarts = new Int32Array(ranges.length); this._multiDrawCounts = new Int32Array(ranges.length); this._multiDrawCount = 0;
+    this.customDepthMaterial = depthMat; // propio: compartir el de serie con mallas normales hacía cambiar de variante en cada sombra
     this._vis = []; this.lod2 = 35 * 35; this.bytes = geometry.index.array.BYTES_PER_ELEMENT;
     const bb = new THREE.Box3(); for (const r of ranges) bb.union(r.box); geometry.boundingBox = bb; geometry.boundingSphere = bb.getBoundingSphere(new THREE.Sphere());
   }

@@ -1,7 +1,7 @@
 // Armas: datos y modelos en primera persona (manos incluidas) con animaciones de puntería, retroceso y recarga
 import * as THREE from 'three';
+import { noise3, N3 } from './noise.js';
 import { buildCells } from './cells.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export const WEAPONS = {
@@ -40,26 +40,22 @@ function gunUV(g) {
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
 }
-// el arma se dibuja directamente en pantalla, sin pasar por la gradación final: la misma curva (contraste, saturación y
-// tonos partidos) se aplica en su sombreador; sin ella salía desvaída y rosada, como de plástico
-export function gradeVM(m, kind) {
+// desgaste, grano y piel de las armas en primera persona
+export function detailVM(m, kind) {
   const wear = kind === 'metal';
   if (m.userData.graded) return m; m.userData.graded = true;
   m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `
-      { vec3 c = gl_FragColor.rgb; float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, 1.3); c = max(c - 0.018, 0.0) * 1.018; c = mix(c, c * c * (3.0 - 2.0 * c), 0.5);
-        c *= mix(vec3(0.975, 1.0, 1.04), vec3(1.035, 1.0, 0.945), smoothstep(0.05, 0.75, l)); gl_FragColor.rgb = c; }`);
     // aristas gastadas: el acero asoma pulido donde más roza la mano
     if (wear) sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n { float e = smoothstep(1.05, 1.5, vColor.r) * smoothstep(0.2, 0.42, dot(texture2D(map, vMapUv * 3.0).rgb, vec3(0.5))); roughnessFactor = mix(roughnessFactor, 0.26, e); }')
       // grano del fosfatado y roces: una lectura más de la misma textura, a otra escala
       .replace('#include <map_fragment>', '#include <map_fragment>\n { float gr = dot(texture2D(map, vMapUv * vec2(5.0, 7.0) + 0.37).rgb, vec3(0.5)); diffuseColor.rgb *= 0.72 + gr * 0.9; }');
     // piel: nudillos y yemas más rojos, pliegues finos y algo de barro; madera: veta más viva y aceite en lo que se toca
-    if (kind === 'skin') { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP; float sk; float sH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); } float sN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(sH(i), sH(i + vec3(1,0,0)), f.x), mix(sH(i + vec3(0,1,0)), sH(i + vec3(1,1,0)), f.x), f.y), mix(mix(sH(i + vec3(0,0,1)), sH(i + vec3(1,0,1)), f.x), mix(sH(i + vec3(0,1,1)), sH(i + vec3(1,1,1)), f.x), f.y), f.z); }')
+    if (kind === 'skin') { sh.uniforms.tN3 = { value: noise3() }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP; float sk; ' + N3 + ' float sN(vec3 p) { return cN(p).x; }')
         .replace('#include <color_fragment>', '#include <color_fragment>\n { float a = sN(vOP * 55.0), b = sN(vOP * 260.0), mud = smoothstep(0.56, 0.8, sN(vOP * 90.0 + 4.0)); sk = b; diffuseColor.rgb *= mix(vec3(0.86, 0.9, 0.95), vec3(1.16, 0.93, 0.86), a) * (0.88 + b * 0.24); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.12, 0.085, 0.055), mud * 0.42); }')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = 0.5 + sk * 0.3;'); }
   };
-  m.customProgramCacheKey = () => 'vm2' + (kind || ''); return m;
+  m.customProgramCacheKey = () => 'vm4' + (kind || ''); return m;
 }
 const wearCol = (g, on) => { const n = g.attributes.normal, c = new Float32Array(n.count * 3).fill(1); if (on) for (let i = 0; i < n.count; i++) { const m = Math.max(Math.abs(n.getX(i)), Math.abs(n.getY(i)), Math.abs(n.getZ(i))); const v = m < 0.93 ? 1.9 : 1; c[i * 3] = v; c[i * 3 + 1] = v; c[i * 3 + 2] = v * 1.02; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
 function finish(L, mats) {
@@ -67,12 +63,6 @@ function finish(L, mats) {
   for (const k of ['metal', 'dark']) L[k] = L[k].map(x => { const box = x.userData.wear || x.type === 'RoundedBoxGeometry' || x instanceof RoundedBoxGeometry; return wearCol(gunUV(x.index ? x.toNonIndexed() : x), box); });
   const grp = new THREE.Group();
   for (const k in L) if (L[k].length) { const g = buildCells(L[k], 1e6, ['position', 'normal', 'uv', ...(L[k][0].attributes.color ? ['color'] : [])]).geometry; const m = new THREE.Mesh(g, mats[k]); grp.add(m); }
-  // silueta para descartar de antemano lo que el arma tapa (ver Pipeline.render): solo las piezas gruesas, que se pueden encoger
-  const sz = new THREE.Vector3(), thick = Object.values(L).flat().filter(x => { x.computeBoundingBox(); x.boundingBox.getSize(sz); return Math.min(sz.x, sz.y, sz.z) > 0.026; });
-  if (thick.length) {
-    const g = mergeGeometries(thick.map(x => { const y = x.index ? x.toNonIndexed() : x, o = new THREE.BufferGeometry(); o.setAttribute('position', y.attributes.position); o.setAttribute('normal', y.attributes.normal); return o; }));
-    const m = grp.userData.mask = new THREE.Mesh(g, new THREE.MeshBasicMaterial()); m.visible = false; m.frustumCulled = false; grp.add(m);
-  }
   return grp;
 }
 // culata con perfil (extrusión lateral)
@@ -134,7 +124,7 @@ export function buildViewmodels(T) {
     cloth: new THREE.MeshStandardMaterial({ map: T.sack.map, normalMap: T.sack.normalMap, normalScale: new THREE.Vector2(0.35, 0.35), color: 0x8f8a62, roughness: 0.95 }),
     skin: new THREE.MeshStandardMaterial({ color: 0xa36f50, roughness: 0.62 }), nail: new THREE.MeshStandardMaterial({ color: 0xb98a70, roughness: 0.38 })
   };
-  for (const k in mats) gradeVM(mats[k], k === 'metal' || k === 'dark' ? 'metal' : k === 'skin' ? 'skin' : '');
+  for (const k in mats) detailVM(mats[k], k === 'metal' || k === 'dark' ? 'metal' : k === 'skin' ? 'skin' : '');
   const out = {};
   // ---- M1 Garand ----
   {
@@ -279,7 +269,7 @@ export class ViewModel {
   set(key) {
     this.reloadT = this.boltT = -1; // la recarga del arma anterior no sigue con la nueva
     if (this.key === key) return; if (this.cur) this.root.remove(this.cur.model);
-    this.key = key; this.cur = this.models[key]; this.e.vmMask = this.cur && this.cur.model.userData.mask; if (this.cur) this.root.add(this.cur.model); this.switchK = 1;
+    this.key = key; this.cur = this.models[key]; if (this.cur) this.root.add(this.cur.model); this.switchK = 1;
   }
   fire(def) { this.kick = 1; this.kickRot = 1 + Math.random() * 0.3; this.flash.intensity = 4; this.flashT = 0.05; if (def.mode === 'bolt') this.boltT = 0; }
   reload(dur) { this.reloadT = 0; this.reloadDur = dur; }

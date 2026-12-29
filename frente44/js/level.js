@@ -6,6 +6,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { World } from './world.js';
 import { CellMesh, cellMesh } from './cells.js';
 import { vnoise, rng, leafTex, grassTuftTex } from './tex.js';
+import { noise2 } from './noise.js';
+import { GrassField } from './grass.js';
 
 const B = { x0: -140, x1: 140, z0: -90, z1: 90 };
 const hash2 = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -195,7 +197,7 @@ export function buildLevel(engine, T, q) {
   { const mx = engine.renderer.capabilities.getMaxAnisotropy(), a = Math.min(mx, q.groundAniso || 8); for (const k of ['grass', 'dirt', 'cobble']) for (const [t, n] of [[T[k].map, a], [T[k].normalMap, Math.max(1, a / 2)]]) if (t) { t.anisotropy = n; t.needsUpdate = true; } }
   const tm = new THREE.MeshStandardMaterial({ map: T.grass.map, normalMap: T.grass.normalMap, roughness: 1, metalness: 0 });
   tm.onBeforeCompile = (sh) => {
-    sh.uniforms.mapB = { value: T.dirt.map }; sh.uniforms.mapC = { value: T.cobble.map };
+    sh.uniforms.tNz = { value: noise2() }; sh.uniforms.mapB = { value: T.dirt.map }; sh.uniforms.mapC = { value: T.cobble.map };
     sh.uniforms.nB = { value: T.dirt.normalMap }; sh.uniforms.nC = { value: T.cobble.normalMap };
     // luminancia media de cada textura (antes un textureLod al último mipmap por píxel y material)
     const Lw = new THREE.Vector3(0.3, 0.55, 0.15), lum = (t) => Math.max(t.avg ? t.avg.dot(Lw) : 0.3, 0.02);
@@ -997,7 +999,7 @@ export function buildLevel(engine, T, q) {
   // suciedad y humedad que suben desde el suelo por la base de los muros
   for (const k of ['plaster', 'stone']) {
     MATS[k].customProgramCacheKey = () => 'wallbase';
-    MATS[k].onBeforeCompile = (sh) => {
+    MATS[k].onBeforeCompile = (sh) => { sh.uniforms.tNz = { value: noise2() };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWY = (modelMatrix * vec4(position, 1.0)).y;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <color_fragment>', `#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(0.58, 0.55, 0.5), vec3(1.0), smoothstep(-0.1, 1.1, vWY));
         { float gr = atmN(vFogWP.xz * 0.9 + vWY * 0.35), st = atmN(vec2(dot(vFogWP.xz, vec2(1.0, 1.31)) * 3.1, vWY * 0.22)); // chorreones, manchas y musgo en la base
@@ -1008,7 +1010,7 @@ export function buildLevel(engine, T, q) {
   }
   // fachadas: el tono de la cal cambia poco a poco por el pueblo (crema, ocre, gris); contraventanas pintadas
   // en verdes, azules y rojos desvaídos, con la pintura gastada donde la madera tiene más relieve
-  const wpVS = (sh) => sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP3;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP3 = (modelMatrix * vec4(position, 1.0)).xyz;');
+  const wpVS = (sh) => ((sh.uniforms.tNz = { value: noise2() }), sh.vertexShader).replace('#include <common>', '#include <common>\nvarying vec3 vWP3;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP3 = (modelMatrix * vec4(position, 1.0)).xyz;');
   { const prev = MATS.plaster.onBeforeCompile; MATS.plaster.customProgramCacheKey = () => 'plasterTint';
     MATS.plaster.onBeforeCompile = (sh) => { prev(sh); sh.vertexShader = wpVS(sh).replace('#include <common>', '#include <common>\nvarying vec2 vTone;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvTone = vec2(atmN(vWP3.xz * 0.045 + 2.3), atmN(vWP3.xz * 0.06 + 7.1));'); // el tono cambia cada 20 m: por vértice
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP3; varying vec2 vTone;').replace('#include <color_fragment>', `#include <color_fragment>
@@ -1086,7 +1088,7 @@ export function buildLevel(engine, T, q) {
   { const m = new THREE.Mesh(mergeGeometries(dress.signs), dress.material); m.receiveShadow = true; scene.add(m); }
   if (glassGeos.length) {
     // vidrio: refleja el cielo del entorno y deja ver algo del interior
-    const gm = new THREE.MeshStandardMaterial({ color: 0x1c2428, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.62, envMapIntensity: 2.4, side: THREE.DoubleSide, depthWrite: false });
+    const gm = new THREE.MeshStandardMaterial({ color: 0x1c2428, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.62, envMapIntensity: 2.4, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
     const m = new THREE.Mesh(mergeGeometries(glassGeos.map(g => g.index ? g.toNonIndexed() : g)), gm); m.receiveShadow = true; m.renderOrder = 1; m.userData.noAO = true; scene.add(m);
   }
   if (trunkGeos.length) { const m = cellMesh(trunkGeos, barkMat, 24, ['position', 'normal', 'uv'], trunkLow.map(g => { if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]); return g; })); m.castShadow = m.receiveShadow = true; scene.add(m); }
@@ -1128,24 +1130,27 @@ export function buildLevel(engine, T, q) {
   // ================= hierba =================
   if (q.grass > 0) {
     const tuft = grassTuftTex(), GMIN = 0.16;
-    const gm = new THREE.MeshStandardMaterial({ map: tuft, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 1, metalness: 0 });
-    gm.customProgramCacheKey = () => 'grass';
+    const gm = new THREE.MeshStandardMaterial({ map: tuft, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 1, metalness: 0, vertexColors: true });
+    gm.customProgramCacheKey = () => 'grass2';
     gm.onBeforeCompile = (sh) => {
       foliageLight(sh, 0.34, 'normalize((viewMatrix * vec4(gi.z, sqrt(max(0.0, 1.0 - gi.z * gi.z - gi.w * gi.w)), gi.w, 0.0)).xyz)', 400, 0.4); // con la inclinación del terreno: en la ladera en sombra, la hierba también está en sombra
       sh.vertexShader = sh.vertexShader.replace('vSunL = LEAF(dl.direction) * vCloud;', 'vSunL = LEAF(dl.direction) * vCloud * smoothstep(-0.05, 0.2, dot(N, dl.direction));'); sh.uniforms.uWind = windU; sh.uniforms.uGrassFar = grassFar;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind, uGrassFar; attribute vec4 gi; // orden, tipo, inclinación del suelo').replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv.x = (0.01 + vMapUv.x * 0.98 + gi.y) * 0.5;').replace('#include <begin_vertex>', `#include <begin_vertex>
-        vec4 wpg = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float gd = distance(wpg.xz, cameraPosition.xz);
+      // iA: posición y escala (negativa = flor); iB: orden, giro e inclinación del suelo; iC: color y altura
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind, uGrassFar; attribute vec4 iA, iB, iC; vec4 gi;').replace('#include <uv_vertex>', '#include <uv_vertex>\n gi = vec4(iB.x, iA.w < 0.0 ? 1.0 : 0.0, iB.zw); vMapUv.x = (0.01 + vMapUv.x * 0.98 + gi.y) * 0.5;')
+        .replace('#include <color_vertex>', 'vColor = vec4(iC.rgb * 2.0, 1.0);').replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec3 wpg = iA.xyz; float gd = distance(wpg.xz, cameraPosition.xz);
         // ráfagas que recorren el campo más el temblor de cada mata
         float gust = sin(uWind * 1.1 + wpg.x * 0.09 + wpg.z * 0.06) * 0.5 + 0.5, sw = (sin(uWind * 2.0 + wpg.x * 0.25 + wpg.z * 0.18) * 0.1 + 0.12 * gust * gust + sin(uWind * 3.7 + wpg.x) * 0.035);
-        // densidad según la distancia (ver updateGrass): las matas sobrantes se encogen hasta desaparecer y las que quedan se ensanchan
+        // densidad según la distancia (ver grass.js): las matas sobrantes se encogen hasta desaparecer y las que quedan se ensanchan
         float gk = mix(1.0, GRASS_MIN, smoothstep(12.0, 55.0, gd)), keep = 1.0 - smoothstep(gk * 0.8, gk, gi.x), gfd = (1.0 - smoothstep(uGrassFar * 0.5, uGrassFar * 0.9, gd)) * keep;
         transformed.y *= gfd; transformed.xz *= (0.5 + 0.5 * gfd) * mix(1.5, 1.0, gk);
-        transformed.x += sw * transformed.y; transformed.z += sw * 0.6 * transformed.y;`.replace('GRASS_MIN', GMIN.toFixed(2)));
+        transformed.x += sw * transformed.y; transformed.z += sw * 0.6 * transformed.y;
+        { float gs = abs(iA.w), ga = iB.y * PI, gc = cos(ga), gn = sin(ga); transformed *= vec3(gs, gs * iC.a * 2.0, gs); transformed = wpg + vec3(gc * transformed.x + gn * transformed.z, transformed.y, gc * transformed.z - gn * transformed.x); }`.replace('GRASS_MIN', GMIN.toFixed(2)));
     };
     // normales hacia arriba para iluminar la hierba como el suelo
     const tg2 = new THREE.PlaneGeometry(1.5, 0.62); tg2.translate(0, 0.29, 0); const tg3 = tg2.clone().rotateY(Math.PI / 3), tg4 = tg2.clone().rotateY(-Math.PI / 3);
     const tuftG = mergeGeometries([tg2, tg3, tg4]); { const n = tuftG.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); }
-    const N = q.grass, cells = new Map(), CS = 30; const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), Col = new THREE.Color();
+    const N = q.grass, field = new GrassField(8), Col = new THREE.Color();
     let n = 0, tries = 0;
     while (n < N && tries++ < N * 6) {
       const x = B.x0 + R() * (B.x1 - B.x0), z = B.z0 + R() * (B.z1 - B.z0);
@@ -1158,34 +1163,17 @@ export function buildLevel(engine, T, q) {
       if (trenchDist(x, z) < 1.8) continue;
       // manchas: zonas altas y zonas ralas, en vez de matas repartidas por igual
       const pt = vnoise(x * 0.09 + 31, z * 0.09 + 17, 1e6, 5); if (R() > 0.35 + pt * 1.2) continue;
-      const s = (0.6 + R() * 0.5) * (0.7 + pt * 0.7); P.set(x, heightAt(x, z) - 0.03, z); Q.setFromAxisAngle(S.set(0, 1, 0), R() * 6.28); S.set(s, s * (0.8 + R() * 0.6), s);
-      M4.compose(P, Q, S);
+      const s = (0.6 + R() * 0.5) * (0.7 + pt * 0.7), gy = heightAt(x, z) - 0.03, yaw = R() * 6.28, tall = 0.8 + R() * 0.6;
       // el mismo tono que el suelo que pisan (parcela, zonas secas y húmedas), para que mata y suelo se fundan
       const ti = Math.round((z + TD / 2) / TD * segZ) * (segX + 1) + Math.round((x + TW / 2) / TW * segX), dk = Math.min(1, Math.max(0, mac[ti * 3] * 0.75 + (R() - 0.5) * 0.35)), v = (0.98 + R() * 0.4) * (1 - mac[ti * 3 + 1] * 0.18); Col.setRGB(v * fld[ti * 3] * (1 + dk * 0.4), v * fld[ti * 3 + 1] * (1 + dk * 0.1), v * fld[ti * 3 + 2] * (0.86 - dk * 0.2));
       const nX = tg.attributes.normal.getX(ti), nZ = tg.attributes.normal.getZ(ti);
-      const key = Math.floor(x / CS) + ':' + Math.floor(z / CS); let c = cells.get(key); if (!c) cells.set(key, c = { m: [], c: [], k: [], n: [], x: (Math.floor(x / CS) + 0.5) * CS, z: (Math.floor(z / CS) + 0.5) * CS });
       // flores: corros en los prados y alguna suelta
       const fl = R() < (vnoise(x * 0.055 + 70, z * 0.055 + 12, 1e6, 41) > 0.6 ? 0.34 : 0.025); if (fl) Col.setScalar(0.95 + R() * 0.25);
-      c.m.push(M4.clone()); c.c.push(Col.clone()); c.k.push(fl ? 1 : 0); c.n.push(nX, nZ);
+      field.add(x, gy, z, fl ? -s : s, yaw, tall, Col, nX, nZ);
       n++;
     }
-    // hierba por zonas de 30 m; dentro de cada una las matas van en orden aleatorio, así que dibujar solo las primeras
-    // es bajar la densidad por igual: a lo lejos basta una de cada seis
-    info.grass = [];
-    for (const c of cells.values()) {
-      const N = c.m.length, g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(tuftG.attributes)) g.setAttribute(k, a); g.setIndex(tuftG.index);
-      const gi = new Float32Array(N * 4); for (let i = 0; i < N; i++) { gi[i * 4] = i / N; gi[i * 4 + 1] = c.k[i]; gi[i * 4 + 2] = c.n[i * 2]; gi[i * 4 + 3] = c.n[i * 2 + 1]; }
-      g.setAttribute('gi', new THREE.InstancedBufferAttribute(gi, 4));
-      const im = new THREE.InstancedMesh(g, gm, N);
-      c.m.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, c.c[i]); });
-      im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); info.grass.push({ mesh: im, x: c.x, z: c.z, n: N });
-    }
-    info.updateGrass = (p, gd) => {
-      for (const g of info.grass) {
-        const dx = Math.max(0, Math.abs(g.x - p.x) - CS / 2), dz = Math.max(0, Math.abs(g.z - p.z) - CS / 2), d = Math.sqrt(dx * dx + dz * dz);
-        g.mesh.visible = d < gd * 0.9; g.mesh.geometry.setDrawRange(0, d > 26 ? 12 : 18); /* a lo lejos, dos planos por mata bastan */ g.mesh.count = Math.ceil(g.n * (1 + (GMIN - 1) * ss(12, 55, d)));
-      }
-    };
+    field.build(tuftG, gm, GMIN); info.grass = field.meshes.map(mesh => ({ mesh })); scene.add(...field.meshes);
+    info.updateGrass = (p, gd) => field.update(engine.camera, gd);
   }
 
   // suelo lejano (más allá del terreno)

@@ -77,7 +77,8 @@ async function boot() {
   await step(0.9, 'Compilando sombreadores…');
   engine.followSun(new THREE.Vector3(0, 0, 0));
   engine.camera.position.set(-20, 14, 30); engine.camera.lookAt(15, 2, -20);
-  try { engine.renderer.compile(engine.scene, engine.camera); } catch (e) { }
+  // con el búfer de la escena puesto: contra el lienzo se compilaría otra variante de cada sombreador que luego no se usa
+  try { engine.renderer.setRenderTarget(engine.composer.readBuffer); engine.renderer.compile(engine.scene, engine.camera); } catch (e) { } engine.renderer.setRenderTarget(null);
   engine.resize();
   addEventListener('resize', () => engine.resize());
   // si el sistema le quita la GPU a la página (pasa en móvil con poca memoria), se recarga limpia al recuperarla
@@ -318,7 +319,7 @@ function loop(now) {
   if (app.state === 'playing' && Input.hit('Pause')) pause();
   // si se empieza o se sigue en vertical (p. ej. iPhone, que no bloquea la orientación), se pausa enseguida
   if (app.state === 'playing' && portrait()) { if (!app.portraitT) app.portraitT = now; else if (now - app.portraitT > 700) { pause(); document.body.classList.add('needRotate'); } } else app.portraitT = 0;
-  const cp = e.camera.position, gd = e.grassDist; if (L.grassFar) L.grassFar.value = gd; if (L.updateGrass) L.updateGrass(cp, gd);
+  const cp = e.camera.position, gd = e.grassDist; if (L.grassFar) L.grassFar.value = gd;
   if (app.state === 'playing' || app.state === 'menu') e.adapt(raw);
   if (app.state === 'playing' && app.game) {
     app.game.update(dt);
@@ -334,6 +335,7 @@ function loop(now) {
   } else if (app.game) { fx.viewmodel = app.state === 'paused' && !app.game.p.dead && !app.game.p.scoped; const g = app.game; fx.hurt = (1 - g.p.hp / 100) * 0.8; }
   if (app.state !== 'paused') app.fx.update(dt, e.camera, { x: 0.6, z: 0.25 });
   // en pausa la imagen está quieta: se redibuja poco (ahorra batería y calor en el móvil)
+  if (L.updateGrass) L.updateGrass(cp, gd); // con la cámara ya en su sitio
   if (app.state !== 'paused' || (app.pausedFrames = (app.pausedFrames || 0) + 1) % 12 === 1) e.render(dt, fx);
   Input.endFrame();
 }
